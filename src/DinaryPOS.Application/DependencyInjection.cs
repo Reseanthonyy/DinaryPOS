@@ -1,7 +1,13 @@
 using DinaryPOS.Application.Features.Categories.DeleteCategory;
 using DinaryPOS.Application.Features.Categories.GetCategories;
 using DinaryPOS.Application.Features.Categories.SaveCategory;
-using DinaryPOS.Application.Features.Inventory;
+using DinaryPOS.Application.Features.Inventory.AdjustStock;
+using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
+using DinaryPOS.Application.Features.Inventory.GetProductById;
+using DinaryPOS.Application.Features.Inventory.GetProducts;
+using DinaryPOS.Application.Features.Inventory.QuickCreateLookup;
+using DinaryPOS.Application.Features.Inventory.SaveProduct;
+using DinaryPOS.Application.Features.Inventory.SetProductActive;
 using DinaryPOS.Application.Features.Suppliers.DeleteSupplier;
 using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
 using DinaryPOS.Application.Features.Suppliers.SaveSupplier;
@@ -13,7 +19,14 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
-        services.AddTransient<IInventoryService, InventoryService>();
+        // Inventory
+        services.AddTransient<GetProductsHandler>();
+        services.AddTransient<GetProductByIdHandler>();
+        services.AddTransient<GetInventoryLookupsHandler>();
+        services.AddTransient<SaveProductHandler>();
+        services.AddTransient<SetProductActiveHandler>();
+        services.AddTransient<AdjustStockHandler>();
+        services.AddTransient<QuickCreateLookupHandler>();
 
         // Categories
         services.AddTransient<GetCategoriesHandler>();

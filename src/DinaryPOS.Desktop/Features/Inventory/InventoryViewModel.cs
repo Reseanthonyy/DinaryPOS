@@ -2,7 +2,13 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DinaryPOS.Application.Features.Inventory;
+using DinaryPOS.Application.Features.Inventory.AdjustStock;
+using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
+using DinaryPOS.Application.Features.Inventory.GetProductById;
+using DinaryPOS.Application.Features.Inventory.GetProducts;
+using DinaryPOS.Application.Features.Inventory.QuickCreateLookup;
+using DinaryPOS.Application.Features.Inventory.SaveProduct;
+using DinaryPOS.Application.Features.Inventory.SetProductActive;
 using DinaryPOS.Desktop.Common;
 using DinaryPOS.Desktop.Services;
 
@@ -13,7 +19,11 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     private static readonly LookupItemDto AllCategoriesOption = new(Guid.Empty, "Todas las categorías");
     private static readonly SalesGroupLookupDto AllGroupsOption = new(Guid.Empty, "Todos los grupos", null, false);
 
-    private readonly IInventoryService _inventoryService;
+    private readonly GetProductsHandler _getProducts;
+    private readonly GetProductByIdHandler _getProductById;
+    private readonly GetInventoryLookupsHandler _getLookups;
+    private readonly SetProductActiveHandler _setProductActive;
+    private readonly AdjustStockHandler _adjustStock;
     private InventoryLookupsDto _latestLookups = new([], [], [], []);
     private bool _suppressFilterReload;
     private Guid? _stockAdjustProductId;
@@ -79,12 +89,23 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     private string _deleteConfirmProductName = string.Empty;
 
     public InventoryViewModel(
-        IInventoryService inventoryService,
+        GetProductsHandler getProducts,
+        GetProductByIdHandler getProductById,
+        GetInventoryLookupsHandler getLookups,
+        SaveProductHandler saveProduct,
+        SetProductActiveHandler setProductActive,
+        AdjustStockHandler adjustStock,
+        QuickCreateLookupHandler quickCreateLookup,
         IImagePickerService imagePicker)
     {
-        _inventoryService = inventoryService;
+        _getProducts = getProducts;
+        _getProductById = getProductById;
+        _getLookups = getLookups;
+        _setProductActive = setProductActive;
+        _adjustStock = adjustStock;
         Editor = new ProductEditorViewModel(
-            inventoryService,
+            saveProduct,
+            quickCreateLookup,
             imagePicker,
             onSavedAsync: ReloadAllAsync,
             onClosed: () => IsEditorOpen = false);
@@ -202,7 +223,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
             return;
         }
 
-        var result = await _inventoryService.AdjustStockAsync(_stockAdjustProductId.Value, delta);
+        var result = await _adjustStock.HandleAsync(_stockAdjustProductId.Value, delta);
         if (result.IsFailure)
         {
             StockAdjustError = result.Error.Message;
@@ -236,7 +257,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         DeleteConfirmProductName = string.Empty;
 
         BannerMessage = null;
-        var result = await _inventoryService.SetProductActiveAsync(productId, false);
+        var result = await _setProductActive.HandleAsync(productId, false);
         if (result.IsFailure)
         {
             BannerMessage = result.Error.Message;
@@ -262,7 +283,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
 
     private async Task LoadLookupsAsync()
     {
-        _latestLookups = await _inventoryService.GetLookupsAsync();
+        _latestLookups = await _getLookups.HandleAsync();
 
         var previousCategoryId = SelectedCategoryFilter?.Id ?? Guid.Empty;
         var previousGroupId = SelectedSalesGroupFilter?.Id ?? Guid.Empty;
@@ -308,7 +329,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
                 CategoryId: SelectedCategoryFilter is { Id: var cid } && cid != Guid.Empty ? cid : null,
                 SalesGroupId: SelectedSalesGroupFilter is { Id: var gid } && gid != Guid.Empty ? gid : null);
 
-            var items = await _inventoryService.GetProductsAsync(filter);
+            var items = await _getProducts.HandleAsync(filter);
 
             Products.Clear();
             foreach (var item in items)
@@ -336,7 +357,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     {
         BannerMessage = null;
         await LoadLookupsAsync();
-        var detail = await _inventoryService.GetProductByIdAsync(productId);
+        var detail = await _getProductById.HandleAsync(productId);
         if (detail is null)
         {
             BannerMessage = "No se encontró el producto seleccionado.";
@@ -373,7 +394,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     private async Task RestoreProductAsync(Guid productId)
     {
         BannerMessage = null;
-        var result = await _inventoryService.SetProductActiveAsync(productId, true);
+        var result = await _setProductActive.HandleAsync(productId, true);
         if (result.IsFailure)
         {
             BannerMessage = result.Error.Message;

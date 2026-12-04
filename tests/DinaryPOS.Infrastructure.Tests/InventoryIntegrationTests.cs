@@ -1,6 +1,12 @@
 using DinaryPOS.Application;
 using DinaryPOS.Application.Abstractions.Persistence;
-using DinaryPOS.Application.Features.Inventory;
+using DinaryPOS.Application.Features.Inventory.AdjustStock;
+using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
+using DinaryPOS.Application.Features.Inventory.GetProductById;
+using DinaryPOS.Application.Features.Inventory.GetProducts;
+using DinaryPOS.Application.Features.Inventory.QuickCreateLookup;
+using DinaryPOS.Application.Features.Inventory.SaveProduct;
+using DinaryPOS.Application.Features.Inventory.SetProductActive;
 using DinaryPOS.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -11,7 +17,13 @@ public sealed class InventoryIntegrationTests : IAsyncLifetime
 {
     private readonly string _tempDir;
     private readonly ServiceProvider _services;
-    private readonly IInventoryService _inventoryService;
+    private readonly GetProductsHandler _getProducts;
+    private readonly GetProductByIdHandler _getProductById;
+    private readonly GetInventoryLookupsHandler _getLookups;
+    private readonly SaveProductHandler _saveProduct;
+    private readonly SetProductActiveHandler _setProductActive;
+    private readonly AdjustStockHandler _adjustStock;
+    private readonly QuickCreateLookupHandler _quickCreateLookup;
 
     public InventoryIntegrationTests()
     {
@@ -27,7 +39,13 @@ public sealed class InventoryIntegrationTests : IAsyncLifetime
                 dataDirectory: _tempDir);
 
         _services = collection.BuildServiceProvider();
-        _inventoryService = _services.GetRequiredService<IInventoryService>();
+        _getProducts = _services.GetRequiredService<GetProductsHandler>();
+        _getProductById = _services.GetRequiredService<GetProductByIdHandler>();
+        _getLookups = _services.GetRequiredService<GetInventoryLookupsHandler>();
+        _saveProduct = _services.GetRequiredService<SaveProductHandler>();
+        _setProductActive = _services.GetRequiredService<SetProductActiveHandler>();
+        _adjustStock = _services.GetRequiredService<AdjustStockHandler>();
+        _quickCreateLookup = _services.GetRequiredService<QuickCreateLookupHandler>();
     }
 
     public async Task InitializeAsync()
@@ -55,7 +73,7 @@ public sealed class InventoryIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Initialize_ShouldSeedDefaultPieceUnitAndFavoritesGroup()
     {
-        var lookups = await _inventoryService.GetLookupsAsync();
+        var lookups = await _getLookups.HandleAsync();
 
         var defaultUnit = Assert.Single(lookups.Units, u => u.IsDefault);
         Assert.Equal("Pieza", defaultUnit.Name);
@@ -68,16 +86,16 @@ public sealed class InventoryIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task CreateUpdateAndFilterProduct_ShouldPersistAllFieldsAndSalesGroups()
     {
-        var category = (await _inventoryService.QuickCreateCategoryAsync("Bebidas")).Value;
-        var supplier = (await _inventoryService.QuickCreateSupplierAsync("Distribuidora Norte")).Value;
-        var customGroup = (await _inventoryService.QuickCreateSalesGroupAsync("Refrigerados")).Value;
-        var lookups = await _inventoryService.GetLookupsAsync();
+        var category = (await _quickCreateLookup.CreateCategoryAsync("Bebidas")).Value;
+        var supplier = (await _quickCreateLookup.CreateSupplierAsync("Distribuidora Norte")).Value;
+        var customGroup = (await _quickCreateLookup.CreateSalesGroupAsync("Refrigerados")).Value;
+        var lookups = await _getLookups.HandleAsync();
         var favoritesId = lookups.SalesGroups.Single(g => g.Name == "Favoritos").Id;
 
         var fakeImageSource = Path.Combine(_tempDir, "source.png");
         await File.WriteAllBytesAsync(fakeImageSource, [0x89, 0x50, 0x4E, 0x47]);
 
-        var createResult = await _inventoryService.CreateProductAsync(new SaveProductRequest(
+        var createResult = await _saveProduct.CreateAsync(new SaveProductRequest(
             Name: "Refresco Naranja 600ml",
             Description: "Envase PET",
             LocationReference: "Refrigerador 1, Nivel 2",
@@ -101,7 +119,7 @@ public sealed class InventoryIntegrationTests : IAsyncLifetime
         var productId = createResult.Value;
 
         // Filter by accent-insensitive search on location reference
-        var byLocation = await _inventoryService.GetProductsAsync(new ProductFilter(SearchText: "refrigerador 1"));
+        var byLocation = await _getProducts.HandleAsync(new ProductFilter(SearchText: "refrigerador 1"));
         var item = Assert.Single(byLocation);
         Assert.Equal("Pieza", item.UnitName);
         Assert.Equal("Bebidas", item.CategoryName);
@@ -113,14 +131,14 @@ public sealed class InventoryIntegrationTests : IAsyncLifetime
         Assert.Contains("Refrigerados", item.SalesGroupNames);
 
         // Filter by SalesGroup
-        var byGroup = await _inventoryService.GetProductsAsync(new ProductFilter(SalesGroupId: customGroup.Id));
+        var byGroup = await _getProducts.HandleAsync(new ProductFilter(SalesGroupId: customGroup.Id));
         Assert.Single(byGroup);
 
         // Update product: remove custom group, turn off tax, adjust stock into negative
-        var detail = await _inventoryService.GetProductByIdAsync(productId);
+        var detail = await _getProductById.HandleAsync(productId);
         Assert.NotNull(detail);
 
-        var updateResult = await _inventoryService.UpdateProductAsync(productId, new SaveProductRequest(
+        var updateResult = await _saveProduct.UpdateAsync(productId, new SaveProductRequest(
             Name: "Refresco Naranja 600ml",
             Description: "Actualizado",
             LocationReference: "Anaquel 4",
@@ -142,10 +160,10 @@ public sealed class InventoryIntegrationTests : IAsyncLifetime
 
         Assert.True(updateResult.IsSuccess);
 
-        var adjustResult = await _inventoryService.AdjustStockAsync(productId, -3.5m);
+        var adjustResult = await _adjustStock.HandleAsync(productId, -3.5m);
         Assert.True(adjustResult.IsSuccess);
 
-        var lowStock = await _inventoryService.GetProductsAsync(new ProductFilter(Status: ProductStatusFilter.LowStockOnly));
+        var lowStock = await _getProducts.HandleAsync(new ProductFilter(Status: ProductStatusFilter.LowStockOnly));
         var updatedItem = Assert.Single(lowStock);
         Assert.Equal(-2.5m, updatedItem.CurrentStock);
         Assert.Null(updatedItem.TaxRate);
@@ -155,7 +173,7 @@ public sealed class InventoryIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task BarcodeUniqueness_ShouldBlockActiveDuplicatesAndAllowReuseAfterSoftDelete()
     {
-        var first = await _inventoryService.CreateProductAsync(new SaveProductRequest(
+        var first = await _saveProduct.CreateAsync(new SaveProductRequest(
             Name: "Producto A",
             Description: null,
             LocationReference: null,
@@ -177,7 +195,7 @@ public sealed class InventoryIntegrationTests : IAsyncLifetime
 
         Assert.True(first.IsSuccess);
 
-        var duplicate = await _inventoryService.CreateProductAsync(new SaveProductRequest(
+        var duplicate = await _saveProduct.CreateAsync(new SaveProductRequest(
             Name: "Producto B",
             Description: null,
             LocationReference: null,
@@ -201,11 +219,11 @@ public sealed class InventoryIntegrationTests : IAsyncLifetime
         Assert.Equal("Product.DuplicateBarcode", duplicate.Error.Code);
 
         // Soft-delete first product
-        var deactivate = await _inventoryService.SetProductActiveAsync(first.Value, isActive: false);
+        var deactivate = await _setProductActive.HandleAsync(first.Value, isActive: false);
         Assert.True(deactivate.IsSuccess);
 
         // Now barcode can be assigned to a new active product
-        var reused = await _inventoryService.CreateProductAsync(new SaveProductRequest(
+        var reused = await _saveProduct.CreateAsync(new SaveProductRequest(
             Name: "Producto B",
             Description: null,
             LocationReference: null,
@@ -227,8 +245,8 @@ public sealed class InventoryIntegrationTests : IAsyncLifetime
 
         Assert.True(reused.IsSuccess);
 
-        var active = await _inventoryService.GetProductsAsync(new ProductFilter(Status: ProductStatusFilter.ActiveOnly));
-        var inactive = await _inventoryService.GetProductsAsync(new ProductFilter(Status: ProductStatusFilter.InactiveOnly));
+        var active = await _getProducts.HandleAsync(new ProductFilter(Status: ProductStatusFilter.ActiveOnly));
+        var inactive = await _getProducts.HandleAsync(new ProductFilter(Status: ProductStatusFilter.InactiveOnly));
         Assert.Single(active, p => p.Name == "Producto B");
         Assert.Single(inactive, p => p.Name == "Producto A");
     }

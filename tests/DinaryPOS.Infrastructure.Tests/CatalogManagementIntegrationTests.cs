@@ -3,7 +3,8 @@ using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Features.Categories.DeleteCategory;
 using DinaryPOS.Application.Features.Categories.GetCategories;
 using DinaryPOS.Application.Features.Categories.SaveCategory;
-using DinaryPOS.Application.Features.Inventory;
+using DinaryPOS.Application.Features.Inventory.GetProductById;
+using DinaryPOS.Application.Features.Inventory.SaveProduct;
 using DinaryPOS.Application.Features.Suppliers.DeleteSupplier;
 using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
 using DinaryPOS.Application.Features.Suppliers.SaveSupplier;
@@ -62,7 +63,8 @@ public sealed class CatalogManagementIntegrationTests : IAsyncLifetime
         var saveCategory = _services.GetRequiredService<SaveCategoryHandler>();
         var getCategories = _services.GetRequiredService<GetCategoriesHandler>();
         var deleteCategory = _services.GetRequiredService<DeleteCategoryHandler>();
-        var inventoryService = _services.GetRequiredService<IInventoryService>();
+        var saveProduct = _services.GetRequiredService<SaveProductHandler>();
+        var getProductById = _services.GetRequiredService<GetProductByIdHandler>();
 
         var createResult = await saveCategory.CreateAsync(new SaveCategoryRequest("Lácteos", "Leche y derivados"));
         Assert.True(createResult.IsSuccess);
@@ -74,7 +76,7 @@ public sealed class CatalogManagementIntegrationTests : IAsyncLifetime
         Assert.Equal("Category.Duplicate", duplicateResult.Error.Code);
 
         // Link a product to this category
-        var productResult = await inventoryService.CreateProductAsync(new SaveProductRequest(
+        var productResult = await saveProduct.CreateAsync(new SaveProductRequest(
             Name: "Leche entera 1L",
             Description: null,
             LocationReference: null,
@@ -109,7 +111,7 @@ public sealed class CatalogManagementIntegrationTests : IAsyncLifetime
         Assert.True((await deleteCategory.HandleAsync(categoryId)).IsSuccess);
         Assert.Empty(await getCategories.HandleAsync(new CategoryFilter()));
 
-        var productAfterDelete = await inventoryService.GetProductByIdAsync(productResult.Value);
+        var productAfterDelete = await getProductById.HandleAsync(productResult.Value);
         Assert.NotNull(productAfterDelete);
         Assert.Null(productAfterDelete.CategoryId);
     }
@@ -120,7 +122,8 @@ public sealed class CatalogManagementIntegrationTests : IAsyncLifetime
         var saveSupplier = _services.GetRequiredService<SaveSupplierHandler>();
         var getSuppliers = _services.GetRequiredService<GetSuppliersHandler>();
         var deleteSupplier = _services.GetRequiredService<DeleteSupplierHandler>();
-        var inventoryService = _services.GetRequiredService<IInventoryService>();
+        var saveProduct = _services.GetRequiredService<SaveProductHandler>();
+        var getProductById = _services.GetRequiredService<GetProductByIdHandler>();
 
         var createResult = await saveSupplier.CreateAsync(new SaveSupplierRequest(
             Name: "Distribuidora del Sur",
@@ -142,7 +145,7 @@ public sealed class CatalogManagementIntegrationTests : IAsyncLifetime
         Assert.Equal("Supplier.Duplicate", duplicateResult.Error.Code);
 
         // Link a product to this supplier
-        var productResult = await inventoryService.CreateProductAsync(new SaveProductRequest(
+        var productResult = await saveProduct.CreateAsync(new SaveProductRequest(
             Name: "Arroz 1kg",
             Description: null,
             LocationReference: null,
@@ -183,7 +186,7 @@ public sealed class CatalogManagementIntegrationTests : IAsyncLifetime
         Assert.True((await deleteSupplier.HandleAsync(supplierId)).IsSuccess);
         Assert.Empty(await getSuppliers.HandleAsync(new SupplierFilter()));
 
-        var productAfterDelete = await inventoryService.GetProductByIdAsync(productResult.Value);
+        var productAfterDelete = await getProductById.HandleAsync(productResult.Value);
         Assert.NotNull(productAfterDelete);
         Assert.Null(productAfterDelete.SupplierId);
     }

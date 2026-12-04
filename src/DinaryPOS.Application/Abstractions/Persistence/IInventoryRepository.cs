@@ -1,4 +1,5 @@
-using DinaryPOS.Application.Features.Inventory;
+using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
+using DinaryPOS.Application.Features.Inventory.GetProducts;
 using DinaryPOS.Domain.Inventory;
 
 namespace DinaryPOS.Application.Abstractions.Persistence;

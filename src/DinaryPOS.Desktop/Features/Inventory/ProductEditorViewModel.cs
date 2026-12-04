@@ -2,7 +2,10 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DinaryPOS.Application.Features.Inventory;
+using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
+using DinaryPOS.Application.Features.Inventory.GetProductById;
+using DinaryPOS.Application.Features.Inventory.QuickCreateLookup;
+using DinaryPOS.Application.Features.Inventory.SaveProduct;
 using DinaryPOS.Desktop.Common;
 using DinaryPOS.Desktop.Services;
 
@@ -27,7 +30,8 @@ public sealed partial class ProductEditorViewModel : ViewModelBase
         "Product.InvalidTaxRate",
     };
 
-    private readonly IInventoryService _inventoryService;
+    private readonly SaveProductHandler _saveProduct;
+    private readonly QuickCreateLookupHandler _quickCreateLookup;
     private readonly IImagePickerService _imagePicker;
     private readonly Func<Task> _onSavedAsync;
     private readonly Action _onClosed;
@@ -122,12 +126,14 @@ public sealed partial class ProductEditorViewModel : ViewModelBase
     private string _newSalesGroupName = string.Empty;
 
     public ProductEditorViewModel(
-        IInventoryService inventoryService,
+        SaveProductHandler saveProduct,
+        QuickCreateLookupHandler quickCreateLookup,
         IImagePickerService imagePicker,
         Func<Task> onSavedAsync,
         Action onClosed)
     {
-        _inventoryService = inventoryService;
+        _saveProduct = saveProduct;
+        _quickCreateLookup = quickCreateLookup;
         _imagePicker = imagePicker;
         _onSavedAsync = onSavedAsync;
         _onClosed = onClosed;
@@ -307,7 +313,7 @@ public sealed partial class ProductEditorViewModel : ViewModelBase
             return;
         }
 
-        var result = await _inventoryService.QuickCreateCategoryAsync(NewCategoryName);
+        var result = await _quickCreateLookup.CreateCategoryAsync(NewCategoryName);
         if (result.IsFailure)
         {
             ErrorMessage = result.Error.Message;
@@ -336,7 +342,7 @@ public sealed partial class ProductEditorViewModel : ViewModelBase
             return;
         }
 
-        var result = await _inventoryService.QuickCreateSupplierAsync(NewSupplierName);
+        var result = await _quickCreateLookup.CreateSupplierAsync(NewSupplierName);
         if (result.IsFailure)
         {
             ErrorMessage = result.Error.Message;
@@ -358,7 +364,7 @@ public sealed partial class ProductEditorViewModel : ViewModelBase
             return;
         }
 
-        var result = await _inventoryService.QuickCreateSalesGroupAsync(NewSalesGroupName);
+        var result = await _quickCreateLookup.CreateSalesGroupAsync(NewSalesGroupName);
         if (result.IsFailure)
         {
             ErrorMessage = result.Error.Message;
@@ -486,7 +492,7 @@ public sealed partial class ProductEditorViewModel : ViewModelBase
         {
             if (_editingProductId.HasValue)
             {
-                var updateResult = await _inventoryService.UpdateProductAsync(_editingProductId.Value, request);
+                var updateResult = await _saveProduct.UpdateAsync(_editingProductId.Value, request);
                 if (updateResult.IsFailure)
                 {
                     FocusTabForErrorCode(updateResult.Error.Code);
@@ -496,7 +502,7 @@ public sealed partial class ProductEditorViewModel : ViewModelBase
             }
             else
             {
-                var createResult = await _inventoryService.CreateProductAsync(request);
+                var createResult = await _saveProduct.CreateAsync(request);
                 if (createResult.IsFailure)
                 {
                     FocusTabForErrorCode(createResult.Error.Code);

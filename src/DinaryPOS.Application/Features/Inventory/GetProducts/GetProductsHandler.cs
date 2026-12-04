@@ -1,0 +1,92 @@
+using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Abstractions.Storage;
+
+namespace DinaryPOS.Application.Features.Inventory.GetProducts;
+
+public enum ProductStatusFilter
+{
+    ActiveOnly = 0,
+    InactiveOnly = 1,
+    All = 2,
+    LowStockOnly = 3,
+}
+
+public sealed record ProductFilter(
+    string? SearchText = null,
+    ProductStatusFilter Status = ProductStatusFilter.ActiveOnly,
+    Guid? CategoryId = null,
+    Guid? SalesGroupId = null);
+
+public sealed record ProductListItemDto(
+    Guid Id,
+    string Name,
+    string? Description,
+    string? LocationReference,
+    string? Barcode,
+    decimal CurrentStock,
+    decimal? MinStock,
+    decimal? MaxStock,
+    string UnitName,
+    string UnitSymbol,
+    string? CategoryName,
+    string? SupplierName,
+    decimal? PurchasePrice,
+    decimal SalePrice,
+    decimal? WholesaleMinQuantity,
+    decimal? WholesalePrice,
+    decimal? TaxRate,
+    decimal SalePriceWithTax,
+    string? ImageAbsolutePath,
+    bool IsActive,
+    bool IsLowStock,
+    IReadOnlyList<string> SalesGroupNames);
+
+public sealed class GetProductsHandler
+{
+    private readonly IInventoryRepository _repository;
+    private readonly IProductImageStorage _imageStorage;
+
+    public GetProductsHandler(
+        IInventoryRepository repository,
+        IProductImageStorage imageStorage)
+    {
+        _repository = repository;
+        _imageStorage = imageStorage;
+    }
+
+    public async Task<IReadOnlyList<ProductListItemDto>> HandleAsync(
+        ProductFilter filter,
+        CancellationToken cancellationToken = default)
+    {
+        var products = await _repository.GetProductsAsync(filter, cancellationToken);
+
+        return products.Select(p => new ProductListItemDto(
+            Id: p.Id,
+            Name: p.Name,
+            Description: p.Description,
+            LocationReference: p.LocationReference,
+            Barcode: p.Barcode,
+            CurrentStock: p.CurrentStock,
+            MinStock: p.MinStock,
+            MaxStock: p.MaxStock,
+            UnitName: p.UnitOfMeasure?.Name ?? "Pieza",
+            UnitSymbol: p.UnitOfMeasure?.Symbol ?? "pz",
+            CategoryName: p.Category?.Name,
+            SupplierName: p.Supplier?.Name,
+            PurchasePrice: p.PurchasePrice,
+            SalePrice: p.SalePrice,
+            WholesaleMinQuantity: p.WholesaleMinQuantity,
+            WholesalePrice: p.WholesalePrice,
+            TaxRate: p.TaxRate,
+            SalePriceWithTax: p.SalePriceWithTax,
+            ImageAbsolutePath: _imageStorage.ResolveAbsolutePath(p.ImagePath),
+            IsActive: p.IsActive,
+            IsLowStock: p.IsLowStock,
+            SalesGroupNames: p.SalesGroupLinks
+                .Where(l => l.SalesGroup is not null && l.SalesGroup.IsActive)
+                .OrderBy(l => l.SalesGroup.DisplayOrder)
+                .Select(l => l.SalesGroup.Name)
+                .ToList()))
+            .ToList();
+    }
+}
