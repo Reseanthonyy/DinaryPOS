@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
-using DinaryPOS.Application.Modules.Inventory;
+using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Features.Inventory;
 using DinaryPOS.Domain.Inventory;
 using Microsoft.EntityFrameworkCore;
 

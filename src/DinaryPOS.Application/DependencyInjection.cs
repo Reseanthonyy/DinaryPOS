@@ -1,4 +1,4 @@
-using DinaryPOS.Application.Modules.Inventory;
+using DinaryPOS.Application.Features.Inventory;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DinaryPOS.Application;

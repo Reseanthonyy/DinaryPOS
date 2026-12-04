@@ -1,7 +1,7 @@
 using DinaryPOS.Application;
-using DinaryPOS.Application.Modules.Inventory;
+using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Features.Inventory;
 using DinaryPOS.Infrastructure;
-using DinaryPOS.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 

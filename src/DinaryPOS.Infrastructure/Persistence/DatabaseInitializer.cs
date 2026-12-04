@@ -1,12 +1,8 @@
+using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Domain.Inventory;
 using Microsoft.EntityFrameworkCore;
 
 namespace DinaryPOS.Infrastructure.Persistence;
-
-public interface IDatabaseInitializer
-{
-    Task InitializeAsync(CancellationToken cancellationToken = default);
-}
 
 public sealed class DatabaseInitializer : IDatabaseInitializer
 {
@@ -28,7 +24,7 @@ public sealed class DatabaseInitializer : IDatabaseInitializer
     {
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
-        await db.Database.EnsureCreatedAsync(cancellationToken);
+        await db.Database.MigrateAsync(cancellationToken);
 
         // Configure SQLite durability and foreign keys (WAL applies to file-backed databases)
         await db.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = ON;", cancellationToken);

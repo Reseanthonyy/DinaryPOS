@@ -1,10 +1,9 @@
 namespace DinaryPOS.Domain.Common;
 
 /// <summary>
-/// Base entity carrying UTC audit timestamps, unified soft-delete state (<see cref="IsActive"/>),
-/// and optimistic version metadata for offline-first storage and future synchronization.
+/// Base entity carrying UTC audit timestamps and unified soft-delete state (<see cref="IsActive"/>).
 /// </summary>
-public abstract class SyncableEntity : Entity
+public abstract class AuditableEntity : Entity
 {
     public DateTimeOffset CreatedAtUtc { get; protected init; } = DateTimeOffset.UtcNow;
 
@@ -12,12 +11,9 @@ public abstract class SyncableEntity : Entity
 
     public bool IsActive { get; protected set; } = true;
 
-    public long Version { get; protected set; } = 1;
-
     protected void MarkUpdated(DateTimeOffset utcNow)
     {
         UpdatedAtUtc = utcNow;
-        Version++;
     }
 
     public void Deactivate(DateTimeOffset utcNow)

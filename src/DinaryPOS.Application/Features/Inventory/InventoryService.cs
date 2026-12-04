@@ -1,7 +1,9 @@
+using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Abstractions.Storage;
 using DinaryPOS.Domain.Common;
 using DinaryPOS.Domain.Inventory;
 
-namespace DinaryPOS.Application.Modules.Inventory;
+namespace DinaryPOS.Application.Features.Inventory;
 
 internal sealed class InventoryService : IInventoryService
 {

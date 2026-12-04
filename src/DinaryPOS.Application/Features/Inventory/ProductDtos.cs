@@ -1,18 +1,4 @@
-namespace DinaryPOS.Application.Modules.Inventory;
-
-public enum ProductStatusFilter
-{
-    ActiveOnly = 0,
-    InactiveOnly = 1,
-    All = 2,
-    LowStockOnly = 3,
-}
-
-public sealed record ProductFilter(
-    string? SearchText = null,
-    ProductStatusFilter Status = ProductStatusFilter.ActiveOnly,
-    Guid? CategoryId = null,
-    Guid? SalesGroupId = null);
+namespace DinaryPOS.Application.Features.Inventory;
 
 public sealed record ProductListItemDto(
     Guid Id,
@@ -79,18 +65,3 @@ public sealed record SaveProductRequest(
     string? SourceImageFilePath,
     bool RemoveExistingImage,
     IReadOnlyList<Guid> SalesGroupIds);
-
-public sealed record UnitLookupDto(Guid Id, string Name, string Symbol, bool IsDefault)
-{
-    public string DisplayLabel => $"{Name} ({Symbol})";
-}
-
-public sealed record LookupItemDto(Guid Id, string Name);
-
-public sealed record SalesGroupLookupDto(Guid Id, string Name, string? ColorHex, bool IsSystem);
-
-public sealed record InventoryLookupsDto(
-    IReadOnlyList<UnitLookupDto> Units,
-    IReadOnlyList<LookupItemDto> Categories,
-    IReadOnlyList<LookupItemDto> Suppliers,
-    IReadOnlyList<SalesGroupLookupDto> SalesGroups);

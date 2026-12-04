@@ -5,7 +5,7 @@ namespace DinaryPOS.Domain.Tests;
 
 public sealed class DomainPrimitivesTests
 {
-    private sealed class SampleEntity : SyncableEntity
+    private sealed class SampleEntity : AuditableEntity
     {
         public void Touch(DateTimeOffset now) => MarkUpdated(now);
     }
@@ -23,7 +23,7 @@ public sealed class DomainPrimitivesTests
     }
 
     [Fact]
-    public void SyncableEntity_ActivateAndDeactivate_ShouldToggleIsActiveAndIncrementVersion()
+    public void AuditableEntity_ActivateAndDeactivate_ShouldToggleIsActiveAndUpdateTimestamp()
     {
         var entity = new SampleEntity();
         var t1 = new DateTimeOffset(2026, 11, 22, 12, 0, 0, TimeSpan.Zero);
@@ -33,17 +33,14 @@ public sealed class DomainPrimitivesTests
         Assert.True(entity.IsActive);
 
         entity.Touch(t1);
-        Assert.Equal(2, entity.Version);
         Assert.Equal(t1, entity.UpdatedAtUtc);
 
         entity.Deactivate(t2);
         Assert.False(entity.IsActive);
-        Assert.Equal(3, entity.Version);
         Assert.Equal(t2, entity.UpdatedAtUtc);
 
         entity.Activate(t3);
         Assert.True(entity.IsActive);
-        Assert.Equal(4, entity.Version);
         Assert.Equal(t3, entity.UpdatedAtUtc);
     }
 

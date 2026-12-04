@@ -1,6 +1,7 @@
+using DinaryPOS.Application.Features.Inventory;
 using DinaryPOS.Domain.Inventory;
 
-namespace DinaryPOS.Application.Modules.Inventory;
+namespace DinaryPOS.Application.Abstractions.Persistence;
 
 public interface IInventoryRepository
 {

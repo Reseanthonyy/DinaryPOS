@@ -1,4 +1,4 @@
-namespace DinaryPOS.Application.Modules.Inventory;
+namespace DinaryPOS.Application.Abstractions.Storage;
 
 /// <summary>
 /// Manages local persistence of product images inside the application data directory.

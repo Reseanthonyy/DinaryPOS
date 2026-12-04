@@ -1,4 +1,5 @@
-using DinaryPOS.Application.Modules.Inventory;
+using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Abstractions.Storage;
 using DinaryPOS.Infrastructure.Persistence;
 using DinaryPOS.Infrastructure.Persistence.Repositories;
 using DinaryPOS.Infrastructure.Storage;

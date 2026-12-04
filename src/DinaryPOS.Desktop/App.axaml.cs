@@ -2,9 +2,9 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using DinaryPOS.Application;
+using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Desktop.Shell;
 using DinaryPOS.Infrastructure;
-using DinaryPOS.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DinaryPOS.Desktop;

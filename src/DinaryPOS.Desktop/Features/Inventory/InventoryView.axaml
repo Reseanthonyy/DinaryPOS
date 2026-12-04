@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:app="using:DinaryPOS.Application.Modules.Inventory"
+             xmlns:app="using:DinaryPOS.Application.Features.Inventory"
              xmlns:common="using:DinaryPOS.Desktop.Common"
              xmlns:vm="using:DinaryPOS.Desktop.Features.Inventory"
              x:Class="DinaryPOS.Desktop.Features.Inventory.InventoryView"

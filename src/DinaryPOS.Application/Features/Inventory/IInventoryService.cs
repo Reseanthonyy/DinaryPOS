@@ -1,6 +1,6 @@
 using DinaryPOS.Domain.Common;
 
-namespace DinaryPOS.Application.Modules.Inventory;
+namespace DinaryPOS.Application.Features.Inventory;
 
 public interface IInventoryService
 {

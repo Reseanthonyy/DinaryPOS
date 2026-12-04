@@ -1,4 +1,4 @@
-using DinaryPOS.Application.Modules.Inventory;
+using DinaryPOS.Application.Abstractions.Storage;
 
 namespace DinaryPOS.Infrastructure.Storage;
 

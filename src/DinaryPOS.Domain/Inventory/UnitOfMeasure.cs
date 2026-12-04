@@ -2,7 +2,7 @@ using DinaryPOS.Domain.Common;
 
 namespace DinaryPOS.Domain.Inventory;
 
-public sealed class UnitOfMeasure : SyncableEntity
+public sealed class UnitOfMeasure : AuditableEntity
 {
     private UnitOfMeasure()
     {

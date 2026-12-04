@@ -4,9 +4,9 @@ DinaryPOS is a cross-platform desktop Point of Sale (POS) application built with
 
 ## Solution Layout (`DinaryPOS.slnx`)
 
-- `src/DinaryPOS.Domain` — Core domain models and business rules.
-- `src/DinaryPOS.Application` — Application use cases / features.
-- `src/DinaryPOS.Infrastructure` — Persistence (EF Core + SQLite) and external integrations.
+- `src/DinaryPOS.Domain` — Core domain models and business rules grouped by business area (`Common/`, `Inventory/`, etc.).
+- `src/DinaryPOS.Application` — Infrastructure interfaces in `Abstractions/` and Vertical Slice use cases + DTOs in `Features/<Module>/`.
+- `src/DinaryPOS.Infrastructure` — Persistence (EF Core + SQLite + Migrations) and local storage/external integrations.
 - `src/DinaryPOS.Desktop` — Avalonia UI desktop presentation layer (MVVM).
 - `tests/DinaryPOS.Domain.Tests` — Unit tests for domain logic (xUnit).
 - `tests/DinaryPOS.Infrastructure.Tests` — Persistence / infrastructure tests (xUnit).
@@ -17,6 +17,7 @@ DinaryPOS is a cross-platform desktop Point of Sale (POS) application built with
 - Run all tests: `dotnet test DinaryPOS.slnx`
 - Run a specific test project: `dotnet test tests/DinaryPOS.Domain.Tests/DinaryPOS.Domain.Tests.csproj`
 - Run desktop app: `dotnet run --project src/DinaryPOS.Desktop/DinaryPOS.Desktop.csproj`
+- Add EF Core migration: `dnx dotnet-ef --yes migrations add <Name> --project src/DinaryPOS.Infrastructure --startup-project src/DinaryPOS.Infrastructure --output-dir Persistence/Migrations`
 
 ## Stack & Coding Conventions
 

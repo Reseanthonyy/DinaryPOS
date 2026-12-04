@@ -1,6 +1,6 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
-using DinaryPOS.Application.Modules.Inventory;
+using DinaryPOS.Application.Features.Inventory;
 using DinaryPOS.Desktop.Common;
 
 namespace DinaryPOS.Desktop.Features.Inventory;

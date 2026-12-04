@@ -2,7 +2,7 @@ using DinaryPOS.Domain.Common;
 
 namespace DinaryPOS.Domain.Inventory;
 
-public sealed class SalesGroup : SyncableEntity
+public sealed class SalesGroup : AuditableEntity
 {
     private readonly List<SalesGroupProduct> _products = [];
 

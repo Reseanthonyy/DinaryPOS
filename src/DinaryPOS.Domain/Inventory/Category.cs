@@ -2,7 +2,7 @@ using DinaryPOS.Domain.Common;
 
 namespace DinaryPOS.Domain.Inventory;
 
-public sealed class Category : SyncableEntity
+public sealed class Category : AuditableEntity
 {
     private Category()
     {

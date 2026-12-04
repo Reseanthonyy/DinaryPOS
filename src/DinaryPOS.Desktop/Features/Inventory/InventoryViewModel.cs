@@ -2,7 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DinaryPOS.Application.Modules.Inventory;
+using DinaryPOS.Application.Features.Inventory;
 using DinaryPOS.Desktop.Common;
 using DinaryPOS.Desktop.Services;
 

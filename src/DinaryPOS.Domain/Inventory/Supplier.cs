@@ -2,7 +2,7 @@ using DinaryPOS.Domain.Common;
 
 namespace DinaryPOS.Domain.Inventory;
 
-public sealed class Supplier : SyncableEntity
+public sealed class Supplier : AuditableEntity
 {
     private Supplier()
     {
