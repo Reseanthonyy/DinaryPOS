@@ -419,9 +419,9 @@
                     Background="{DynamicResource CardBackgroundBrush}"
                     BorderBrush="{DynamicResource BorderSubtleBrush}"
                     BorderThickness="1,0,0,0"
-                    DataContext="{Binding Editor}"
-                    x:DataType="vm:ProductEditorViewModel">
-                <DockPanel LastChildFill="True">
+                    DataContext="{Binding Editor}">
+                <DockPanel LastChildFill="True"
+                           x:DataType="vm:ProductEditorViewModel">
                     <!-- Drawer Header -->
                     <Border DockPanel.Dock="Top"
                             Padding="24,16,18,12">
