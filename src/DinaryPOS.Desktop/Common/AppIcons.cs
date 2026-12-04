@@ -1,0 +1,66 @@
+namespace DinaryPOS.Desktop.Common;
+
+/// <summary>
+/// Uniform vector path geometries (24x24 viewBox, Fluent-inspired outline weight)
+/// for crisp, dependency-free icons on Windows and Linux.
+/// </summary>
+public static class AppIcons
+{
+    // Navigation modules
+    public const string Pos =
+        "M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm0 2v3h16V6H4zm0 5v5h16v-5H4zm2 2h4v2H6v-2zm6 0h6v2h-6v-2z";
+
+    public const string Inventory =
+        "M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM12 4.15 18.04 7.6 12 11.05 5.96 7.6 12 4.15zM5 9.35l6 3.43v6.86l-6-3.43V9.35zm14 6.86-6 3.43v-6.86l6-3.43v6.86z";
+
+    public const string Categories =
+        "M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm8-2h8v8h-8v-8zm2 2v4h4v-4h-4z";
+
+    public const string Suppliers =
+        "M1 3h15v13H1V3zm2 2v9h11V5H3zm13 3h4l3 4v4h-7V8zm2 2v4h3v-1.33L19.25 10H18zM5.5 18a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zm13 0a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z";
+
+    // Outline tag/collection icon (consistent stroke weight with sibling module icons)
+    public const string SalesGroups =
+        "M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82zM4 4v7.17l7.59 7.59 7.17-7.17L11.17 4H4zm3.5 2a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z";
+
+    public const string CashRegister =
+        "M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6zm2 0v12h16V6H4zm8 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z";
+
+    public const string Reports =
+        "M4 19h16v2H2V3h2v16zm4-2H6v-6h2v6zm5 0h-2V7h2v10zm5 0h-2v-9h2v9z";
+
+    public const string Settings =
+        "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm9.14 1.24-1.69-.29a7.4 7.4 0 0 0-.69-1.66l.99-1.4a1 1 0 0 0-.11-1.28l-1.42-1.42a1 1 0 0 0-1.28-.11l-1.4.99a7.4 7.4 0 0 0-1.66-.69l-.29-1.69A1 1 0 0 0 12.6 2h-2a1 1 0 0 0-.99.84l-.29 1.69a7.4 7.4 0 0 0-1.66.69l-1.4-.99a1 1 0 0 0-1.28.11L3.56 5.76a1 1 0 0 0-.11 1.28l.99 1.4a7.4 7.4 0 0 0-.69 1.66l-1.69.29a1 1 0 0 0-.84.99v2a1 1 0 0 0 .84.99l1.69.29c.15.58.38 1.14.69 1.66l-.99 1.4a1 1 0 0 0 .11 1.28l1.42 1.42a1 1 0 0 0 1.28.11l1.4-.99c.52.31 1.08.54 1.66.69l.29 1.69a1 1 0 0 0 .99.84h2a1 1 0 0 0 .99-.84l.29-1.69a7.4 7.4 0 0 0 1.66-.69l1.4.99a1 1 0 0 0 1.28-.11l1.42-1.42a1 1 0 0 0 .11-1.28l-.99-1.4c.31-.52.54-1.08.69-1.66l1.69-.29a1 1 0 0 0 .84-.99v-2a1 1 0 0 0-.84-.99z";
+
+    // Shell & Utility icons
+    public const string Menu =
+        "M3 6h18v1.75H3V6zm0 5.125h18v1.75H3v-1.75zm0 5.125h18V18H3v-1.75z";
+
+    public const string ThemeToggle =
+        "M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z";
+
+    public const string Search =
+        "M10.5 3a7.5 7.5 0 1 0 4.65 13.38l4.23 4.24 1.24-1.24-4.24-4.23A7.5 7.5 0 0 0 10.5 3zm0 1.75a5.75 5.75 0 1 1 0 11.5 5.75 5.75 0 0 1 0-11.5z";
+
+    public const string Plus =
+        "M11.125 4h1.75v7.125H20v1.75h-7.125V20h-1.75v-7.125H4v-1.75h7.125V4z";
+
+    public const string Close =
+        "M6.225 4.811 4.811 6.225 10.586 12l-5.775 5.775 1.414 1.414L12 13.414l5.775 5.775 1.414-1.414L13.414 12l5.775-5.775-1.414-1.414L12 10.586 6.225 4.811z";
+
+    // Row actions
+    public const string Edit =
+        "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm1.75 2v-1.26l9.31-9.31 1.26 1.26-9.31 9.31H4.75zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z";
+
+    public const string Delete =
+        "M9 3h6l1 2h4v1.75h-1.25l-1 13.1A2 2 0 0 1 15.76 21.7H8.24a2 2 0 0 1-1.99-1.85l-1-13.1H4V5h4l1-2zm-1.99 3.75.98 12.95c.01.14.12.25.25.25h7.52c.13 0 .24-.11.25-.25l.98-12.95H7.01zM10 9.5h1.5v7.5H10V9.5zm2.5 0H14v7.5h-1.5V9.5z";
+
+    public const string Restore =
+        "M12 5a7 7 0 1 1-6.58 9.36l1.64-.62a5.25 5.25 0 1 0 .64-4.99H10V10.5H4.5V5h1.75v2.27A6.98 6.98 0 0 1 12 5z";
+
+    public const string StockAdjust =
+        "M11.125 4h1.75v4.125H17v1.75h-4.125V14h-1.75V9.875H7v-1.75h4.125V4zM7 17.25h10V19H7v-1.75z";
+
+    public const string Image =
+        "M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5zm2 0v10.59l3.3-3.3a1 1 0 0 1 1.4 0L14 15.59l1.8-1.8a1 1 0 0 1 1.4 0L18 14.59V5H6zm0 13.41V19h12v-1.59l-1.5-1.5-1.8 1.8a1 1 0 0 1-1.4 0L10 14.41l-4 4zM9.5 8a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z";
+}

@@ -1,0 +1,34 @@
+using DinaryPOS.Domain.Inventory;
+
+namespace DinaryPOS.Application.Modules.Inventory;
+
+public interface IInventoryRepository
+{
+    Task<IReadOnlyList<Product>> GetProductsAsync(ProductFilter filter, CancellationToken cancellationToken = default);
+
+    Task<Product?> GetProductByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<bool> ActiveBarcodeExistsAsync(string barcode, Guid? excludeProductId = null, CancellationToken cancellationToken = default);
+
+    Task AddProductAsync(Product product, CancellationToken cancellationToken = default);
+
+    Task UpdateProductAsync(Product product, CancellationToken cancellationToken = default);
+
+    Task<InventoryLookupsDto> GetLookupsAsync(CancellationToken cancellationToken = default);
+
+    Task<Guid> GetDefaultUnitIdAsync(CancellationToken cancellationToken = default);
+
+    Task<bool> CategoryNameExistsAsync(string name, CancellationToken cancellationToken = default);
+
+    Task AddCategoryAsync(Category category, CancellationToken cancellationToken = default);
+
+    Task<bool> SupplierNameExistsAsync(string name, CancellationToken cancellationToken = default);
+
+    Task AddSupplierAsync(Supplier supplier, CancellationToken cancellationToken = default);
+
+    Task<bool> SalesGroupNameExistsAsync(string name, CancellationToken cancellationToken = default);
+
+    Task<int> GetNextSalesGroupDisplayOrderAsync(CancellationToken cancellationToken = default);
+
+    Task AddSalesGroupAsync(SalesGroup salesGroup, CancellationToken cancellationToken = default);
+}

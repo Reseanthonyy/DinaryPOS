@@ -1,0 +1,24 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:DinaryPOS.Desktop.Common"
+             x:Class="DinaryPOS.Desktop.App"
+             RequestedThemeVariant="Dark">
+
+    <Application.DataTemplates>
+        <common:ViewLocator />
+    </Application.DataTemplates>
+
+    <Application.Styles>
+        <FluentTheme>
+            <FluentTheme.Palettes>
+                <ColorPaletteResources x:Key="Light"
+                                       Accent="#0F766E"
+                                       RegionColor="#F3F3F3" />
+                <ColorPaletteResources x:Key="Dark"
+                                       Accent="#0D9488"
+                                       RegionColor="#202020" />
+            </FluentTheme.Palettes>
+        </FluentTheme>
+        <StyleInclude Source="avares://DinaryPOS.Desktop/Themes/AppStyles.axaml" />
+    </Application.Styles>
+</Application>

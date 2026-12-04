@@ -1,0 +1,359 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Styles.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <!-- WinUI 3 Neutral Surfaces + Sober Teal Accent (Light) -->
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F3F3F3" />
+                    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#EFEFEF" />
+                    <SolidColorBrush x:Key="TopBarBackgroundBrush" Color="#F9F9F9" />
+                    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SurfaceMutedBrush" Color="#F6F6F6" />
+                    <SolidColorBrush x:Key="ControlBackgroundBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="NavHoverBrush" Color="#E6E6E6" />
+                    <SolidColorBrush x:Key="NavSelectedBrush" Color="#E5E5E5" />
+                    <SolidColorBrush x:Key="RowHoverBrush" Color="#F7F7F7" />
+
+                    <SolidColorBrush x:Key="AccentPrimaryBrush" Color="#0F766E" />
+                    <SolidColorBrush x:Key="AccentHoverBrush" Color="#115E59" />
+                    <SolidColorBrush x:Key="AccentPressedBrush" Color="#134E4A" />
+                    <SolidColorBrush x:Key="AccentForegroundBrush" Color="#0F766E" />
+                    <SolidColorBrush x:Key="AccentSoftBrush" Color="#E6F4F2" />
+
+                    <SolidColorBrush x:Key="BorderSubtleBrush" Color="#E5E5E5" />
+                    <SolidColorBrush x:Key="BorderStrongBrush" Color="#D4D4D4" />
+
+                    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#1A1A1A" />
+                    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#5C5C5C" />
+                    <SolidColorBrush x:Key="TextMutedBrush" Color="#737373" />
+
+                    <SolidColorBrush x:Key="TagBackgroundBrush" Color="#EFEFEF" />
+                    <SolidColorBrush x:Key="TagForegroundBrush" Color="#3D3D3D" />
+
+                    <SolidColorBrush x:Key="StatusOkBackgroundBrush" Color="#E6F4EA" />
+                    <SolidColorBrush x:Key="StatusOkForegroundBrush" Color="#137333" />
+                    <SolidColorBrush x:Key="WarningSoftBrush" Color="#FEF3C7" />
+                    <SolidColorBrush x:Key="WarningTextBrush" Color="#92400E" />
+                    <SolidColorBrush x:Key="DangerSoftBrush" Color="#FDECEC" />
+                    <SolidColorBrush x:Key="DangerTextBrush" Color="#C42B1C" />
+                    <SolidColorBrush x:Key="DangerPrimaryBrush" Color="#C42B1C" />
+                    <SolidColorBrush x:Key="DangerHoverBrush" Color="#A82315" />
+
+                    <SolidColorBrush x:Key="OverlayBackdropBrush" Color="#55000000" />
+                </ResourceDictionary>
+
+                <!-- WinUI 3 Neutral Surfaces + Sober Teal Accent (Dark) -->
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#202020" />
+                    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#1C1C1C" />
+                    <SolidColorBrush x:Key="TopBarBackgroundBrush" Color="#202020" />
+                    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#272727" />
+                    <SolidColorBrush x:Key="SurfaceMutedBrush" Color="#2D2D2D" />
+                    <SolidColorBrush x:Key="ControlBackgroundBrush" Color="#2D2D2D" />
+                    <SolidColorBrush x:Key="NavHoverBrush" Color="#2A2A2A" />
+                    <SolidColorBrush x:Key="NavSelectedBrush" Color="#2E2E2E" />
+                    <SolidColorBrush x:Key="RowHoverBrush" Color="#2C2C2C" />
+
+                    <SolidColorBrush x:Key="AccentPrimaryBrush" Color="#0D9488" />
+                    <SolidColorBrush x:Key="AccentHoverBrush" Color="#0F766E" />
+                    <SolidColorBrush x:Key="AccentPressedBrush" Color="#115E59" />
+                    <SolidColorBrush x:Key="AccentForegroundBrush" Color="#2DD4BF" />
+                    <SolidColorBrush x:Key="AccentSoftBrush" Color="#173230" />
+
+                    <SolidColorBrush x:Key="BorderSubtleBrush" Color="#333333" />
+                    <SolidColorBrush x:Key="BorderStrongBrush" Color="#444444" />
+
+                    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F3F3F3" />
+                    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#B8B8B8" />
+                    <SolidColorBrush x:Key="TextMutedBrush" Color="#8A8A8A" />
+
+                    <SolidColorBrush x:Key="TagBackgroundBrush" Color="#333333" />
+                    <SolidColorBrush x:Key="TagForegroundBrush" Color="#D4D4D4" />
+
+                    <SolidColorBrush x:Key="StatusOkBackgroundBrush" Color="#193124" />
+                    <SolidColorBrush x:Key="StatusOkForegroundBrush" Color="#6CCB5F" />
+                    <SolidColorBrush x:Key="WarningSoftBrush" Color="#382B14" />
+                    <SolidColorBrush x:Key="WarningTextBrush" Color="#F5C242" />
+                    <SolidColorBrush x:Key="DangerSoftBrush" Color="#3B1D1E" />
+                    <SolidColorBrush x:Key="DangerTextBrush" Color="#FF99A4" />
+                    <SolidColorBrush x:Key="DangerPrimaryBrush" Color="#C42B1C" />
+                    <SolidColorBrush x:Key="DangerHoverBrush" Color="#D93829" />
+
+                    <SolidColorBrush x:Key="OverlayBackdropBrush" Color="#88000000" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Styles.Resources>
+
+    <!-- Standard Fluent container card -->
+    <Style Selector="Border.card">
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+    </Style>
+
+    <!-- Interactive table row with subtle hover -->
+    <Style Selector="Border.table-row">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+
+    <Style Selector="Border.table-row:pointerover">
+        <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
+    </Style>
+
+    <!-- Primary Accent button (1 per screen/form) -->
+    <Style Selector="Button.primary">
+        <Setter Property="Background" Value="{DynamicResource AccentPrimaryBrush}" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="14,7" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}" />
+        <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentPressedBrush}" />
+        <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <!-- Destructive confirmation button -->
+    <Style Selector="Button.danger">
+        <Setter Property="Background" Value="{DynamicResource DangerPrimaryBrush}" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="14,7" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource DangerHoverBrush}" />
+        <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <!-- Standard Fluent secondary button -->
+    <Style Selector="Button.secondary">
+        <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="12,6" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <Style Selector="Button.secondary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource NavHoverBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+
+    <!-- Fluent filter toggle button -->
+    <Style Selector="Button.filter-chip">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="11,5" />
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <Style Selector="Button.filter-chip:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource NavHoverBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+
+    <Style Selector="Button.filter-chip.active">
+        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentForegroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style Selector="Button.filter-chip.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentForegroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}" />
+    </Style>
+
+    <!-- WinUI 3 NavigationView sidebar item -->
+    <Style Selector="Button.nav-item">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <Style Selector="Button.nav-item:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource NavHoverBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+
+    <Style Selector="Button.nav-item.selected">
+        <Setter Property="Background" Value="{DynamicResource NavSelectedBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style Selector="Button.nav-item.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource NavSelectedBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+
+    <!-- WinUI 3 Subtle icon button (borderless at rest) -->
+    <Style Selector="Button.icon-btn">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <Style Selector="Button.icon-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource NavHoverBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+
+    <!-- Subtle icon button with text (e.g. theme switcher in header) -->
+    <Style Selector="Button.subtle-btn">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="10,6" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <Style Selector="Button.subtle-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource NavHoverBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+
+    <!-- Destructive subtle icon button (trash action in tables) -->
+    <Style Selector="Button.icon-btn-danger">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <Style Selector="Button.icon-btn-danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource DangerSoftBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}" />
+    </Style>
+
+    <!-- Pivot-style TabControl for drawers/forms -->
+    <Style Selector="TabControl.pivot">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+
+    <Style Selector="TabControl.pivot /template/ ItemsPresenter#PART_ItemsPresenter">
+        <Setter Property="Margin" Value="24,0,24,0" />
+    </Style>
+
+    <Style Selector="TabControl.pivot TabItem">
+        <Setter Property="FontSize" Value="13.5" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="MinHeight" Value="40" />
+        <Setter Property="Padding" Value="4,8,4,10" />
+        <Setter Property="Margin" Value="0,0,20,0" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <Style Selector="TabControl.pivot TabItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+
+    <Style Selector="TabControl.pivot TabItem:selected">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+
+    <Style Selector="TabControl.pivot TabItem:selected /template/ Border#PART_SelectedPipe">
+        <Setter Property="Background" Value="{DynamicResource AccentForegroundBrush}" />
+        <Setter Property="Height" Value="2.5" />
+    </Style>
+
+    <!-- Form inputs compact WinUI 3 geometry -->
+    <Style Selector="TextBox.fluent-input">
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="MinHeight" Value="34" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="ComboBox.fluent-input">
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="MinHeight" Value="34" />
+        <Setter Property="FontSize" Value="13" />
+    </Style>
+
+    <!-- Form field label -->
+    <Style Selector="TextBlock.field-label">
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        <Setter Property="Margin" Value="0,0,0,5" />
+    </Style>
+
+    <!-- Clean sentence-case form section title -->
+    <Style Selector="TextBlock.section-title">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+
+    <!-- Compact table column header -->
+    <Style Selector="TextBlock.table-header">
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+    </Style>
+</Styles>

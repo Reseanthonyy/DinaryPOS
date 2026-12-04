@@ -1,0 +1,900 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:DinaryPOS.Application.Modules.Inventory"
+             xmlns:common="using:DinaryPOS.Desktop.Common"
+             xmlns:vm="using:DinaryPOS.Desktop.Features.Inventory"
+             x:Class="DinaryPOS.Desktop.Features.Inventory.InventoryView"
+             x:DataType="vm:InventoryViewModel">
+
+    <Grid>
+        <!-- Main Inventory Workspace -->
+        <DockPanel Margin="24,18" LastChildFill="True">
+
+            <!-- Toolbar: Search, Dropdown Filters & Primary CTA -->
+            <Grid DockPanel.Dock="Top"
+                  ColumnDefinitions="*,Auto,Auto,Auto"
+                  Margin="0,0,0,12">
+                <TextBox Grid.Column="0"
+                         Classes="fluent-input"
+                         Text="{Binding SearchText}"
+                         PlaceholderText="Buscar por nombre, código de barras, ubicación, categoría o proveedor..."
+                         Height="34"
+                         Margin="0,0,8,0">
+                    <TextBox.InnerLeftContent>
+                        <PathIcon Data="{Binding SearchIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                  Width="14"
+                                  Height="14"
+                                  Margin="10,0,4,0"
+                                  Foreground="{DynamicResource TextMutedBrush}" />
+                    </TextBox.InnerLeftContent>
+                </TextBox>
+
+                <ComboBox Grid.Column="1"
+                          Classes="fluent-input"
+                          ItemsSource="{Binding CategoryFilters}"
+                          SelectedItem="{Binding SelectedCategoryFilter}"
+                          Width="180"
+                          Height="34"
+                          Margin="0,0,8,0">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="app:LookupItemDto">
+                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <ComboBox Grid.Column="2"
+                          Classes="fluent-input"
+                          ItemsSource="{Binding SalesGroupFilters}"
+                          SelectedItem="{Binding SelectedSalesGroupFilter}"
+                          Width="170"
+                          Height="34"
+                          Margin="0,0,8,0">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="app:SalesGroupLookupDto">
+                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <Button Grid.Column="3"
+                        Classes="primary"
+                        Height="34"
+                        Command="{Binding NewProductCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <PathIcon Data="{Binding PlusIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                  Width="13"
+                                  Height="13"
+                                  Foreground="White" />
+                        <TextBlock Text="Nuevo producto" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <!-- Status Filters & Compact Counters -->
+            <Grid DockPanel.Dock="Top"
+                  ColumnDefinitions="*,Auto"
+                  Margin="0,0,0,12">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Classes="filter-chip"
+                            Classes.active="{Binding IsActiveFilterSelected}"
+                            Command="{Binding SetStatusFilterCommand}"
+                            CommandParameter="active"
+                            Content="Activos" />
+                    <Button Classes="filter-chip"
+                            Classes.active="{Binding IsLowStockFilterSelected}"
+                            Command="{Binding SetStatusFilterCommand}"
+                            CommandParameter="low"
+                            Content="Stock bajo" />
+                    <Button Classes="filter-chip"
+                            Classes.active="{Binding IsInactiveFilterSelected}"
+                            Command="{Binding SetStatusFilterCommand}"
+                            CommandParameter="inactive"
+                            Content="Eliminados" />
+                    <Button Classes="filter-chip"
+                            Classes.active="{Binding IsAllFilterSelected}"
+                            Command="{Binding SetStatusFilterCommand}"
+                            CommandParameter="all"
+                            Content="Todos" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <TextBlock Text="Mostrados:" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding ShownCount}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <TextBlock Text="Stock bajo:" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding LowStockCount}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource WarningTextBrush}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <TextBlock Text="En grupos POS:" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding GroupedProductsCount}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentForegroundBrush}" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+
+            <!-- Optional Error Banner -->
+            <Border DockPanel.Dock="Top"
+                    IsVisible="{Binding HasBannerMessage}"
+                    Background="{DynamicResource DangerSoftBrush}"
+                    CornerRadius="4"
+                    Padding="12,8"
+                    Margin="0,0,0,12">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding BannerMessage}"
+                               Foreground="{DynamicResource DangerTextBrush}"
+                               FontSize="12.5"
+                               VerticalAlignment="Center"
+                               TextWrapping="Wrap" />
+                    <Button Grid.Column="1"
+                            Classes="icon-btn"
+                            Width="28"
+                            Height="28"
+                            Command="{Binding DismissBannerCommand}"
+                            ToolTip.Tip="Cerrar mensaje">
+                        <PathIcon Data="{Binding CloseIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                  Width="12"
+                                  Height="12" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- Product List / Empty State -->
+            <Grid>
+                <!-- Empty State -->
+                <Border Classes="card"
+                        IsVisible="{Binding IsEmpty}"
+                        Padding="32"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center"
+                        MaxWidth="460">
+                    <StackPanel Spacing="12" HorizontalAlignment="Center">
+                        <Border Width="44"
+                                Height="44"
+                                CornerRadius="6"
+                                Background="{DynamicResource AccentSoftBrush}"
+                                HorizontalAlignment="Center">
+                            <PathIcon Data="{Binding IconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                      Width="20"
+                                      Height="20"
+                                      Foreground="{DynamicResource AccentForegroundBrush}" />
+                        </Border>
+                        <TextBlock Text="Sin productos para mostrar"
+                                   FontSize="16"
+                                   FontWeight="SemiBold"
+                                   HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="Registra tu primer producto o ajusta los filtros de búsqueda actuales."
+                                   FontSize="13"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <Button Classes="primary"
+                                HorizontalAlignment="Center"
+                                Margin="0,4,0,0"
+                                Command="{Binding NewProductCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <PathIcon Data="{Binding PlusIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                          Width="13"
+                                          Height="13"
+                                          Foreground="White" />
+                                <TextBlock Text="Nuevo producto" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+
+                <!-- Product Table Card -->
+                <Border Classes="card"
+                        IsVisible="{Binding HasProducts}"
+                        ClipToBounds="True">
+                    <DockPanel LastChildFill="True">
+                        <!-- Table Header -->
+                        <Border DockPanel.Dock="Top"
+                                Background="{DynamicResource SurfaceMutedBrush}"
+                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                BorderThickness="0,0,0,1"
+                                Padding="16,9">
+                            <Grid ColumnDefinitions="2.4*,1.4*,1.0*,1.2*,Auto">
+                                <TextBlock Grid.Column="0" Text="Producto" Classes="table-header" />
+                                <TextBlock Grid.Column="1" Text="Clasificación" Classes="table-header" />
+                                <TextBlock Grid.Column="2" Text="Existencia" Classes="table-header" />
+                                <TextBlock Grid.Column="3" Text="Precio" Classes="table-header" />
+                                <TextBlock Grid.Column="4" Text="Acciones" Classes="table-header" Width="108" TextAlignment="Right" />
+                            </Grid>
+                        </Border>
+
+                        <!-- Rows -->
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Products}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ProductRowViewModel">
+                                        <Border Classes="table-row" Padding="16,10">
+                                            <Grid ColumnDefinitions="2.4*,1.4*,1.0*,1.2*,Auto">
+                                                <!-- Product Identity + Thumbnail -->
+                                                <Grid Grid.Column="0" ColumnDefinitions="Auto,*" Margin="0,0,12,0">
+                                                    <Border Grid.Column="0"
+                                                            Width="36"
+                                                            Height="36"
+                                                            CornerRadius="6"
+                                                            Background="{DynamicResource SurfaceMutedBrush}"
+                                                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                                            BorderThickness="1"
+                                                            ClipToBounds="True"
+                                                            Margin="0,0,12,0"
+                                                            VerticalAlignment="Center">
+                                                        <Grid>
+                                                            <TextBlock Text="{Binding Initial}"
+                                                                       IsVisible="{Binding ShowFallbackInitial}"
+                                                                       FontSize="14"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                       HorizontalAlignment="Center"
+                                                                       VerticalAlignment="Center" />
+                                                            <Image Source="{Binding ImageAbsolutePath, Converter={x:Static common:FilePathToBitmapConverter.Instance}}"
+                                                                   IsVisible="{Binding HasImage}"
+                                                                   Stretch="UniformToFill" />
+                                                        </Grid>
+                                                    </Border>
+
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                                            <TextBlock Text="{Binding Name}"
+                                                                       FontSize="13.5"
+                                                                       FontWeight="SemiBold"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                            <Border IsVisible="{Binding IsInactive}"
+                                                                    CornerRadius="4"
+                                                                    Padding="6,1"
+                                                                    Background="{DynamicResource DangerSoftBrush}">
+                                                                <TextBlock Text="Eliminado"
+                                                                           FontSize="10.5"
+                                                                           FontWeight="SemiBold"
+                                                                           Foreground="{DynamicResource DangerTextBrush}" />
+                                                            </Border>
+                                                        </StackPanel>
+
+                                                        <WrapPanel Orientation="Horizontal">
+                                                            <TextBlock IsVisible="{Binding HasBarcode}"
+                                                                       Text="{Binding Barcode, StringFormat='CB: {0}  '}"
+                                                                       FontSize="11.5"
+                                                                       Foreground="{DynamicResource TextMutedBrush}" />
+                                                            <TextBlock IsVisible="{Binding HasLocationReference}"
+                                                                       Text="{Binding LocationReference}"
+                                                                       FontSize="11.5"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                        </WrapPanel>
+                                                    </StackPanel>
+                                                </Grid>
+
+                                                <!-- Classification & Sales Groups -->
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3" Margin="0,0,12,0">
+                                                    <TextBlock Text="{Binding CategoryDisplay}"
+                                                               FontSize="12.5"
+                                                               FontWeight="Medium"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock IsVisible="{Binding HasSupplier}"
+                                                               Text="{Binding SupplierName}"
+                                                               FontSize="11.5"
+                                                               Foreground="{DynamicResource TextMutedBrush}"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                    <ItemsControl IsVisible="{Binding HasSalesGroups}"
+                                                                  ItemsSource="{Binding SalesGroupNames}">
+                                                        <ItemsControl.ItemsPanel>
+                                                            <ItemsPanelTemplate>
+                                                                <WrapPanel Orientation="Horizontal" />
+                                                            </ItemsPanelTemplate>
+                                                        </ItemsControl.ItemsPanel>
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="x:String">
+                                                                <Border CornerRadius="4"
+                                                                        Padding="6,1"
+                                                                        Margin="0,2,4,0"
+                                                                        Background="{DynamicResource TagBackgroundBrush}">
+                                                                    <TextBlock Text="{Binding}"
+                                                                               FontSize="10.5"
+                                                                               FontWeight="Medium"
+                                                                               Foreground="{DynamicResource TagForegroundBrush}" />
+                                                                </Border>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+
+                                                <!-- Stock -->
+                                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="3" Margin="0,0,12,0">
+                                                    <Border IsVisible="{Binding IsHealthyStock}"
+                                                            HorizontalAlignment="Left"
+                                                            CornerRadius="4"
+                                                            Padding="8,2"
+                                                            Background="{DynamicResource StatusOkBackgroundBrush}">
+                                                        <TextBlock Text="{Binding StockText}"
+                                                                   FontSize="12"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource StatusOkForegroundBrush}" />
+                                                    </Border>
+                                                    <Border IsVisible="{Binding IsLowStock}"
+                                                            HorizontalAlignment="Left"
+                                                            CornerRadius="4"
+                                                            Padding="8,2"
+                                                            Background="{DynamicResource WarningSoftBrush}">
+                                                        <TextBlock Text="{Binding StockText}"
+                                                                   FontSize="12"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource WarningTextBrush}" />
+                                                    </Border>
+                                                    <Border IsVisible="{Binding IsNegativeStock}"
+                                                            HorizontalAlignment="Left"
+                                                            CornerRadius="4"
+                                                            Padding="8,2"
+                                                            Background="{DynamicResource DangerSoftBrush}">
+                                                        <TextBlock Text="{Binding StockText}"
+                                                                   FontSize="12"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource DangerTextBrush}" />
+                                                    </Border>
+                                                    <TextBlock IsVisible="{Binding HasMinMaxStock}"
+                                                               Text="{Binding MinMaxStockText}"
+                                                               FontSize="11"
+                                                               Foreground="{DynamicResource TextMutedBrush}" />
+                                                </StackPanel>
+
+                                                <!-- Pricing -->
+                                                <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="2" Margin="0,0,12,0">
+                                                    <TextBlock Text="{Binding SalePriceText}"
+                                                               FontSize="14"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                    <TextBlock IsVisible="{Binding HasTax}"
+                                                               Text="{Binding TaxBadgeText}"
+                                                               FontSize="11"
+                                                               Foreground="{DynamicResource AccentForegroundBrush}" />
+                                                    <TextBlock IsVisible="{Binding HasWholesale}"
+                                                               Text="{Binding WholesaleBadgeText}"
+                                                               FontSize="11"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                </StackPanel>
+
+                                                <!-- Row Actions (Subtle Fluent Icon Buttons) -->
+                                                <StackPanel Grid.Column="4"
+                                                            Orientation="Horizontal"
+                                                            Spacing="4"
+                                                            VerticalAlignment="Center"
+                                                            HorizontalAlignment="Right"
+                                                            Width="108">
+                                                    <Button Classes="icon-btn"
+                                                            Command="{Binding AdjustStockCommand}"
+                                                            ToolTip.Tip="Ajustar existencia">
+                                                        <PathIcon Data="{Binding StockAdjustIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                                                  Width="15"
+                                                                  Height="15" />
+                                                    </Button>
+
+                                                    <Button Classes="icon-btn"
+                                                            Command="{Binding EditCommand}"
+                                                            ToolTip.Tip="Editar producto">
+                                                        <PathIcon Data="{Binding EditIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                                                  Width="15"
+                                                                  Height="15" />
+                                                    </Button>
+
+                                                    <Button Classes="icon-btn-danger"
+                                                            IsVisible="{Binding IsActive}"
+                                                            Command="{Binding ToggleActiveCommand}"
+                                                            ToolTip.Tip="Eliminar producto">
+                                                        <PathIcon Data="{Binding DeleteIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                                                  Width="15"
+                                                                  Height="15" />
+                                                    </Button>
+
+                                                    <Button Classes="icon-btn"
+                                                            IsVisible="{Binding IsInactive}"
+                                                            Command="{Binding ToggleActiveCommand}"
+                                                            ToolTip.Tip="Restaurar producto">
+                                                        <PathIcon Data="{Binding RestoreIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                                                  Width="15"
+                                                                  Height="15" />
+                                                    </Button>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </DockPanel>
+
+        <!-- Product Slide-Over Drawer Overlay (2-Tab Pivot Layout) -->
+        <Grid IsVisible="{Binding IsEditorOpen}"
+              Background="{DynamicResource OverlayBackdropBrush}">
+            <Border Width="540"
+                    HorizontalAlignment="Right"
+                    Background="{DynamicResource CardBackgroundBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                    BorderThickness="1,0,0,0"
+                    DataContext="{Binding Editor}"
+                    x:DataType="vm:ProductEditorViewModel">
+                <DockPanel LastChildFill="True">
+                    <!-- Drawer Header -->
+                    <Border DockPanel.Dock="Top"
+                            Padding="24,16,18,12">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="{Binding FormTitle}"
+                                           FontSize="17"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="Los campos marcados con * son obligatorios."
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextMutedBrush}" />
+                            </StackPanel>
+                            <Button Grid.Column="1"
+                                    Classes="icon-btn"
+                                    Command="{Binding CancelCommand}"
+                                    ToolTip.Tip="Cerrar">
+                                <PathIcon Data="{Binding CloseIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                          Width="14"
+                                          Height="14" />
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <!-- Drawer Footer -->
+                    <Border DockPanel.Dock="Bottom"
+                            Padding="24,12"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="0,1,0,0"
+                            Background="{DynamicResource SidebarBackgroundBrush}">
+                        <StackPanel Spacing="10">
+                            <Border IsVisible="{Binding HasError}"
+                                    Background="{DynamicResource DangerSoftBrush}"
+                                    CornerRadius="4"
+                                    Padding="12,8">
+                                <TextBlock Text="{Binding ErrorMessage}"
+                                           Foreground="{DynamicResource DangerTextBrush}"
+                                           FontSize="12.5"
+                                           TextWrapping="Wrap" />
+                            </Border>
+
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                                <Button Classes="secondary"
+                                        Content="Cancelar"
+                                        Command="{Binding CancelCommand}" />
+                                <Button Classes="primary"
+                                        Content="Guardar producto"
+                                        IsEnabled="{Binding !IsSaving}"
+                                        Command="{Binding SaveCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Tabbed Form Content -->
+                    <TabControl Classes="pivot"
+                                SelectedIndex="{Binding SelectedTabIndex}">
+
+                        <!-- Tab 1: General (Ultra-fast Product Entry) -->
+                        <TabItem Header="General">
+                            <DockPanel LastChildFill="True">
+                                <Border DockPanel.Dock="Top"
+                                        Height="1"
+                                        Background="{DynamicResource BorderSubtleBrush}" />
+
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <StackPanel Margin="24,18" Spacing="14">
+                                        <StackPanel>
+                                            <TextBlock Text="Nombre del producto *" Classes="field-label" />
+                                            <TextBox Classes="fluent-input"
+                                                     Text="{Binding Name}"
+                                                     PlaceholderText="Ej. Coca-Cola 600ml" />
+                                        </StackPanel>
+
+                                        <StackPanel>
+                                            <TextBlock Text="Código de barras" Classes="field-label" />
+                                            <TextBox Classes="fluent-input"
+                                                     Text="{Binding Barcode}"
+                                                     PlaceholderText="Escanea o escribe el código de barras" />
+                                        </StackPanel>
+
+                                        <Grid ColumnDefinitions="*,12,*">
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="Precio compra" Classes="field-label" />
+                                                <TextBox Classes="fluent-input"
+                                                         Text="{Binding PurchasePriceText}"
+                                                         PlaceholderText="0.00" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="Precio venta *" Classes="field-label" />
+                                                <TextBox Classes="fluent-input"
+                                                         Text="{Binding SalePriceText}"
+                                                         PlaceholderText="0.00" />
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <Border Background="{DynamicResource SurfaceMutedBrush}"
+                                                CornerRadius="4"
+                                                Padding="12,8">
+                                            <TextBlock Text="{Binding PricingSummaryText}"
+                                                       FontSize="12"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                                       TextWrapping="Wrap" />
+                                        </Border>
+
+                                        <Grid ColumnDefinitions="*,12,*">
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="Stock actual *" Classes="field-label" />
+                                                <TextBox Classes="fluent-input"
+                                                         Text="{Binding CurrentStockText}"
+                                                         PlaceholderText="0" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="Unidad de medida *" Classes="field-label" />
+                                                <ComboBox Classes="fluent-input"
+                                                          ItemsSource="{Binding Units}"
+                                                          SelectedItem="{Binding SelectedUnit}"
+                                                          HorizontalAlignment="Stretch">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate x:DataType="app:UnitLookupDto">
+                                                            <TextBlock Text="{Binding DisplayLabel}" />
+                                                        </DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <!-- Category + inline quick-add -->
+                                        <StackPanel Spacing="6">
+                                            <TextBlock Text="Categoría" Classes="field-label" />
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <ComboBox Grid.Column="0"
+                                                          Classes="fluent-input"
+                                                          ItemsSource="{Binding Categories}"
+                                                          SelectedItem="{Binding SelectedCategory}"
+                                                          HorizontalAlignment="Stretch"
+                                                          Margin="0,0,8,0">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate x:DataType="app:LookupItemDto">
+                                                            <TextBlock Text="{Binding Name}" />
+                                                        </DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
+                                                <Button Grid.Column="1"
+                                                        Classes="secondary"
+                                                        Height="34"
+                                                        Content="+ Nueva"
+                                                        Command="{Binding ToggleAddCategoryCommand}" />
+                                            </Grid>
+                                            <Grid IsVisible="{Binding IsAddingCategory}" ColumnDefinitions="*,Auto" Margin="0,2,0,0">
+                                                <TextBox Grid.Column="0"
+                                                         Classes="fluent-input"
+                                                         Text="{Binding NewCategoryName}"
+                                                         PlaceholderText="Nombre de la nueva categoría..."
+                                                         Margin="0,0,8,0" />
+                                                <Button Grid.Column="1"
+                                                        Classes="primary"
+                                                        Height="34"
+                                                        Content="Agregar"
+                                                        Command="{Binding ConfirmAddCategoryCommand}" />
+                                            </Grid>
+                                        </StackPanel>
+
+                                        <!-- Supplier + inline quick-add -->
+                                        <StackPanel Spacing="6">
+                                            <TextBlock Text="Proveedor principal" Classes="field-label" />
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <ComboBox Grid.Column="0"
+                                                          Classes="fluent-input"
+                                                          ItemsSource="{Binding Suppliers}"
+                                                          SelectedItem="{Binding SelectedSupplier}"
+                                                          HorizontalAlignment="Stretch"
+                                                          Margin="0,0,8,0">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate x:DataType="app:LookupItemDto">
+                                                            <TextBlock Text="{Binding Name}" />
+                                                        </DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
+                                                <Button Grid.Column="1"
+                                                        Classes="secondary"
+                                                        Height="34"
+                                                        Content="+ Nuevo"
+                                                        Command="{Binding ToggleAddSupplierCommand}" />
+                                            </Grid>
+                                            <Grid IsVisible="{Binding IsAddingSupplier}" ColumnDefinitions="*,Auto" Margin="0,2,0,0">
+                                                <TextBox Grid.Column="0"
+                                                         Classes="fluent-input"
+                                                         Text="{Binding NewSupplierName}"
+                                                         PlaceholderText="Nombre del nuevo proveedor..."
+                                                         Margin="0,0,8,0" />
+                                                <Button Grid.Column="1"
+                                                        Classes="primary"
+                                                        Height="34"
+                                                        Content="Agregar"
+                                                        Command="{Binding ConfirmAddSupplierCommand}" />
+                                            </Grid>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </DockPanel>
+                        </TabItem>
+
+                        <!-- Tab 2: Opcionales (Wholesale, Limits, Tax, Groups, Details, Image) -->
+                        <TabItem Header="Opcionales">
+                            <DockPanel LastChildFill="True">
+                                <Border DockPanel.Dock="Top"
+                                        Height="1"
+                                        Background="{DynamicResource BorderSubtleBrush}" />
+
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <StackPanel Margin="24,18" Spacing="18">
+
+                                        <!-- Wholesale & Tax -->
+                                        <StackPanel Spacing="10">
+                                            <TextBlock Text="Mayoreo e impuestos" Classes="section-title" />
+
+                                            <Grid ColumnDefinitions="*,12,*">
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="Cantidad mínima mayoreo" Classes="field-label" />
+                                                    <TextBox Classes="fluent-input"
+                                                             Text="{Binding WholesaleMinQuantityText}"
+                                                             PlaceholderText="Ej. 6" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="Precio mayoreo" Classes="field-label" />
+                                                    <TextBox Classes="fluent-input"
+                                                             Text="{Binding WholesalePriceText}"
+                                                             PlaceholderText="Ej. 18.00" />
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <Grid ColumnDefinitions="Auto,16,*">
+                                                <CheckBox Grid.Column="0"
+                                                          IsChecked="{Binding IsTaxEnabled}"
+                                                          Content="Aplica IVA (+%)"
+                                                          VerticalAlignment="Center" />
+                                                <StackPanel Grid.Column="2" IsVisible="{Binding IsTaxEnabled}">
+                                                    <TextBlock Text="Porcentaje de IVA (%)" Classes="field-label" />
+                                                    <TextBox Classes="fluent-input"
+                                                             Text="{Binding TaxRateText}"
+                                                             PlaceholderText="Ej. 16" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </StackPanel>
+
+                                        <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" />
+
+                                        <!-- Stock Limits -->
+                                        <StackPanel Spacing="10">
+                                            <TextBlock Text="Límites de existencia" Classes="section-title" />
+
+                                            <Grid ColumnDefinitions="*,12,*">
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="Stock mínimo" Classes="field-label" />
+                                                    <TextBox Classes="fluent-input"
+                                                             Text="{Binding MinStockText}"
+                                                             PlaceholderText="Ej. 5" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="Stock máximo" Classes="field-label" />
+                                                    <TextBox Classes="fluent-input"
+                                                             Text="{Binding MaxStockText}"
+                                                             PlaceholderText="Ej. 50" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </StackPanel>
+
+                                        <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" />
+
+                                        <!-- Location & Description -->
+                                        <StackPanel Spacing="10">
+                                            <TextBlock Text="Ubicación y descripción" Classes="section-title" />
+
+                                            <StackPanel>
+                                                <TextBlock Text="Referencia / Ubicación" Classes="field-label" />
+                                                <TextBox Classes="fluent-input"
+                                                         Text="{Binding LocationReference}"
+                                                         PlaceholderText="Ej. Pasillo 2, Anaquel B" />
+                                            </StackPanel>
+
+                                            <StackPanel>
+                                                <TextBlock Text="Descripción" Classes="field-label" />
+                                                <TextBox Classes="fluent-input"
+                                                         Text="{Binding Description}"
+                                                         PlaceholderText="Notas o descripción adicional..."
+                                                         AcceptsReturn="True"
+                                                         TextWrapping="Wrap"
+                                                         VerticalContentAlignment="Top"
+                                                         Height="64" />
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" />
+
+                                        <!-- Sales Groups -->
+                                        <StackPanel Spacing="10">
+                                            <TextBlock Text="Grupos de venta (Caja)" Classes="section-title" />
+
+                                            <ItemsControl ItemsSource="{Binding SalesGroups}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel Orientation="Horizontal" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:SalesGroupSelectionItem">
+                                                        <Border CornerRadius="4"
+                                                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                                                BorderThickness="1"
+                                                                Padding="10,4"
+                                                                Margin="0,0,8,8"
+                                                                Background="{DynamicResource SurfaceMutedBrush}">
+                                                            <CheckBox IsChecked="{Binding IsSelected}"
+                                                                      Content="{Binding Name}" />
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBox Grid.Column="0"
+                                                         Classes="fluent-input"
+                                                         Text="{Binding NewSalesGroupName}"
+                                                         PlaceholderText="Nuevo grupo (ej. Bebidas, Granel)..."
+                                                         Margin="0,0,8,0" />
+                                                <Button Grid.Column="1"
+                                                        Classes="secondary"
+                                                        Height="34"
+                                                        Content="+ Crear grupo"
+                                                        Command="{Binding AddSalesGroupCommand}" />
+                                            </Grid>
+                                        </StackPanel>
+
+                                        <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" />
+
+                                        <!-- Product Image -->
+                                        <StackPanel Spacing="10">
+                                            <TextBlock Text="Imagen del producto" Classes="section-title" />
+
+                                            <Grid ColumnDefinitions="Auto,*">
+                                                <Border Grid.Column="0"
+                                                        Width="58"
+                                                        Height="58"
+                                                        CornerRadius="6"
+                                                        Background="{DynamicResource SurfaceMutedBrush}"
+                                                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                                        BorderThickness="1"
+                                                        ClipToBounds="True"
+                                                        Margin="0,0,14,0">
+                                                    <Grid>
+                                                        <PathIcon Data="{Binding ImageIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                                                  IsVisible="{Binding !HasImagePreview}"
+                                                                  Width="20"
+                                                                  Height="20"
+                                                                  Foreground="{DynamicResource TextMutedBrush}" />
+                                                        <Image Source="{Binding ImagePreviewPath, Converter={x:Static common:FilePathToBitmapConverter.Instance}}"
+                                                               IsVisible="{Binding HasImagePreview}"
+                                                               Stretch="UniformToFill" />
+                                                    </Grid>
+                                                </Border>
+
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
+                                                    <TextBlock Text="Útil para identificarlo rápidamente en Caja."
+                                                               FontSize="12"
+                                                               Foreground="{DynamicResource TextMutedBrush}"
+                                                               TextWrapping="Wrap" />
+                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                        <Button Classes="secondary"
+                                                                Padding="10,5"
+                                                                MinHeight="28"
+                                                                FontSize="12"
+                                                                Content="Elegir imagen..."
+                                                                Command="{Binding PickImageCommand}" />
+                                                        <Button Classes="secondary"
+                                                                Padding="10,5"
+                                                                MinHeight="28"
+                                                                FontSize="12"
+                                                                Content="Quitar"
+                                                                IsVisible="{Binding HasImagePreview}"
+                                                                Command="{Binding RemoveImageCommand}" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Grid>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </DockPanel>
+                        </TabItem>
+                    </TabControl>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- Quick Stock Adjustment Modal -->
+        <Grid IsVisible="{Binding IsStockAdjustOpen}"
+              Background="{DynamicResource OverlayBackdropBrush}">
+            <Border Classes="card"
+                    Width="400"
+                    Padding="22"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+                <StackPanel Spacing="14">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Ajustar existencia"
+                                   FontSize="16"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding StockAdjustProductName}"
+                                   FontSize="13.5"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource AccentForegroundBrush}" />
+                        <TextBlock Text="{Binding StockAdjustCurrentText}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextMutedBrush}" />
+                    </StackPanel>
+
+                    <StackPanel>
+                        <TextBlock Text="Cantidad a sumar o restar (admite decimales)" Classes="field-label" />
+                        <TextBox Classes="fluent-input"
+                                 Text="{Binding StockAdjustDeltaText}"
+                                 PlaceholderText="Ej. 10 para entrada o -2.5 para salida" />
+                    </StackPanel>
+
+                    <Border IsVisible="{Binding HasStockAdjustError}"
+                            Background="{DynamicResource DangerSoftBrush}"
+                            CornerRadius="4"
+                            Padding="10,7">
+                        <TextBlock Text="{Binding StockAdjustError}"
+                                   Foreground="{DynamicResource DangerTextBrush}"
+                                   FontSize="12"
+                                   TextWrapping="Wrap" />
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+                        <Button Classes="secondary" Content="Cancelar" Command="{Binding CancelStockAdjustCommand}" />
+                        <Button Classes="primary" Content="Aplicar ajuste" Command="{Binding ConfirmStockAdjustCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Delete Confirmation Modal (WinUI 3 ContentDialog style) -->
+        <Grid IsVisible="{Binding IsDeleteConfirmOpen}"
+              Background="{DynamicResource OverlayBackdropBrush}">
+            <Border Classes="card"
+                    Width="400"
+                    Padding="22"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+                <StackPanel Spacing="14">
+                    <TextBlock Text="Eliminar producto"
+                               FontSize="16"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="{Binding DeleteConfirmProductName, StringFormat='¿Seguro que deseas eliminar &quot;{0}&quot;?'}"
+                                   FontSize="13.5"
+                                   FontWeight="Medium"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="El producto dejará de aparecer en activos, pero podrás restaurarlo desde el filtro Eliminados sin perder historial."
+                                   FontSize="12.5"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+                        <Button Classes="secondary" Content="Cancelar" Command="{Binding CancelDeleteProductCommand}" />
+                        <Button Classes="danger" Content="Eliminar" Command="{Binding ConfirmDeleteProductCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

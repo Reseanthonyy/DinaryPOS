@@ -1,0 +1,228 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:common="using:DinaryPOS.Desktop.Common"
+        xmlns:nav="using:DinaryPOS.Desktop.Navigation"
+        xmlns:shell="using:DinaryPOS.Desktop.Shell"
+        x:Class="DinaryPOS.Desktop.Shell.MainWindow"
+        x:Name="ShellWindow"
+        x:DataType="shell:MainWindowViewModel"
+        Title="DinaryPOS"
+        Width="1280"
+        Height="800"
+        MinWidth="960"
+        MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource AppBackgroundBrush}">
+
+    <Grid ColumnDefinitions="Auto,*">
+        <!-- Fluent NavigationView Sidebar -->
+        <Border Grid.Column="0"
+                Width="{Binding SidebarWidth}"
+                Background="{DynamicResource SidebarBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                BorderThickness="0,0,1,0">
+            <DockPanel LastChildFill="True">
+                <!-- Sidebar Header -->
+                <Grid DockPanel.Dock="Top" Height="56">
+                    <!-- Expanded Header: Brand + Collapse Button -->
+                    <Grid IsVisible="{Binding IsSidebarExpanded}"
+                          Margin="14,0,10,0"
+                          ColumnDefinitions="Auto,*,Auto">
+                        <Border Grid.Column="0"
+                                Width="30"
+                                Height="30"
+                                CornerRadius="6"
+                                Background="{DynamicResource AccentPrimaryBrush}"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="D"
+                                       FontSize="15"
+                                       FontWeight="Bold"
+                                       Foreground="White"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Border>
+
+                        <StackPanel Grid.Column="1"
+                                    Margin="10,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Spacing="0">
+                            <TextBlock Text="DinaryPOS"
+                                       FontSize="14.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Text="Punto de Venta"
+                                       FontSize="11"
+                                       Foreground="{DynamicResource TextMutedBrush}" />
+                        </StackPanel>
+
+                        <Button Grid.Column="2"
+                                Classes="icon-btn"
+                                Command="{Binding ToggleSidebarCommand}"
+                                ToolTip.Tip="Contraer menú"
+                                VerticalAlignment="Center">
+                            <PathIcon Data="{Binding MenuIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                      Width="15"
+                                      Height="15" />
+                        </Button>
+                    </Grid>
+
+                    <!-- Collapsed Header: Centered Expand Button Only -->
+                    <Button IsVisible="{Binding IsSidebarCollapsed}"
+                            Classes="icon-btn"
+                            Width="40"
+                            Height="36"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Command="{Binding ToggleSidebarCommand}"
+                            ToolTip.Tip="Expandir menú">
+                        <PathIcon Data="{Binding MenuIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                  Width="15"
+                                  Height="15" />
+                    </Button>
+                </Grid>
+
+                <Border DockPanel.Dock="Top"
+                        Height="1"
+                        Background="{DynamicResource BorderSubtleBrush}" />
+
+                <!-- Minimal Sidebar Footer -->
+                <Border DockPanel.Dock="Bottom"
+                        Padding="14,10"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        BorderThickness="0,1,0,0"
+                        IsVisible="{Binding IsSidebarExpanded}">
+                    <TextBlock Text="DinaryPOS · v0.1"
+                               FontSize="11"
+                               Foreground="{DynamicResource TextMutedBrush}" />
+                </Border>
+
+                <!-- Grouped Module Navigation -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding NavigationGroups}"
+                                  Margin="8,8">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="nav:NavigationGroup">
+                                <StackPanel Spacing="2" Margin="0,0,0,8">
+                                    <!-- Group Header (Expanded only) -->
+                                    <TextBlock Text="{Binding Name}"
+                                               FontSize="11"
+                                               FontWeight="SemiBold"
+                                               Margin="10,6,10,4"
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               IsVisible="{Binding #ShellWindow.((shell:MainWindowViewModel)DataContext).IsSidebarExpanded}" />
+
+                                    <!-- Subtle Group Divider (Collapsed only, skipped on first group) -->
+                                    <Panel IsVisible="{Binding #ShellWindow.((shell:MainWindowViewModel)DataContext).IsSidebarCollapsed}">
+                                        <Border IsVisible="{Binding ShowDividerWhenCollapsed}"
+                                                Height="1"
+                                                Width="24"
+                                                Margin="0,4,0,6"
+                                                HorizontalAlignment="Center"
+                                                Background="{DynamicResource BorderSubtleBrush}" />
+                                    </Panel>
+
+                                    <ItemsControl ItemsSource="{Binding Items}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="nav:NavigationItem">
+                                                <Button Classes="nav-item"
+                                                        Classes.selected="{Binding IsSelected}"
+                                                        Command="{Binding SelectCommand}"
+                                                        ToolTip.Tip="{Binding Label}"
+                                                        Margin="0,1">
+                                                    <Grid>
+                                                        <!-- WinUI 3 Left Selection Indicator Pill -->
+                                                        <Border Width="3"
+                                                                Height="16"
+                                                                CornerRadius="1.5"
+                                                                Background="{DynamicResource AccentForegroundBrush}"
+                                                                HorizontalAlignment="Left"
+                                                                VerticalAlignment="Center"
+                                                                IsVisible="{Binding IsSelected}" />
+
+                                                        <!-- Expanded Item Content -->
+                                                        <Grid ColumnDefinitions="Auto,*"
+                                                              Margin="12,0,10,0"
+                                                              VerticalAlignment="Center"
+                                                              IsVisible="{Binding #ShellWindow.((shell:MainWindowViewModel)DataContext).IsSidebarExpanded}">
+                                                            <PathIcon Grid.Column="0"
+                                                                      Data="{Binding IconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                                                      Width="16"
+                                                                      Height="16"
+                                                                      VerticalAlignment="Center" />
+                                                            <TextBlock Grid.Column="1"
+                                                                       Text="{Binding Label}"
+                                                                       Margin="11,0,0,0"
+                                                                       FontSize="13"
+                                                                       VerticalAlignment="Center"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                        </Grid>
+
+                                                        <!-- Collapsed Item Content (Centered Icon) -->
+                                                        <PathIcon Data="{Binding IconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                                                  Width="17"
+                                                                  Height="17"
+                                                                  HorizontalAlignment="Center"
+                                                                  VerticalAlignment="Center"
+                                                                  IsVisible="{Binding #ShellWindow.((shell:MainWindowViewModel)DataContext).IsSidebarCollapsed}" />
+                                                    </Grid>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- Main Workspace -->
+        <DockPanel Grid.Column="1" LastChildFill="True">
+            <!-- Top Header Bar -->
+            <Border DockPanel.Dock="Top"
+                    Height="56"
+                    Padding="24,0"
+                    Background="{DynamicResource TopBarBackgroundBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                    BorderThickness="0,0,0,1">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Text="{Binding CurrentPage.Title}"
+                                   FontSize="18"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding CurrentPage.Subtitle}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                Spacing="8"
+                                VerticalAlignment="Center">
+                        <Button Classes="subtle-btn"
+                                Command="{Binding ToggleThemeCommand}"
+                                ToolTip.Tip="{Binding ThemeButtonLabel}">
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <PathIcon Data="{Binding ThemeIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                          Width="14"
+                                          Height="14" />
+                                <TextBlock Text="{Binding ThemeButtonLabel}"
+                                           FontSize="12.5"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Active Module Content -->
+            <ContentControl Content="{Binding CurrentPage}"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch" />
+        </DockPanel>
+    </Grid>
+</Window>

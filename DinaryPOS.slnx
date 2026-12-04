@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DinaryPOS.Domain/DinaryPOS.Domain.csproj" />
+    <Project Path="src/DinaryPOS.Application/DinaryPOS.Application.csproj" />
+    <Project Path="src/DinaryPOS.Infrastructure/DinaryPOS.Infrastructure.csproj" />
+    <Project Path="src/DinaryPOS.Desktop/DinaryPOS.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DinaryPOS.Domain.Tests/DinaryPOS.Domain.Tests.csproj" />
+    <Project Path="tests/DinaryPOS.Infrastructure.Tests/DinaryPOS.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>

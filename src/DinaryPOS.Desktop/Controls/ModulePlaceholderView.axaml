@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:DinaryPOS.Desktop.Common"
+             x:Class="DinaryPOS.Desktop.Controls.ModulePlaceholderView"
+             x:DataType="common:PageViewModelBase">
+
+    <Grid VerticalAlignment="Center"
+          HorizontalAlignment="Center"
+          MaxWidth="580"
+          Margin="24">
+        <Border Classes="card"
+                Padding="28">
+            <StackPanel Spacing="18">
+                <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                    <Border Width="44"
+                            Height="44"
+                            CornerRadius="6"
+                            Background="{DynamicResource AccentSoftBrush}">
+                        <PathIcon Data="{Binding IconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                  Width="20"
+                                  Height="20"
+                                  Foreground="{DynamicResource AccentForegroundBrush}" />
+                    </Border>
+
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="{Binding Title}"
+                                   FontSize="18"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding Subtitle}"
+                                   FontSize="13"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </StackPanel>
+
+                <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" />
+
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Alcance previsto"
+                               Classes="section-title" />
+
+                    <ItemsControl ItemsSource="{Binding PlannedCapabilities}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Grid ColumnDefinitions="Auto,*" Margin="0,3">
+                                    <Border Width="5"
+                                            Height="5"
+                                            CornerRadius="3"
+                                            Margin="0,7,10,0"
+                                            VerticalAlignment="Top"
+                                            Background="{DynamicResource AccentForegroundBrush}" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding}"
+                                               FontSize="13"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

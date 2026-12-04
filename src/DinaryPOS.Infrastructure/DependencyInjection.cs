@@ -1,0 +1,29 @@
+using DinaryPOS.Application.Modules.Inventory;
+using DinaryPOS.Infrastructure.Persistence;
+using DinaryPOS.Infrastructure.Persistence.Repositories;
+using DinaryPOS.Infrastructure.Storage;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace DinaryPOS.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services,
+        string? sqliteConnectionString = null,
+        string? dataDirectory = null)
+    {
+        var connectionString = sqliteConnectionString ?? $"Data Source={AppPaths.DatabasePath}";
+
+        services.AddSingleton(TimeProvider.System);
+        services.AddDbContextFactory<DinaryPosDbContext>(options =>
+            options.UseSqlite(connectionString));
+
+        services.AddSingleton<IDatabaseInitializer, DatabaseInitializer>();
+        services.AddSingleton<IProductImageStorage>(_ => new LocalProductImageStorage(dataDirectory));
+        services.AddTransient<IInventoryRepository, InventoryRepository>();
+
+        return services;
+    }
+}

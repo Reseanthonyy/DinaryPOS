@@ -1,0 +1,29 @@
+# Build artifacts
+bin/
+obj/
+out/
+publish/
+
+# IDE & Editors
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.sln.docstates
+*.DotSettings.user
+
+# Test & coverage
+TestResults/
+coverage/
+*.trx
+
+# Local database / logs
+*.db
+*.db-shm
+*.db-wal
+logs/
+
+# OS files
+.DS_Store
+Thumbs.db
