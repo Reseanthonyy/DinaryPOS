@@ -1,8 +1,312 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:controls="using:DinaryPOS.Desktop.Controls"
+             xmlns:common="using:DinaryPOS.Desktop.Common"
              xmlns:vm="using:DinaryPOS.Desktop.Features.Categories"
              x:Class="DinaryPOS.Desktop.Features.Categories.CategoriesView"
              x:DataType="vm:CategoriesViewModel">
-    <controls:ModulePlaceholderView />
+
+  <Grid>
+    <!-- Main Categories Workspace -->
+    <DockPanel Margin="24,18" LastChildFill="True">
+
+      <!-- Toolbar: Search, Counter & Primary CTA -->
+      <Grid DockPanel.Dock="Top"
+            ColumnDefinitions="*,Auto,Auto"
+            Margin="0,0,0,14">
+        <TextBox Grid.Column="0"
+                 Classes="fluent-input"
+                 Text="{Binding SearchText}"
+                 PlaceholderText="Buscar categoría por nombre o descripción..."
+                 Height="34"
+                 Margin="0,0,12,0">
+          <TextBox.InnerLeftContent>
+            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Search}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                      Width="14"
+                      Height="14"
+                      Margin="10,0,4,0"
+                      Foreground="{DynamicResource TextMutedBrush}" />
+          </TextBox.InnerLeftContent>
+        </TextBox>
+
+        <TextBlock Grid.Column="1"
+                   Text="{Binding CountSummary}"
+                   FontSize="12.5"
+                   Foreground="{DynamicResource TextMutedBrush}"
+                   VerticalAlignment="Center"
+                   Margin="0,0,12,0" />
+
+        <Button Grid.Column="2"
+                Classes="primary"
+                Height="34"
+                Command="{Binding NewCategoryCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Plus}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                      Width="13"
+                      Height="13"
+                      Foreground="White" />
+            <TextBlock Text="Nueva categoría" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </Grid>
+
+      <!-- Feedback Banner -->
+      <Border DockPanel.Dock="Top"
+              IsVisible="{Binding HasFeedback}"
+              CornerRadius="6"
+              Padding="12,8"
+              Margin="0,0,0,12"
+              Background="{DynamicResource AccentSoftBrush}"
+              BorderBrush="{DynamicResource BorderSubtleBrush}"
+              BorderThickness="1">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Grid.Column="0"
+                     Text="{Binding FeedbackMessage}"
+                     FontSize="12.5"
+                     Foreground="{DynamicResource TextPrimaryBrush}"
+                     VerticalAlignment="Center"
+                     TextWrapping="Wrap" />
+          <Button Grid.Column="1"
+                  Classes="icon-btn"
+                  Width="24"
+                  Height="24"
+                  Command="{Binding DismissFeedbackCommand}"
+                  ToolTip.Tip="Cerrar aviso">
+            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                      Width="11"
+                      Height="11" />
+          </Button>
+        </Grid>
+      </Border>
+
+      <!-- Categories Table Card -->
+      <Border Classes="card" ClipToBounds="True">
+        <DockPanel LastChildFill="True">
+          <!-- Table Header -->
+          <Border DockPanel.Dock="Top"
+                  Background="{DynamicResource SurfaceMutedBrush}"
+                  BorderBrush="{DynamicResource BorderSubtleBrush}"
+                  BorderThickness="0,0,0,1"
+                  Padding="16,10">
+            <Grid ColumnDefinitions="2.5*,1*,96">
+              <TextBlock Grid.Column="0" Classes="table-header" Text="CATEGORÍA" />
+              <TextBlock Grid.Column="1" Classes="table-header" Text="PRODUCTOS" />
+              <TextBlock Grid.Column="2" Classes="table-header" Text="ACCIONES" HorizontalAlignment="Right" />
+            </Grid>
+          </Border>
+
+          <!-- Empty State -->
+          <Grid IsVisible="{Binding IsEmpty}" Margin="32">
+            <StackPanel HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="10"
+                        MaxWidth="360">
+              <TextBlock Text="No hay categorías para mostrar"
+                         FontSize="15"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextPrimaryBrush}"
+                         HorizontalAlignment="Center" />
+              <TextBlock Text="Crea tu primera categoría para organizar tus productos o limpia la búsqueda."
+                         FontSize="12.5"
+                         Foreground="{DynamicResource TextMutedBrush}"
+                         TextWrapping="Wrap"
+                         TextAlignment="Center" />
+              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,6,0,0">
+                <Button Classes="secondary"
+                        Content="Limpiar búsqueda"
+                        Command="{Binding ClearSearchCommand}" />
+                <Button Classes="primary"
+                        Content="Nueva categoría"
+                        Command="{Binding NewCategoryCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+
+          <!-- Rows -->
+          <ScrollViewer IsVisible="{Binding HasCategories}">
+            <ItemsControl ItemsSource="{Binding Categories}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CategoryRowViewModel">
+                  <Border Classes="table-row" Padding="16,12">
+                    <Grid ColumnDefinitions="2.5*,1*,96">
+                      <!-- Name & Description -->
+                      <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,12,0">
+                        <TextBlock Text="{Binding Name}"
+                                   FontSize="13.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock IsVisible="{Binding HasDescription}"
+                                   Text="{Binding Description}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+
+                      <!-- Product Count -->
+                      <Border Grid.Column="1"
+                              HorizontalAlignment="Left"
+                              VerticalAlignment="Center"
+                              CornerRadius="4"
+                              Padding="8,3"
+                              Background="{DynamicResource TagBackgroundBrush}">
+                        <TextBlock Text="{Binding ProductCountText}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TagForegroundBrush}" />
+                      </Border>
+
+                      <!-- Row Actions -->
+                      <StackPanel Grid.Column="2"
+                                  Orientation="Horizontal"
+                                  Spacing="4"
+                                  HorizontalAlignment="Right"
+                                  VerticalAlignment="Center">
+                        <Button Classes="icon-btn"
+                                Command="{Binding EditCommand}"
+                                ToolTip.Tip="Editar categoría">
+                          <PathIcon Data="{Binding Source={x:Static common:AppIcons.Edit}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                    Width="14"
+                                    Height="14" />
+                        </Button>
+                        <Button Classes="icon-btn-danger"
+                                Command="{Binding DeleteCommand}"
+                                ToolTip.Tip="Eliminar permanentemente">
+                          <PathIcon Data="{Binding Source={x:Static common:AppIcons.Delete}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                    Width="14"
+                                    Height="14" />
+                        </Button>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </DockPanel>
+
+    <!-- Slide-Over Drawer for Create / Edit -->
+    <Grid IsVisible="{Binding IsEditorOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Width="440"
+              HorizontalAlignment="Right"
+              Background="{DynamicResource CardBackgroundBrush}"
+              BorderBrush="{DynamicResource BorderSubtleBrush}"
+              BorderThickness="1,0,0,0">
+        <DockPanel LastChildFill="True">
+          <!-- Header -->
+          <Border DockPanel.Dock="Top"
+                  Padding="24,18,18,14"
+                  BorderBrush="{DynamicResource BorderSubtleBrush}"
+                  BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="2">
+                <TextBlock Text="{Binding EditorTitle}"
+                           FontSize="17"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                <TextBlock Text="Los campos marcados con * son obligatorios."
+                           FontSize="12"
+                           Foreground="{DynamicResource TextMutedBrush}" />
+              </StackPanel>
+              <Button Grid.Column="1"
+                      Classes="icon-btn"
+                      Command="{Binding CancelEditorCommand}"
+                      ToolTip.Tip="Cerrar">
+                <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                          Width="13"
+                          Height="13" />
+              </Button>
+            </Grid>
+          </Border>
+
+          <!-- Footer Actions -->
+          <Border DockPanel.Dock="Bottom"
+                  Padding="24,14"
+                  BorderBrush="{DynamicResource BorderSubtleBrush}"
+                  BorderThickness="0,1,0,0"
+                  Background="{DynamicResource SurfaceMutedBrush}">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+              <Button Classes="secondary"
+                      Content="Cancelar"
+                      Command="{Binding CancelEditorCommand}" />
+              <Button Classes="primary"
+                      Content="Guardar categoría"
+                      Command="{Binding SaveCategoryCommand}"
+                      IsEnabled="{Binding !IsSaving}" />
+            </StackPanel>
+          </Border>
+
+          <!-- Form Body -->
+          <ScrollViewer Padding="24,20">
+            <StackPanel Spacing="16">
+              <Border IsVisible="{Binding HasEditorError}"
+                      CornerRadius="6"
+                      Padding="12,10"
+                      Background="{DynamicResource DangerSoftBrush}">
+                <TextBlock Text="{Binding EditorError}"
+                           FontSize="12.5"
+                           Foreground="{DynamicResource DangerTextBrush}"
+                           TextWrapping="Wrap" />
+              </Border>
+
+              <StackPanel>
+                <TextBlock Classes="field-label" Text="Nombre *" />
+                <TextBox Classes="fluent-input"
+                         Text="{Binding EditorName}"
+                         MaxLength="100"
+                         PlaceholderText="Ej. Bebidas, Lácteos, Botanas..." />
+              </StackPanel>
+
+              <StackPanel>
+                <TextBlock Classes="field-label" Text="Descripción" />
+                <TextBox Classes="fluent-input"
+                         Text="{Binding EditorDescription}"
+                         MaxLength="500"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         Height="96"
+                         VerticalContentAlignment="Top"
+                         Padding="10,8"
+                         PlaceholderText="Descripción opcional para identificar el uso de esta categoría..." />
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+
+    <!-- Permanent Delete Confirmation Overlay -->
+    <Grid IsVisible="{Binding IsDeleteConfirmOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Classes="card"
+              Width="420"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <TextBlock Text="{Binding DeleteConfirmTitle}"
+                     FontSize="16"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource TextPrimaryBrush}"
+                     TextWrapping="Wrap" />
+          <TextBlock Text="{Binding DeleteConfirmMessage}"
+                     FontSize="13"
+                     Foreground="{DynamicResource TextSecondaryBrush}"
+                     TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal"
+                      HorizontalAlignment="Right"
+                      Spacing="8"
+                      Margin="0,6,0,0">
+            <Button Classes="secondary"
+                    Content="Cancelar"
+                    Command="{Binding CancelDeleteCommand}" />
+            <Button Classes="danger"
+                    Content="Eliminar"
+                    Command="{Binding ConfirmDeleteCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
 </UserControl>

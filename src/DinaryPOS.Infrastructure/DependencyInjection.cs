@@ -24,6 +24,8 @@ public static class DependencyInjection
         services.AddSingleton<IDatabaseInitializer, DatabaseInitializer>();
         services.AddSingleton<IProductImageStorage>(_ => new LocalProductImageStorage(dataDirectory));
         services.AddTransient<IInventoryRepository, InventoryRepository>();
+        services.AddTransient<ICategoryRepository, CategoryRepository>();
+        services.AddTransient<ISupplierRepository, SupplierRepository>();
 
         return services;
     }

@@ -68,6 +68,12 @@ public sealed class Supplier : AuditableEntity
                 DomainError.Validation("Supplier.EmptyName", "El nombre del proveedor es obligatorio."));
         }
 
+        if (cleanName.Length > 150)
+        {
+            return Result.Failure(
+                DomainError.Validation("Supplier.NameTooLong", "El nombre del proveedor no puede exceder 150 caracteres."));
+        }
+
         Name = cleanName;
         ContactName = NormalizeOptional(contactName);
         Phone = NormalizeOptional(phone);
