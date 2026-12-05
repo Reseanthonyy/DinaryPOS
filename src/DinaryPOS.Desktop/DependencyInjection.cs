@@ -6,6 +6,7 @@ using DinaryPOS.Desktop.Features.Reports;
 using DinaryPOS.Desktop.Features.SalesGroups;
 using DinaryPOS.Desktop.Features.Settings;
 using DinaryPOS.Desktop.Features.Suppliers;
+using DinaryPOS.Desktop.Features.Tools;
 using DinaryPOS.Desktop.Navigation;
 using DinaryPOS.Desktop.Services;
 using DinaryPOS.Desktop.Shell;
@@ -31,6 +32,7 @@ public static class DependencyInjection
         services.AddTransient<SalesGroupsViewModel>();
         services.AddTransient<CashRegisterViewModel>();
         services.AddTransient<ReportsViewModel>();
+        services.AddTransient<ToolsViewModel>();
         services.AddTransient<SettingsViewModel>();
 
         return services;

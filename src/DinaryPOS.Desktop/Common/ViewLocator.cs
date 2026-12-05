@@ -8,6 +8,7 @@ using DinaryPOS.Desktop.Features.Reports;
 using DinaryPOS.Desktop.Features.SalesGroups;
 using DinaryPOS.Desktop.Features.Settings;
 using DinaryPOS.Desktop.Features.Suppliers;
+using DinaryPOS.Desktop.Features.Tools;
 
 namespace DinaryPOS.Desktop.Common;
 
@@ -25,6 +26,7 @@ public sealed class ViewLocator : IDataTemplate
         [typeof(SalesGroupsViewModel)] = () => new SalesGroupsView(),
         [typeof(CashRegisterViewModel)] = () => new CashRegisterView(),
         [typeof(ReportsViewModel)] = () => new ReportsView(),
+        [typeof(ToolsViewModel)] = () => new ToolsView(),
         [typeof(SettingsViewModel)] = () => new SettingsView(),
     };
 

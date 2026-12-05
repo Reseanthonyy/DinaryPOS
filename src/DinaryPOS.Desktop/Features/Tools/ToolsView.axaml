@@ -1,0 +1,8 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:DinaryPOS.Desktop.Controls"
+             xmlns:vm="using:DinaryPOS.Desktop.Features.Tools"
+             x:Class="DinaryPOS.Desktop.Features.Tools.ToolsView"
+             x:DataType="vm:ToolsViewModel">
+  <controls:ModulePlaceholderView />
+</UserControl>

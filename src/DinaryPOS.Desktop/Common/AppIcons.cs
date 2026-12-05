@@ -63,4 +63,17 @@ public static class AppIcons
 
     public const string Image =
         "M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5zm2 0v10.59l3.3-3.3a1 1 0 0 1 1.4 0L14 15.59l1.8-1.8a1 1 0 0 1 1.4 0L18 14.59V5H6zm0 13.41V19h12v-1.59l-1.5-1.5-1.8 1.8a1 1 0 0 1-1.4 0L10 14.41l-4 4zM9.5 8a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z";
+
+    // Hierarchical navigation icons
+    public const string Directories =
+        "M3 5a2 2 0 0 1 2-2h4.59a2 2 0 0 1 1.41.59L12.41 5H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5zm2 0v12h14V7h-7.41L10.17 5.59 9.59 5H5z";
+
+    public const string Tools =
+        "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z";
+
+    public const string ChevronRight =
+        "M9.29 6.71a1 1 0 0 0 0 1.41L13.17 12l-3.88 3.88a1 1 0 1 0 1.41 1.41l4.59-4.59a1 1 0 0 0 0-1.41L10.7 6.7a1 1 0 0 0-1.41.01z";
+
+    public const string ChevronDown =
+        "M6.71 9.29a1 1 0 0 1 1.41 0L12 13.17l3.88-3.88a1 1 0 1 1 1.41 1.41l-4.59 4.59a1 1 0 0 1-1.41 0L6.7 10.7a1 1 0 0 1 .01-1.41z";
 }

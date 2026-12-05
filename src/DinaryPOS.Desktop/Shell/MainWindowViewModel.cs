@@ -10,6 +10,7 @@ using DinaryPOS.Desktop.Features.Reports;
 using DinaryPOS.Desktop.Features.SalesGroups;
 using DinaryPOS.Desktop.Features.Settings;
 using DinaryPOS.Desktop.Features.Suppliers;
+using DinaryPOS.Desktop.Features.Tools;
 using DinaryPOS.Desktop.Navigation;
 
 namespace DinaryPOS.Desktop.Shell;
@@ -17,10 +18,14 @@ namespace DinaryPOS.Desktop.Shell;
 public sealed partial class MainWindowViewModel : ViewModelBase
 {
     private readonly INavigationService _navigationService;
-    private readonly IReadOnlyList<NavigationItem> _allItems;
+    private readonly IReadOnlyList<NavigationItem> _allNodes;
 
     [ObservableProperty]
     private PageViewModelBase? _currentPage;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBreadcrumb))]
+    private string? _currentBreadcrumb;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SidebarWidth))]
@@ -36,96 +41,124 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _navigationService = navigationService;
         _navigationService.CurrentPageChanged += OnCurrentPageChanged;
 
-        _allItems =
+        NavigationItems =
         [
             new NavigationItem
             {
                 ModuleKey = "pos",
                 Label = "Punto de Venta",
-                Group = "Operación",
                 IconData = AppIcons.Pos,
                 TargetViewModelType = typeof(PosViewModel),
-                OnSelected = SelectNavigationItem,
+                OnSelected = HandleNavigationItemClick,
             },
             new NavigationItem
             {
                 ModuleKey = "cash-register",
                 Label = "Cortes de Caja",
-                Group = "Operación",
                 IconData = AppIcons.CashRegister,
                 TargetViewModelType = typeof(CashRegisterViewModel),
-                OnSelected = SelectNavigationItem,
+                OnSelected = HandleNavigationItemClick,
             },
             new NavigationItem
             {
-                ModuleKey = "inventory",
-                Label = "Inventario",
-                Group = "Catálogo",
-                IconData = AppIcons.Inventory,
-                TargetViewModelType = typeof(InventoryViewModel),
-                OnSelected = SelectNavigationItem,
+                ModuleKey = "directories",
+                Label = "Directorios",
+                IconData = AppIcons.Directories,
+                OnSelected = HandleNavigationItemClick,
+                Children =
+                [
+                    new NavigationItem
+                    {
+                        ModuleKey = "inventory",
+                        Label = "Inventario",
+                        TargetViewModelType = typeof(InventoryViewModel),
+                        OnSelected = HandleNavigationItemClick,
+                    },
+                    new NavigationItem
+                    {
+                        ModuleKey = "categories",
+                        Label = "Categorías",
+                        TargetViewModelType = typeof(CategoriesViewModel),
+                        OnSelected = HandleNavigationItemClick,
+                    },
+                    new NavigationItem
+                    {
+                        ModuleKey = "suppliers",
+                        Label = "Proveedores",
+                        TargetViewModelType = typeof(SuppliersViewModel),
+                        OnSelected = HandleNavigationItemClick,
+                    },
+                    new NavigationItem
+                    {
+                        ModuleKey = "sales-groups",
+                        Label = "Grupos de Venta",
+                        TargetViewModelType = typeof(SalesGroupsViewModel),
+                        OnSelected = HandleNavigationItemClick,
+                    },
+                ],
             },
             new NavigationItem
             {
-                ModuleKey = "categories",
-                Label = "Categorías",
-                Group = "Catálogo",
-                IconData = AppIcons.Categories,
-                TargetViewModelType = typeof(CategoriesViewModel),
-                OnSelected = SelectNavigationItem,
+                ModuleKey = "tools-section",
+                Label = "Herramientas",
+                IconData = AppIcons.Tools,
+                OnSelected = HandleNavigationItemClick,
+                Children =
+                [
+                    new NavigationItem
+                    {
+                        ModuleKey = "tools",
+                        Label = "Respaldos y Utilidades",
+                        TargetViewModelType = typeof(ToolsViewModel),
+                        OnSelected = HandleNavigationItemClick,
+                    },
+                ],
             },
             new NavigationItem
             {
-                ModuleKey = "suppliers",
-                Label = "Proveedores",
-                Group = "Catálogo",
-                IconData = AppIcons.Suppliers,
-                TargetViewModelType = typeof(SuppliersViewModel),
-                OnSelected = SelectNavigationItem,
-            },
-            new NavigationItem
-            {
-                ModuleKey = "sales-groups",
-                Label = "Grupos de Venta",
-                Group = "Catálogo",
-                IconData = AppIcons.SalesGroups,
-                TargetViewModelType = typeof(SalesGroupsViewModel),
-                OnSelected = SelectNavigationItem,
-            },
-            new NavigationItem
-            {
-                ModuleKey = "reports",
+                ModuleKey = "reports-section",
                 Label = "Reportes",
-                Group = "Administración",
                 IconData = AppIcons.Reports,
-                TargetViewModelType = typeof(ReportsViewModel),
-                OnSelected = SelectNavigationItem,
+                OnSelected = HandleNavigationItemClick,
+                Children =
+                [
+                    new NavigationItem
+                    {
+                        ModuleKey = "reports",
+                        Label = "Reportes generales",
+                        TargetViewModelType = typeof(ReportsViewModel),
+                        OnSelected = HandleNavigationItemClick,
+                    },
+                ],
             },
             new NavigationItem
             {
                 ModuleKey = "settings",
                 Label = "Configuración",
-                Group = "Administración",
                 IconData = AppIcons.Settings,
                 TargetViewModelType = typeof(SettingsViewModel),
-                OnSelected = SelectNavigationItem,
+                OnSelected = HandleNavigationItemClick,
             },
         ];
 
-        NavigationGroups = _allItems
-            .GroupBy(i => i.Group)
-            .Select((g, index) => new NavigationGroup(g.Key, g.ToList(), ShowDividerWhenCollapsed: index > 0))
-            .ToList();
+        foreach (var root in NavigationItems)
+        {
+            root.AttachHierarchy();
+        }
 
-        // Open Inventory by default while it is the active implemented module
-        SelectNavigationItem(_allItems.First(i => i.ModuleKey == "inventory"));
+        _allNodes = NavigationItems.SelectMany(n => n.Flatten()).ToList();
+
+        // Open Inventory by default while it is the primary implemented module
+        SelectLeafItem(_allNodes.First(i => i.ModuleKey == "inventory"));
     }
 
-    public IReadOnlyList<NavigationGroup> NavigationGroups { get; }
+    public IReadOnlyList<NavigationItem> NavigationItems { get; }
 
-    public double SidebarWidth => IsSidebarExpanded ? 236 : 56;
+    public double SidebarWidth => IsSidebarExpanded ? 244 : 56;
 
     public bool IsSidebarCollapsed => !IsSidebarExpanded;
+
+    public bool HasBreadcrumb => !string.IsNullOrWhiteSpace(CurrentBreadcrumb);
 
     public string ThemeButtonLabel => IsDarkTheme ? "Modo claro" : "Modo oscuro";
 
@@ -148,14 +181,86 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    private void SelectNavigationItem(NavigationItem item)
+    private void HandleNavigationItemClick(NavigationItem item)
     {
-        foreach (var nav in _allItems)
+        if (item.HasChildren)
         {
-            nav.IsSelected = ReferenceEquals(nav, item);
+            if (IsSidebarCollapsed)
+            {
+                IsSidebarExpanded = true;
+                CollapseSiblings(item);
+                item.IsExpanded = true;
+            }
+            else
+            {
+                var nextExpanded = !item.IsExpanded;
+                if (nextExpanded)
+                {
+                    CollapseSiblings(item);
+                }
+
+                item.IsExpanded = nextExpanded;
+            }
+
+            RefreshSiblingIndicatorSuppression();
+            return;
         }
 
+        SelectLeafItem(item);
+    }
+
+    private void CollapseSiblings(NavigationItem item)
+    {
+        var siblings = item.Parent is null ? NavigationItems : item.Parent.Children;
+        foreach (var sibling in siblings)
+        {
+            if (!ReferenceEquals(sibling, item))
+            {
+                sibling.IsExpanded = false;
+            }
+        }
+    }
+
+    private void SelectLeafItem(NavigationItem item)
+    {
+        if (item.TargetViewModelType is null)
+        {
+            return;
+        }
+
+        foreach (var node in _allNodes)
+        {
+            node.IsSelected = ReferenceEquals(node, item);
+            node.HasSelectedDescendant = false;
+        }
+
+        if (item.Parent is null)
+        {
+            // Direct top-level item: collapse any expanded section so only this item holds the accent bar
+            CollapseSiblings(item);
+        }
+        else
+        {
+            for (var parent = item.Parent; parent is not null; parent = parent.Parent)
+            {
+                CollapseSiblings(parent);
+                parent.HasSelectedDescendant = true;
+                parent.IsExpanded = true;
+            }
+        }
+
+        RefreshSiblingIndicatorSuppression();
+        CurrentBreadcrumb = item.Level > 0 ? item.BreadcrumbPath : null;
         _navigationService.NavigateTo(item.TargetViewModelType);
+    }
+
+    private void RefreshSiblingIndicatorSuppression()
+    {
+        var hasExpandedTopLevel = NavigationItems.Any(n => n.HasChildren && n.IsExpanded);
+        foreach (var root in NavigationItems)
+        {
+            root.IsSuppressedByExpandedSibling = hasExpandedTopLevel && !root.IsExpanded;
+        }
     }
 
     private void OnCurrentPageChanged(object? sender, PageViewModelBase page)

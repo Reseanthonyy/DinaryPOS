@@ -233,6 +233,14 @@
         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     </Style>
 
+    <Style Selector="Button.nav-item.child">
+        <Setter Property="Height" Value="32" />
+    </Style>
+
+    <Style Selector="Button.nav-item.subchild">
+        <Setter Property="Height" Value="30" />
+    </Style>
+
     <!-- WinUI 3 Subtle icon button (borderless at rest) -->
     <Style Selector="Button.icon-btn">
         <Setter Property="Background" Value="Transparent" />
