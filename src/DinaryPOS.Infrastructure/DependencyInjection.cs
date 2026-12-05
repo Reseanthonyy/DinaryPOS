@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddTransient<IInventoryRepository, InventoryRepository>();
         services.AddTransient<ICategoryRepository, CategoryRepository>();
         services.AddTransient<ISupplierRepository, SupplierRepository>();
+        services.AddTransient<ISaleRepository, SaleRepository>();
 
         return services;
     }

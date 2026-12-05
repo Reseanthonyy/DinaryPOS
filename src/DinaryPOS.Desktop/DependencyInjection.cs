@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddSingleton<MainWindow>();
 
         // Feature ViewModels
+        services.AddSingleton<PosSessionState>();
         services.AddTransient<PosViewModel>();
         services.AddTransient<InventoryViewModel>();
         services.AddTransient<CategoriesViewModel>();

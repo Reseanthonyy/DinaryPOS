@@ -1,0 +1,35 @@
+using DinaryPOS.Domain.Sales;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace DinaryPOS.Infrastructure.Persistence.Configurations;
+
+internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
+{
+    public void Configure(EntityTypeBuilder<Sale> builder)
+    {
+        builder.ToTable("Sales");
+        builder.HasKey(s => s.Id);
+
+        builder.Property(s => s.Folio).IsRequired();
+        builder.HasIndex(s => s.Folio).IsUnique();
+        builder.HasIndex(s => s.SoldAtUtc);
+
+        builder.Property(s => s.Subtotal).HasPrecision(18, 2);
+        builder.Property(s => s.TaxTotal).HasPrecision(18, 2);
+        builder.Property(s => s.Total).HasPrecision(18, 2);
+        builder.Property(s => s.CashAmount).HasPrecision(18, 2);
+        builder.Property(s => s.CardAmount).HasPrecision(18, 2);
+        builder.Property(s => s.TransferAmount).HasPrecision(18, 2);
+        builder.Property(s => s.ChangeAmount).HasPrecision(18, 2);
+        builder.Property(s => s.TotalProfit).HasPrecision(18, 2);
+
+        builder.HasMany(s => s.Items)
+            .WithOne()
+            .HasForeignKey(i => i.SaleId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Navigation(s => s.Items)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}

@@ -1,4 +1,5 @@
 using DinaryPOS.Domain.Inventory;
+using DinaryPOS.Domain.Sales;
 using Microsoft.EntityFrameworkCore;
 
 namespace DinaryPOS.Infrastructure.Persistence;
@@ -21,6 +22,10 @@ public sealed class DinaryPosDbContext : DbContext
     public DbSet<SalesGroup> SalesGroups => Set<SalesGroup>();
 
     public DbSet<SalesGroupProduct> SalesGroupProducts => Set<SalesGroupProduct>();
+
+    public DbSet<Sale> Sales => Set<Sale>();
+
+    public DbSet<SaleItem> SaleItems => Set<SaleItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
