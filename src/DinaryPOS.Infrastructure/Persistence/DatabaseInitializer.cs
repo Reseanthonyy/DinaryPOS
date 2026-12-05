@@ -26,12 +26,13 @@ public sealed class DatabaseInitializer : IDatabaseInitializer
 
         await db.Database.MigrateAsync(cancellationToken);
 
-        // Configure SQLite durability and foreign keys (WAL applies to file-backed databases)
-        await db.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = ON;", cancellationToken);
+        // Configure SQLite WAL durability and busy tolerance for file-backed databases
+        // (ForeignKeys=True and DefaultTimeout=5 are enforced per-connection in SqliteConnectionStringBuilder)
         var connectionString = db.Database.GetConnectionString() ?? string.Empty;
         if (!connectionString.Contains(":memory:", StringComparison.OrdinalIgnoreCase))
         {
             await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode = WAL;", cancellationToken);
+            await db.Database.ExecuteSqlRawAsync("PRAGMA synchronous = NORMAL;", cancellationToken);
         }
 
         await SeedDefaultUnitsAsync(db, cancellationToken);

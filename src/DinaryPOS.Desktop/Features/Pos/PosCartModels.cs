@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
 using DinaryPOS.Application.Features.Sales.PosCustomers;
+using DinaryPOS.Domain.Sales;
 
 namespace DinaryPOS.Desktop.Features.Pos;
 
@@ -99,23 +100,25 @@ public sealed partial class PosCartLine : ObservableObject
 
     public string UnitPriceText => $"${EffectiveUnitPrice.ToString("N2", CultureInfo.InvariantCulture)}";
 
-    public decimal GrossSubtotal => RoundCurrency(Quantity * EffectiveUnitPrice);
+    private SaleLineAmounts Amounts => SalePricingCalculator.CalculateLine(
+        Quantity,
+        EffectiveUnitPrice,
+        DiscountPercent,
+        Product.TaxRate);
 
-    public decimal DiscountAmount => DiscountPercent is > 0m
-        ? RoundCurrency(GrossSubtotal * (DiscountPercent.Value / 100m))
-        : 0m;
+    public decimal GrossSubtotal => Amounts.GrossSubtotal;
 
-    public decimal Subtotal => RoundCurrency(Math.Max(0m, GrossSubtotal - DiscountAmount));
+    public decimal DiscountAmount => Amounts.DiscountAmount;
 
-    public decimal TaxAmount => Product.TaxRate is > 0m
-        ? RoundCurrency(Subtotal * (Product.TaxRate.Value / 100m))
-        : 0m;
+    public decimal Subtotal => Amounts.Subtotal;
+
+    public decimal TaxAmount => Amounts.TaxAmount;
 
     public bool HasTax => TaxAmount > 0m;
 
     public string TaxDetailText => $"IVA ${TaxAmount.ToString("N2", CultureInfo.InvariantCulture)}";
 
-    public decimal LineTotal => RoundCurrency(Subtotal + TaxAmount);
+    public decimal LineTotal => Amounts.LineTotal;
 
     public string LineTotalText => $"${LineTotal.ToString("N2", CultureInfo.InvariantCulture)}";
 
@@ -256,44 +259,26 @@ public sealed partial class PosTicketTab : ObservableObject
 
     public decimal LinesTotal => RoundCurrency(Subtotal + TaxTotal);
 
-    public decimal TicketDiscountAmount
-    {
-        get
-        {
-            if (TicketDiscountValue <= 0m || LinesTotal <= 0m)
-            {
-                return 0m;
-            }
+    public decimal TicketDiscountAmount => SalePricingCalculator.CalculateTicketDiscount(
+        LinesTotal,
+        TicketDiscountValue,
+        IsTicketDiscountPercent);
 
-            var raw = IsTicketDiscountPercent
-                ? RoundCurrency(LinesTotal * (TicketDiscountValue / 100m))
-                : RoundCurrency(TicketDiscountValue);
+    public decimal DiscountTotal => SalePricingCalculator.RoundCurrency(LinesDiscountTotal + TicketDiscountAmount);
 
-            return Math.Min(raw, LinesTotal);
-        }
-    }
-
-    public decimal DiscountTotal => RoundCurrency(LinesDiscountTotal + TicketDiscountAmount);
-
-    public decimal BankCommissionAmount
-    {
-        get
-        {
-            if (BankCommissionValue <= 0m)
-            {
-                return 0m;
-            }
-
-            var baseAmount = Math.Max(0m, LinesTotal - TicketDiscountAmount);
-            return IsBankCommissionPercent
-                ? RoundCurrency(baseAmount * (BankCommissionValue / 100m))
-                : RoundCurrency(BankCommissionValue);
-        }
-    }
+    public decimal BankCommissionAmount => SalePricingCalculator.CalculateBankCommission(
+        LinesTotal,
+        TicketDiscountAmount,
+        BankCommissionValue,
+        IsBankCommissionPercent);
 
     public bool HasTip => TipAmount > 0m;
 
-    public decimal Total => RoundCurrency(Math.Max(0m, LinesTotal - TicketDiscountAmount + TipAmount + BankCommissionAmount));
+    public decimal Total => SalePricingCalculator.CalculateTicketTotal(
+        LinesTotal,
+        TicketDiscountAmount,
+        TipAmount,
+        BankCommissionAmount);
 
     public string SubtotalText => $"${Subtotal.ToString("N2", CultureInfo.InvariantCulture)}";
 
@@ -407,12 +392,10 @@ public sealed class PosSessionState
 
 public sealed class PosProductCardViewModel
 {
-    private readonly Action<PosProductDto> _onTap;
-
     public PosProductCardViewModel(PosProductDto product, Action<PosProductDto> onTap)
     {
         Product = product;
-        _onTap = onTap;
+        TapCommand = new RelayCommand(() => onTap(Product));
     }
 
     public PosProductDto Product { get; }
@@ -437,7 +420,7 @@ public sealed class PosProductCardViewModel
 
     public string UnitBadgeText => Product.IsBulkUnit ? $"/{Product.UnitSymbol}" : Product.UnitSymbol;
 
-    public IRelayCommand TapCommand => new RelayCommand(() => _onTap(Product));
+    public IRelayCommand TapCommand { get; }
 }
 
 public sealed partial class PosGroupFilterChip : ObservableObject
@@ -464,13 +447,11 @@ public sealed partial class PosGroupFilterChip : ObservableObject
 
 public sealed class PosCustomerOptionViewModel
 {
-    private readonly Action<CustomerLookupDto> _onSelect;
-
     public PosCustomerOptionViewModel(CustomerLookupDto dto, bool isAssigned, Action<CustomerLookupDto> onSelect)
     {
         Dto = dto;
         IsAssigned = isAssigned;
-        _onSelect = onSelect;
+        SelectCommand = new RelayCommand(() => onSelect(Dto));
     }
 
     public CustomerLookupDto Dto { get; }
@@ -483,5 +464,5 @@ public sealed class PosCustomerOptionViewModel
 
     public bool IsAssigned { get; }
 
-    public IRelayCommand SelectCommand => new RelayCommand(() => _onSelect(Dto));
+    public IRelayCommand SelectCommand { get; }
 }

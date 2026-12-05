@@ -452,12 +452,10 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
 
 public sealed class SaleReportItemViewModel
 {
-    private readonly Func<Guid, Task> _onViewDetail;
-
     public SaleReportItemViewModel(SaleReportRowDto dto, Func<Guid, Task> onViewDetail)
     {
         Dto = dto;
-        _onViewDetail = onViewDetail;
+        ViewDetailCommand = new AsyncRelayCommand(() => onViewDetail(Dto.Id));
     }
 
     public SaleReportRowDto Dto { get; }
@@ -492,7 +490,7 @@ public sealed class SaleReportItemViewModel
         _ => "Efectivo",
     };
 
-    public IRelayCommand ViewDetailCommand => new AsyncRelayCommand(() => _onViewDetail(Dto.Id));
+    public IRelayCommand ViewDetailCommand { get; }
 }
 
 public sealed class SaleDetailViewModel

@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
 using DinaryPOS.Domain.Inventory;
@@ -37,13 +35,13 @@ internal sealed class SupplierRepository : ISupplierRepository
 
         if (!string.IsNullOrWhiteSpace(filter.SearchText))
         {
-            var term = NormalizeSearch(filter.SearchText);
+            var term = SearchTextHelper.Normalize(filter.SearchText);
             list = list.Where(s =>
-                Matches(s.Name, term) ||
-                Matches(s.ContactName, term) ||
-                Matches(s.Phone, term) ||
-                Matches(s.Email, term) ||
-                Matches(s.Notes, term))
+                SearchTextHelper.Matches(s.Name, term) ||
+                SearchTextHelper.Matches(s.ContactName, term) ||
+                SearchTextHelper.Matches(s.Phone, term) ||
+                SearchTextHelper.Matches(s.Email, term) ||
+                SearchTextHelper.Matches(s.Notes, term))
                 .ToList();
         }
 
@@ -64,7 +62,7 @@ internal sealed class SupplierRepository : ISupplierRepository
         CancellationToken cancellationToken = default)
     {
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var normalized = NormalizeSearch(name);
+        var normalized = SearchTextHelper.Normalize(name);
         var query = db.Suppliers.AsNoTracking();
         if (excludeSupplierId.HasValue)
         {
@@ -72,7 +70,7 @@ internal sealed class SupplierRepository : ISupplierRepository
         }
 
         var names = await query.Select(s => s.Name).ToListAsync(cancellationToken);
-        return names.Any(n => NormalizeSearch(n) == normalized);
+        return names.Any(n => SearchTextHelper.Normalize(n) == normalized);
     }
 
     public async Task AddAsync(Supplier supplier, CancellationToken cancellationToken = default)
@@ -109,24 +107,5 @@ internal sealed class SupplierRepository : ISupplierRepository
             .ExecuteDeleteAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
-    }
-
-    private static bool Matches(string? value, string normalizedTerm)
-        => !string.IsNullOrWhiteSpace(value) &&
-           NormalizeSearch(value).Contains(normalizedTerm, StringComparison.Ordinal);
-
-    private static string NormalizeSearch(string text)
-    {
-        var decomposed = text.Trim().Normalize(NormalizationForm.FormD);
-        var sb = new StringBuilder(decomposed.Length);
-        foreach (var ch in decomposed)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark)
-            {
-                sb.Append(char.ToLowerInvariant(ch));
-            }
-        }
-
-        return sb.ToString();
     }
 }

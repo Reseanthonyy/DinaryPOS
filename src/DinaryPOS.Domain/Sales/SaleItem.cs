@@ -90,32 +90,19 @@ public sealed class SaleItem : Entity
                 DomainError.Validation("SaleItem.InvalidDiscount", "El descuento porcentual debe estar entre 0 y 100."));
         }
 
-        var normalizedQty = Math.Round(draft.Quantity, 4, MidpointRounding.AwayFromZero);
-        var normalizedUnitPrice = RoundCurrency(draft.UnitPrice);
-        var grossSubtotal = RoundCurrency(normalizedQty * normalizedUnitPrice);
-
-        var discountPercent = draft.DiscountPercent is > 0m
-            ? Math.Round(draft.DiscountPercent.Value, 2, MidpointRounding.AwayFromZero)
-            : (decimal?)null;
-        var discountAmount = discountPercent.HasValue
-            ? RoundCurrency(grossSubtotal * (discountPercent.Value / 100m))
-            : 0m;
-        var subtotal = RoundCurrency(Math.Max(0m, grossSubtotal - discountAmount));
-
-        var taxRate = draft.TaxRate is > 0m
-            ? Math.Round(draft.TaxRate.Value, 2, MidpointRounding.AwayFromZero)
-            : (decimal?)null;
-        var taxAmount = taxRate.HasValue
-            ? RoundCurrency(subtotal * (taxRate.Value / 100m))
-            : 0m;
-        var lineTotal = RoundCurrency(subtotal + taxAmount);
+        var amounts = SalePricingCalculator.CalculateLine(
+            draft.Quantity,
+            draft.UnitPrice,
+            draft.DiscountPercent,
+            draft.TaxRate);
 
         decimal? purchaseSnapshot = draft.PurchasePriceSnapshot.HasValue
-            ? RoundCurrency(draft.PurchasePriceSnapshot.Value)
+            ? SalePricingCalculator.RoundCurrency(draft.PurchasePriceSnapshot.Value)
             : null;
 
         decimal? profit = purchaseSnapshot.HasValue
-            ? RoundCurrency(subtotal - RoundCurrency(purchaseSnapshot.Value * normalizedQty))
+            ? SalePricingCalculator.RoundCurrency(
+                amounts.Subtotal - SalePricingCalculator.RoundCurrency(purchaseSnapshot.Value * amounts.NormalizedQuantity))
             : null;
 
         var item = new SaleItem
@@ -125,24 +112,21 @@ public sealed class SaleItem : Entity
             ProductName = cleanName,
             BarcodeSnapshot = string.IsNullOrWhiteSpace(draft.BarcodeSnapshot) ? null : draft.BarcodeSnapshot.Trim(),
             UnitSymbol = string.IsNullOrWhiteSpace(draft.UnitSymbol) ? "pz" : draft.UnitSymbol.Trim(),
-            Quantity = normalizedQty,
-            UnitPrice = normalizedUnitPrice,
-            DiscountPercent = discountPercent,
-            DiscountAmount = discountAmount,
+            Quantity = amounts.NormalizedQuantity,
+            UnitPrice = amounts.NormalizedUnitPrice,
+            DiscountPercent = amounts.DiscountPercent,
+            DiscountAmount = amounts.DiscountAmount,
             PurchasePriceSnapshot = purchaseSnapshot,
             AppliedWholesale = draft.AppliedWholesale,
-            TaxRate = taxRate,
-            Subtotal = subtotal,
-            TaxAmount = taxAmount,
-            LineTotal = lineTotal,
+            TaxRate = amounts.TaxRate,
+            Subtotal = amounts.Subtotal,
+            TaxAmount = amounts.TaxAmount,
+            LineTotal = amounts.LineTotal,
             Profit = profit,
         };
 
         return Result.Success(item);
     }
-
-    private static decimal RoundCurrency(decimal value)
-        => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 }
 
 public sealed record SaleItemDraft(

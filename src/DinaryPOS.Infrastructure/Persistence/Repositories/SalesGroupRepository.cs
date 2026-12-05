@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Features.SalesGroups.GetSalesGroups;
 using DinaryPOS.Domain.Inventory;
@@ -37,8 +35,8 @@ internal sealed class SalesGroupRepository : ISalesGroupRepository
 
         if (!string.IsNullOrWhiteSpace(filter.SearchText))
         {
-            var term = NormalizeSearch(filter.SearchText);
-            list = list.Where(g => Matches(g.Name, term)).ToList();
+            var term = SearchTextHelper.Normalize(filter.SearchText);
+            list = list.Where(g => SearchTextHelper.Matches(g.Name, term)).ToList();
         }
 
         return list;
@@ -58,7 +56,7 @@ internal sealed class SalesGroupRepository : ISalesGroupRepository
         CancellationToken cancellationToken = default)
     {
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var normalized = NormalizeSearch(name);
+        var normalized = SearchTextHelper.Normalize(name);
         var query = db.SalesGroups.AsNoTracking();
         if (excludeSalesGroupId.HasValue)
         {
@@ -66,7 +64,7 @@ internal sealed class SalesGroupRepository : ISalesGroupRepository
         }
 
         var names = await query.Select(g => g.Name).ToListAsync(cancellationToken);
-        return names.Any(n => NormalizeSearch(n) == normalized);
+        return names.Any(n => SearchTextHelper.Normalize(n) == normalized);
     }
 
     public async Task AddAsync(SalesGroup salesGroup, CancellationToken cancellationToken = default)
@@ -103,24 +101,5 @@ internal sealed class SalesGroupRepository : ISalesGroupRepository
             .ExecuteDeleteAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
-    }
-
-    private static bool Matches(string? value, string normalizedTerm)
-        => !string.IsNullOrWhiteSpace(value) &&
-           NormalizeSearch(value).Contains(normalizedTerm, StringComparison.Ordinal);
-
-    private static string NormalizeSearch(string text)
-    {
-        var decomposed = text.Trim().Normalize(NormalizationForm.FormD);
-        var sb = new StringBuilder(decomposed.Length);
-        foreach (var ch in decomposed)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark)
-            {
-                sb.Append(char.ToLowerInvariant(ch));
-            }
-        }
-
-        return sb.ToString();
     }
 }

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
@@ -64,10 +63,10 @@ internal sealed class SaleRepository : ISaleRepository
 
         if (!string.IsNullOrWhiteSpace(searchText))
         {
-            var term = NormalizeSearch(searchText);
+            var term = SearchTextHelper.Normalize(searchText);
             products = products.Where(p =>
-                Matches(p.Name, term) ||
-                Matches(p.Barcode, term))
+                SearchTextHelper.Matches(p.Name, term) ||
+                SearchTextHelper.Matches(p.Barcode, term))
                 .ToList();
         }
 
@@ -119,7 +118,7 @@ internal sealed class SaleRepository : ISaleRepository
             return results;
         }
 
-        var normalizedTerm = NormalizeSearch(trimmed);
+        var normalizedTerm = SearchTextHelper.Normalize(trimmed);
         var alreadyFoundIds = results.Select(r => r.Id).ToHashSet();
         var remaining = limit - results.Count;
 
@@ -131,7 +130,7 @@ internal sealed class SaleRepository : ISaleRepository
             .ToListAsync(cancellationToken);
 
         var extraIds = candidates
-            .Where(c => Matches(c.Name, normalizedTerm) || Matches(c.Barcode, normalizedTerm))
+            .Where(c => SearchTextHelper.Matches(c.Name, normalizedTerm) || SearchTextHelper.Matches(c.Barcode, normalizedTerm))
             .Take(remaining)
             .Select(c => c.Id)
             .ToList();
@@ -352,12 +351,12 @@ internal sealed class SaleRepository : ISaleRepository
 
         if (!string.IsNullOrWhiteSpace(filter.SearchText))
         {
-            var term = NormalizeSearch(filter.SearchText);
+            var term = SearchTextHelper.Normalize(filter.SearchText);
             rows = rows.Where(r =>
-                Matches(r.FolioDisplay, term) ||
-                Matches(r.Folio.ToString(CultureInfo.InvariantCulture), term) ||
-                Matches(r.CustomerName, term) ||
-                Matches(r.Notes, term))
+                SearchTextHelper.Matches(r.FolioDisplay, term) ||
+                SearchTextHelper.Matches(r.Folio.ToString(CultureInfo.InvariantCulture), term) ||
+                SearchTextHelper.Matches(r.CustomerName, term) ||
+                SearchTextHelper.Matches(r.Notes, term))
                 .ToList();
         }
 
@@ -511,24 +510,5 @@ internal sealed class SaleRepository : ISaleRepository
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Result.Success(ticketCancelled);
-    }
-
-    private static bool Matches(string? value, string normalizedTerm)
-        => !string.IsNullOrWhiteSpace(value) &&
-           NormalizeSearch(value).Contains(normalizedTerm, StringComparison.Ordinal);
-
-    private static string NormalizeSearch(string text)
-    {
-        var decomposed = text.Trim().Normalize(NormalizationForm.FormD);
-        var sb = new StringBuilder(decomposed.Length);
-        foreach (var ch in decomposed)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark)
-            {
-                sb.Append(char.ToLowerInvariant(ch));
-            }
-        }
-
-        return sb.ToString();
     }
 }

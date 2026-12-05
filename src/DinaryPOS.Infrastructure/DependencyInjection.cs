@@ -3,6 +3,7 @@ using DinaryPOS.Application.Abstractions.Storage;
 using DinaryPOS.Infrastructure.Persistence;
 using DinaryPOS.Infrastructure.Persistence.Repositories;
 using DinaryPOS.Infrastructure.Storage;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,11 +16,16 @@ public static class DependencyInjection
         string? sqliteConnectionString = null,
         string? dataDirectory = null)
     {
-        var connectionString = sqliteConnectionString ?? $"Data Source={AppPaths.DatabasePath}";
+        var builder = new SqliteConnectionStringBuilder(
+            sqliteConnectionString ?? $"Data Source={AppPaths.DatabasePath}")
+        {
+            ForeignKeys = true,
+            DefaultTimeout = 5,
+        };
 
         services.AddSingleton(TimeProvider.System);
         services.AddDbContextFactory<DinaryPosDbContext>(options =>
-            options.UseSqlite(connectionString));
+            options.UseSqlite(builder.ToString()));
 
         services.AddSingleton<IDatabaseInitializer, DatabaseInitializer>();
         services.AddSingleton<IProductImageStorage>(_ => new LocalProductImageStorage(dataDirectory));

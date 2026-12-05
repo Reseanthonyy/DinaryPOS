@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
@@ -58,14 +56,14 @@ internal sealed class InventoryRepository : IInventoryRepository
 
         if (!string.IsNullOrWhiteSpace(filter.SearchText))
         {
-            var term = NormalizeSearch(filter.SearchText);
+            var term = SearchTextHelper.Normalize(filter.SearchText);
             list = list.Where(p =>
-                Matches(p.Name, term) ||
-                Matches(p.Barcode, term) ||
-                Matches(p.LocationReference, term) ||
-                Matches(p.Description, term) ||
-                Matches(p.Category?.Name, term) ||
-                Matches(p.Supplier?.Name, term))
+                SearchTextHelper.Matches(p.Name, term) ||
+                SearchTextHelper.Matches(p.Barcode, term) ||
+                SearchTextHelper.Matches(p.LocationReference, term) ||
+                SearchTextHelper.Matches(p.Description, term) ||
+                SearchTextHelper.Matches(p.Category?.Name, term) ||
+                SearchTextHelper.Matches(p.Supplier?.Name, term))
                 .ToList();
         }
 
@@ -204,9 +202,9 @@ internal sealed class InventoryRepository : IInventoryRepository
     public async Task<bool> CategoryNameExistsAsync(string name, CancellationToken cancellationToken = default)
     {
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var normalized = NormalizeSearch(name);
+        var normalized = SearchTextHelper.Normalize(name);
         var names = await db.Categories.AsNoTracking().Select(c => c.Name).ToListAsync(cancellationToken);
-        return names.Any(n => NormalizeSearch(n) == normalized);
+        return names.Any(n => SearchTextHelper.Normalize(n) == normalized);
     }
 
     public async Task AddCategoryAsync(Category category, CancellationToken cancellationToken = default)
@@ -219,9 +217,9 @@ internal sealed class InventoryRepository : IInventoryRepository
     public async Task<bool> SupplierNameExistsAsync(string name, CancellationToken cancellationToken = default)
     {
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var normalized = NormalizeSearch(name);
+        var normalized = SearchTextHelper.Normalize(name);
         var names = await db.Suppliers.AsNoTracking().Select(s => s.Name).ToListAsync(cancellationToken);
-        return names.Any(n => NormalizeSearch(n) == normalized);
+        return names.Any(n => SearchTextHelper.Normalize(n) == normalized);
     }
 
     public async Task AddSupplierAsync(Supplier supplier, CancellationToken cancellationToken = default)
@@ -234,9 +232,9 @@ internal sealed class InventoryRepository : IInventoryRepository
     public async Task<bool> SalesGroupNameExistsAsync(string name, CancellationToken cancellationToken = default)
     {
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var normalized = NormalizeSearch(name);
+        var normalized = SearchTextHelper.Normalize(name);
         var names = await db.SalesGroups.AsNoTracking().Select(g => g.Name).ToListAsync(cancellationToken);
-        return names.Any(n => NormalizeSearch(n) == normalized);
+        return names.Any(n => SearchTextHelper.Normalize(n) == normalized);
     }
 
     public async Task<int> GetNextSalesGroupDisplayOrderAsync(CancellationToken cancellationToken = default)
@@ -254,24 +252,5 @@ internal sealed class InventoryRepository : IInventoryRepository
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         db.SalesGroups.Add(salesGroup);
         await db.SaveChangesAsync(cancellationToken);
-    }
-
-    private static bool Matches(string? value, string normalizedTerm)
-        => !string.IsNullOrWhiteSpace(value) &&
-           NormalizeSearch(value).Contains(normalizedTerm, StringComparison.Ordinal);
-
-    private static string NormalizeSearch(string text)
-    {
-        var decomposed = text.Trim().Normalize(NormalizationForm.FormD);
-        var sb = new StringBuilder(decomposed.Length);
-        foreach (var ch in decomposed)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark)
-            {
-                sb.Append(char.ToLowerInvariant(ch));
-            }
-        }
-
-        return sb.ToString();
     }
 }

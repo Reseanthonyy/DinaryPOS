@@ -131,7 +131,7 @@ public sealed class Sale : Entity
         var linesDiscount = RoundCurrency(sale._items.Sum(i => i.DiscountAmount));
         var linesTotal = RoundCurrency(linesSubtotal + linesTax);
 
-        var appliedTicketDiscount = Math.Min(RoundCurrency(ticketDiscountAmount), linesTotal);
+        var appliedTicketDiscount = SalePricingCalculator.CalculateTicketDiscount(linesTotal, ticketDiscountAmount, isPercent: false);
         var roundedTip = RoundCurrency(tipAmount);
         var roundedCommission = RoundCurrency(bankCommissionAmount);
 
@@ -141,7 +141,7 @@ public sealed class Sale : Entity
         sale.DiscountTotal = RoundCurrency(linesDiscount + appliedTicketDiscount);
         sale.TipAmount = roundedTip;
         sale.BankCommissionAmount = roundedCommission;
-        sale.Total = RoundCurrency(Math.Max(0m, linesTotal - appliedTicketDiscount + roundedTip + roundedCommission));
+        sale.Total = SalePricingCalculator.CalculateTicketTotal(linesTotal, appliedTicketDiscount, roundedTip, roundedCommission);
 
         if (isExactCashPayment)
         {
@@ -261,7 +261,7 @@ public sealed class Sale : Entity
         TaxTotal = linesTax;
         TicketDiscountAmount = appliedTicketDiscount;
         DiscountTotal = RoundCurrency(linesDiscount + appliedTicketDiscount);
-        Total = RoundCurrency(Math.Max(0m, linesTotal - appliedTicketDiscount + TipAmount + BankCommissionAmount));
+        Total = SalePricingCalculator.CalculateTicketTotal(linesTotal, appliedTicketDiscount, TipAmount, BankCommissionAmount);
 
         var refundedDelta = RoundCurrency(Math.Max(0m, previousTotal - Total));
         RefundedAmount = RoundCurrency(RefundedAmount + refundedDelta);
@@ -311,5 +311,5 @@ public sealed class Sale : Entity
     }
 
     private static decimal RoundCurrency(decimal value)
-        => Math.Round(value, 2, MidpointRounding.AwayFromZero);
+        => SalePricingCalculator.RoundCurrency(value);
 }

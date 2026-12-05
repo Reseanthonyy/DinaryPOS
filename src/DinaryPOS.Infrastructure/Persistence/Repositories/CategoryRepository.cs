@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Features.Categories.GetCategories;
 using DinaryPOS.Domain.Inventory;
@@ -34,10 +32,10 @@ internal sealed class CategoryRepository : ICategoryRepository
 
         if (!string.IsNullOrWhiteSpace(filter.SearchText))
         {
-            var term = NormalizeSearch(filter.SearchText);
+            var term = SearchTextHelper.Normalize(filter.SearchText);
             list = list.Where(c =>
-                Matches(c.Name, term) ||
-                Matches(c.Description, term))
+                SearchTextHelper.Matches(c.Name, term) ||
+                SearchTextHelper.Matches(c.Description, term))
                 .ToList();
         }
 
@@ -58,7 +56,7 @@ internal sealed class CategoryRepository : ICategoryRepository
         CancellationToken cancellationToken = default)
     {
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var normalized = NormalizeSearch(name);
+        var normalized = SearchTextHelper.Normalize(name);
         var query = db.Categories.AsNoTracking();
         if (excludeCategoryId.HasValue)
         {
@@ -66,7 +64,7 @@ internal sealed class CategoryRepository : ICategoryRepository
         }
 
         var names = await query.Select(c => c.Name).ToListAsync(cancellationToken);
-        return names.Any(n => NormalizeSearch(n) == normalized);
+        return names.Any(n => SearchTextHelper.Normalize(n) == normalized);
     }
 
     public async Task AddAsync(Category category, CancellationToken cancellationToken = default)
@@ -103,24 +101,5 @@ internal sealed class CategoryRepository : ICategoryRepository
             .ExecuteDeleteAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
-    }
-
-    private static bool Matches(string? value, string normalizedTerm)
-        => !string.IsNullOrWhiteSpace(value) &&
-           NormalizeSearch(value).Contains(normalizedTerm, StringComparison.Ordinal);
-
-    private static string NormalizeSearch(string text)
-    {
-        var decomposed = text.Trim().Normalize(NormalizationForm.FormD);
-        var sb = new StringBuilder(decomposed.Length);
-        foreach (var ch in decomposed)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark)
-            {
-                sb.Append(char.ToLowerInvariant(ch));
-            }
-        }
-
-        return sb.ToString();
     }
 }
