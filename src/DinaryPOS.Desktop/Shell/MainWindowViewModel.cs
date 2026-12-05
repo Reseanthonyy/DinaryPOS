@@ -11,6 +11,7 @@ using DinaryPOS.Desktop.Features.Settings;
 using DinaryPOS.Desktop.Features.Suppliers;
 using DinaryPOS.Desktop.Features.Tools;
 using DinaryPOS.Desktop.Navigation;
+using DinaryPOS.Desktop.Services;
 
 namespace DinaryPOS.Desktop.Shell;
 
@@ -35,9 +36,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(ThemeButtonLabel))]
     private bool _isDarkTheme = true;
 
-    public MainWindowViewModel(INavigationService navigationService)
+    public MainWindowViewModel(INavigationService navigationService, IToastService toastService)
     {
         _navigationService = navigationService;
+        Toast = toastService;
         _navigationService.CurrentPageChanged += OnCurrentPageChanged;
 
         NavigationItems =
@@ -192,6 +194,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     }
 
     public IReadOnlyList<NavigationItem> NavigationItems { get; }
+
+    public IToastService Toast { get; }
+
+    [RelayCommand]
+    private void DismissToast() => Toast.Dismiss();
 
     public double SidebarWidth => IsSidebarExpanded ? 244 : 56;
 

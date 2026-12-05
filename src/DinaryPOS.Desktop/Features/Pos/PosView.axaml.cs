@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -6,6 +7,8 @@ namespace DinaryPOS.Desktop.Features.Pos;
 
 public partial class PosView : UserControl
 {
+    private PosViewModel? _subscribedViewModel;
+
     public PosView()
     {
         InitializeComponent();
@@ -17,12 +20,51 @@ public partial class PosView : UserControl
         CashInputBox.KeyDown += OnCashInputKeyDown;
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        SubscribeToViewModel(DataContext as PosViewModel);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        UnsubscribeFromViewModel();
+        base.OnDetachedFromVisualTree(e);
+    }
+
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
-        if (DataContext is PosViewModel vm)
+        SubscribeToViewModel(DataContext as PosViewModel);
+    }
+
+    private void SubscribeToViewModel(PosViewModel? vm)
+    {
+        if (ReferenceEquals(_subscribedViewModel, vm))
         {
-            vm.FocusSearchRequested += (_, _) => FocusSearchBox();
+            return;
         }
+
+        UnsubscribeFromViewModel();
+
+        if (vm is not null)
+        {
+            vm.FocusSearchRequested += OnFocusSearchRequested;
+            _subscribedViewModel = vm;
+        }
+    }
+
+    private void UnsubscribeFromViewModel()
+    {
+        if (_subscribedViewModel is not null)
+        {
+            _subscribedViewModel.FocusSearchRequested -= OnFocusSearchRequested;
+            _subscribedViewModel = null;
+        }
+    }
+
+    private void OnFocusSearchRequested(object? sender, EventArgs e)
+    {
+        FocusSearchBox();
     }
 
     private void FocusSearchBox()

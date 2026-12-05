@@ -3,7 +3,9 @@ using System.Text;
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
+using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
+using DinaryPOS.Domain.Common;
 using DinaryPOS.Domain.Inventory;
 using DinaryPOS.Domain.Sales;
 using Microsoft.EntityFrameworkCore;
@@ -96,70 +98,149 @@ internal sealed class SaleRepository : ISaleRepository
             .FirstOrDefaultAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyDictionary<Guid, Product>> GetProductsForSaleAsync(
-        IReadOnlyCollection<Guid> productIds,
-        CancellationToken cancellationToken = default)
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        var products = await db.Products
-            .AsNoTracking()
-            .Include(p => p.UnitOfMeasure)
-            .Where(p => productIds.Contains(p.Id))
-            .ToListAsync(cancellationToken);
-
-        return products.ToDictionary(p => p.Id);
-    }
-
-    public async Task<long> GetNextFolioAsync(CancellationToken cancellationToken = default)
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        var maxFolio = await db.Sales
-            .AsNoTracking()
-            .Select(s => (long?)s.Folio)
-            .MaxAsync(cancellationToken);
-
-        return (maxFolio ?? 0L) + 1L;
-    }
-
-    public async Task SaveSaleAndDeductStockAsync(
-        Sale sale,
-        IReadOnlyDictionary<Guid, decimal> stockDeductions,
+    public async Task<Result<CompletedSaleDto>> CompleteSaleAsync(
+        CompleteSaleRequest request,
         DateTimeOffset utcNow,
         CancellationToken cancellationToken = default)
     {
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
+        var productIds = request.Items.Select(i => i.ProductId).Distinct().ToList();
+        var trackedProducts = await db.Products
+            .Include(p => p.UnitOfMeasure)
+            .Where(p => productIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, cancellationToken);
+
+        var drafts = new List<SaleItemDraft>(request.Items.Count);
+        var deductions = new Dictionary<Guid, decimal>();
+
+        foreach (var item in request.Items)
+        {
+            if (!trackedProducts.TryGetValue(item.ProductId, out var product))
+            {
+                return Result.Failure<CompletedSaleDto>(
+                    DomainError.NotFound(
+                        "Sale.ProductNotFound",
+                        "Uno de los productos del ticket ya no existe en el catálogo."));
+            }
+
+            if (!product.IsActive)
+            {
+                return Result.Failure<CompletedSaleDto>(
+                    DomainError.Conflict(
+                        "Sale.InactiveProduct",
+                        $"El producto \"{product.Name}\" fue eliminado y ya no está disponible para la venta."));
+            }
+
+            decimal effectivePrice;
+            bool appliedWholesale;
+            if (item.CustomUnitPrice.HasValue)
+            {
+                effectivePrice = item.CustomUnitPrice.Value;
+                appliedWholesale = false;
+            }
+            else
+            {
+                effectivePrice = product.GetEffectiveUnitPrice(item.Quantity);
+                appliedWholesale = product.HasWholesale && item.Quantity >= product.WholesaleMinQuantity!.Value;
+            }
+
+            drafts.Add(new SaleItemDraft(
+                ProductId: product.Id,
+                ProductName: product.Name,
+                BarcodeSnapshot: product.Barcode,
+                UnitSymbol: product.UnitOfMeasure?.Symbol ?? "pz",
+                Quantity: item.Quantity,
+                UnitPrice: effectivePrice,
+                PurchasePriceSnapshot: product.PurchasePrice,
+                AppliedWholesale: appliedWholesale,
+                TaxRate: product.TaxRate,
+                DiscountPercent: item.DiscountPercent));
+
+            deductions[product.Id] = deductions.GetValueOrDefault(product.Id) + item.Quantity;
+        }
+
+        string? customerNameSnapshot = null;
+        if (request.CustomerId.HasValue)
+        {
+            customerNameSnapshot = await db.Customers
+                .AsNoTracking()
+                .Where(c => c.Id == request.CustomerId.Value)
+                .Select(c => c.Name)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
+        var maxFolio = await db.Sales
+            .AsNoTracking()
+            .Select(s => (long?)s.Folio)
+            .MaxAsync(cancellationToken);
+        var nextFolio = (maxFolio ?? 0L) + 1L;
+
+        var saleResult = Sale.Create(
+            folio: nextFolio,
+            soldAtUtc: utcNow,
+            itemDrafts: drafts,
+            cashAmount: request.CashAmount,
+            cardAmount: request.CardAmount,
+            transferAmount: request.TransferAmount,
+            ticketDiscountAmount: request.TicketDiscountAmount,
+            tipAmount: request.TipAmount,
+            bankCommissionAmount: request.BankCommissionAmount,
+            customerId: request.CustomerId,
+            customerNameSnapshot: customerNameSnapshot,
+            notes: request.Notes,
+            isExactCashPayment: request.IsQuickPayExact);
+
+        if (saleResult.IsFailure)
+        {
+            return Result.Failure<CompletedSaleDto>(saleResult.Error);
+        }
+
+        var sale = saleResult.Value;
         db.Sales.Add(sale);
 
-        var productIds = stockDeductions.Keys.ToList();
-        var trackedProducts = await db.Products
-            .Where(p => productIds.Contains(p.Id))
-            .ToListAsync(cancellationToken);
-
-        foreach (var product in trackedProducts)
+        foreach (var (productId, qty) in deductions)
         {
-            if (stockDeductions.TryGetValue(product.Id, out var qty))
-            {
-                product.AdjustStockBy(-qty, utcNow);
-            }
+            trackedProducts[productId].AdjustStockBy(-qty, utcNow);
         }
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+
+        return Result.Success(new CompletedSaleDto(
+            SaleId: sale.Id,
+            Folio: sale.Folio,
+            FolioDisplay: sale.FolioDisplay,
+            Total: sale.Total,
+            ChangeAmount: sale.ChangeAmount,
+            PaymentMethod: sale.PaymentMethod));
     }
 
-    public async Task<IReadOnlyList<SaleReportRowDto>> GetSalesReportAsync(
+    public async Task<SalesReportResultDto> GetSalesReportAsync(
         SalesReportFilter filter,
         CancellationToken cancellationToken = default)
     {
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
-        var rows = await db.Sales
-            .AsNoTracking()
-            .OrderByDescending(s => s.Folio)
+        IQueryable<Sale> query = db.Sales.AsNoTracking();
+
+        // Native SQLite range filtering using IX_Sales_SoldAtUtc
+        if (filter.FromUtc.HasValue)
+        {
+            var fromUtc = filter.FromUtc.Value.ToUniversalTime();
+            query = query.Where(s => s.SoldAtUtc >= fromUtc);
+        }
+
+        if (filter.ToUtc.HasValue)
+        {
+            var toUtc = filter.ToUtc.Value.ToUniversalTime();
+            query = query.Where(s => s.SoldAtUtc <= toUtc);
+        }
+
+        var rows = await query
+            .OrderBy(s => s.SoldAtUtc)
+            .ThenBy(s => s.Folio)
             .Select(s => new SaleReportRowDto(
                 s.Id,
                 s.Folio,
@@ -174,20 +255,12 @@ internal sealed class SaleRepository : ISaleRepository
                 s.TipAmount,
                 s.BankCommissionAmount,
                 s.Total,
+                s.RefundedAmount,
                 s.TotalProfit,
                 s.Items.Count,
+                s.Items.Count(i => !i.IsReturned && i.PurchasePriceSnapshot == null),
                 s.Notes))
             .ToListAsync(cancellationToken);
-
-        if (filter.FromUtc.HasValue)
-        {
-            rows = rows.Where(r => r.SoldAtUtc >= filter.FromUtc.Value).ToList();
-        }
-
-        if (filter.ToUtc.HasValue)
-        {
-            rows = rows.Where(r => r.SoldAtUtc <= filter.ToUtc.Value).ToList();
-        }
 
         if (!string.IsNullOrWhiteSpace(filter.SearchText))
         {
@@ -200,7 +273,20 @@ internal sealed class SaleRepository : ISaleRepository
                 .ToList();
         }
 
-        return rows;
+        var activeRows = rows.Where(r => r.Status == SaleStatus.Completed).ToList();
+        var summary = new SalesReportSummaryDto(
+            ActiveTicketsCount: activeRows.Count,
+            CancelledTicketsCount: rows.Count - activeRows.Count,
+            SubtotalTotal: activeRows.Sum(r => r.Subtotal),
+            TaxTotal: activeRows.Sum(r => r.TaxTotal),
+            DiscountTotal: activeRows.Sum(r => r.DiscountTotal),
+            TipTotal: activeRows.Sum(r => r.TipAmount),
+            BankCommissionTotal: activeRows.Sum(r => r.BankCommissionAmount),
+            TotalSold: activeRows.Sum(r => r.Total),
+            TotalProfit: activeRows.Where(r => r.TotalProfit.HasValue).Sum(r => r.TotalProfit!.Value),
+            ItemsWithoutCostCount: activeRows.Sum(r => r.ItemsWithoutCostCount));
+
+        return new SalesReportResultDto(rows, summary);
     }
 
     public async Task<SaleDetailDto?> GetSaleDetailAsync(
@@ -221,6 +307,7 @@ internal sealed class SaleRepository : ISaleRepository
 
         var items = sale.Items
             .Select(i => new SaleDetailItemDto(
+                i.Id,
                 i.ProductName,
                 i.BarcodeSnapshot,
                 i.UnitSymbol,
@@ -232,7 +319,8 @@ internal sealed class SaleRepository : ISaleRepository
                 i.Subtotal,
                 i.TaxAmount,
                 i.LineTotal,
-                i.Profit))
+                i.Profit,
+                i.IsReturned))
             .ToList();
 
         return new SaleDetailDto(
@@ -253,9 +341,88 @@ internal sealed class SaleRepository : ISaleRepository
             sale.CardAmount,
             sale.TransferAmount,
             sale.ChangeAmount,
+            sale.RefundedAmount,
             sale.TotalProfit,
             sale.Notes,
             items);
+    }
+
+    public async Task<Result> CancelSaleAsync(
+        Guid saleId,
+        DateTimeOffset utcNow,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        var sale = await db.Sales
+            .Include(s => s.Items)
+            .FirstOrDefaultAsync(s => s.Id == saleId, cancellationToken);
+
+        if (sale is null)
+        {
+            return Result.Failure(DomainError.NotFound("Sale.NotFound", "No se encontró el ticket seleccionado."));
+        }
+
+        var cancelResult = sale.Cancel(utcNow);
+        if (cancelResult.IsFailure)
+        {
+            return Result.Failure(cancelResult.Error);
+        }
+
+        var stockRestores = cancelResult.Value;
+        if (stockRestores.Count > 0)
+        {
+            var productIds = stockRestores.Keys.ToList();
+            var trackedProducts = await db.Products
+                .Where(p => productIds.Contains(p.Id))
+                .ToListAsync(cancellationToken);
+
+            foreach (var product in trackedProducts)
+            {
+                if (stockRestores.TryGetValue(product.Id, out var qty))
+                {
+                    product.AdjustStockBy(qty, utcNow);
+                }
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return Result.Success();
+    }
+
+    public async Task<Result<bool>> ReturnSaleItemAsync(
+        Guid saleId,
+        Guid saleItemId,
+        DateTimeOffset utcNow,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        var sale = await db.Sales
+            .Include(s => s.Items)
+            .FirstOrDefaultAsync(s => s.Id == saleId, cancellationToken);
+
+        if (sale is null)
+        {
+            return Result.Failure<bool>(DomainError.NotFound("Sale.NotFound", "No se encontró el ticket seleccionado."));
+        }
+
+        var returnResult = sale.ReturnItem(saleItemId, utcNow);
+        if (returnResult.IsFailure)
+        {
+            return Result.Failure<bool>(returnResult.Error);
+        }
+
+        var (productId, qtyRestored, ticketCancelled) = returnResult.Value;
+        var product = await db.Products.FirstOrDefaultAsync(p => p.Id == productId, cancellationToken);
+        product?.AdjustStockBy(qtyRestored, utcNow);
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return Result.Success(ticketCancelled);
     }
 
     private static bool Matches(string? value, string normalizedTerm)

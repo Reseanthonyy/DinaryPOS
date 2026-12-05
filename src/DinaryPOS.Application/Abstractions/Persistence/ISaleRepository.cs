@@ -1,7 +1,7 @@
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
+using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
-using DinaryPOS.Domain.Inventory;
-using DinaryPOS.Domain.Sales;
+using DinaryPOS.Domain.Common;
 
 namespace DinaryPOS.Application.Abstractions.Persistence;
 
@@ -16,23 +16,27 @@ public interface ISaleRepository
         string barcode,
         CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyDictionary<Guid, Product>> GetProductsForSaleAsync(
-        IReadOnlyCollection<Guid> productIds,
-        CancellationToken cancellationToken = default);
-
-    Task<long> GetNextFolioAsync(CancellationToken cancellationToken = default);
-
-    Task SaveSaleAndDeductStockAsync(
-        Sale sale,
-        IReadOnlyDictionary<Guid, decimal> stockDeductions,
+    Task<Result<CompletedSaleDto>> CompleteSaleAsync(
+        CompleteSaleRequest request,
         DateTimeOffset utcNow,
         CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<SaleReportRowDto>> GetSalesReportAsync(
+    Task<SalesReportResultDto> GetSalesReportAsync(
         SalesReportFilter filter,
         CancellationToken cancellationToken = default);
 
     Task<SaleDetailDto?> GetSaleDetailAsync(
         Guid saleId,
+        CancellationToken cancellationToken = default);
+
+    Task<Result> CancelSaleAsync(
+        Guid saleId,
+        DateTimeOffset utcNow,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<bool>> ReturnSaleItemAsync(
+        Guid saleId,
+        Guid saleItemId,
+        DateTimeOffset utcNow,
         CancellationToken cancellationToken = default);
 }

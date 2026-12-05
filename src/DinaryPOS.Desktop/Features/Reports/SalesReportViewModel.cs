@@ -2,8 +2,10 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DinaryPOS.Application.Features.Reports.CancelSale;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
 using DinaryPOS.Desktop.Common;
+using DinaryPOS.Desktop.Services;
 using DinaryPOS.Domain.Sales;
 
 namespace DinaryPOS.Desktop.Features.Reports;
@@ -11,7 +13,12 @@ namespace DinaryPOS.Desktop.Features.Reports;
 public sealed partial class SalesReportViewModel : PageViewModelBase
 {
     private readonly GetSalesReportHandler _handler;
+    private readonly CancelSaleHandler _cancelSale;
+    private readonly IToastService _toast;
     private List<SaleReportRowDto> _loadedRows = [];
+    private Guid? _pendingActionSaleId;
+    private Guid? _pendingReturnItemId;
+    private string _pendingActionLabel = string.Empty;
 
     [ObservableProperty]
     private string _searchText = string.Empty;
@@ -65,12 +72,51 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     private string _totalProfitText = "$0.00";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasItemsWithoutCost))]
+    private string? _itemsWithoutCostNote;
+
+    [ObservableProperty]
+    private bool _hasTaxSummary;
+
+    [ObservableProperty]
+    private string _totalTaxText = "$0.00";
+
+    [ObservableProperty]
+    private bool _hasTipSummary;
+
+    [ObservableProperty]
+    private string _totalTipText = "$0.00";
+
+    [ObservableProperty]
+    private bool _hasCommissionSummary;
+
+    [ObservableProperty]
+    private string _totalCommissionText = "$0.00";
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDetailOpen))]
     private SaleDetailViewModel? _selectedDetail;
 
-    public SalesReportViewModel(GetSalesReportHandler handler)
+    [ObservableProperty]
+    private bool _isConfirmActionOpen;
+
+    [ObservableProperty]
+    private string _confirmActionTitle = string.Empty;
+
+    [ObservableProperty]
+    private string _confirmActionMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _confirmActionButtonText = "Confirmar";
+
+    public SalesReportViewModel(
+        GetSalesReportHandler handler,
+        CancelSaleHandler cancelSale,
+        IToastService toast)
     {
         _handler = handler;
+        _cancelSale = cancelSale;
+        _toast = toast;
     }
 
     public override string ModuleKey => "reports-sales";
@@ -98,6 +144,8 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     public bool HasSales => Sales.Count > 0;
 
     public bool IsEmpty => !IsLoading && Sales.Count == 0;
+
+    public bool HasItemsWithoutCost => !string.IsNullOrWhiteSpace(ItemsWithoutCostNote);
 
     public bool IsDetailOpen => SelectedDetail is not null;
 
@@ -169,6 +217,92 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     private void CloseDetail()
     {
         SelectedDetail = null;
+        CancelConfirmAction();
+    }
+
+    [RelayCommand]
+    private void RequestCancelTicket()
+    {
+        if (SelectedDetail is null || SelectedDetail.IsCancelled)
+        {
+            return;
+        }
+
+        _pendingActionSaleId = SelectedDetail.Dto.Id;
+        _pendingReturnItemId = null;
+        _pendingActionLabel = SelectedDetail.Dto.FolioDisplay;
+        ConfirmActionTitle = $"¿Cancelar ticket {SelectedDetail.Dto.FolioDisplay}?";
+        ConfirmActionMessage = "Se marcará el ticket como cancelado y las existencias de todos los productos aún activos volverán al inventario.";
+        ConfirmActionButtonText = "Cancelar ticket";
+        IsConfirmActionOpen = true;
+    }
+
+    private void RequestReturnItem(SaleDetailLineViewModel line)
+    {
+        if (SelectedDetail is null || SelectedDetail.IsCancelled || line.IsReturned)
+        {
+            return;
+        }
+
+        _pendingActionSaleId = SelectedDetail.Dto.Id;
+        _pendingReturnItemId = line.Id;
+        _pendingActionLabel = line.ProductName;
+        ConfirmActionTitle = $"¿Devolver \"{line.ProductName}\"?";
+        ConfirmActionMessage = $"Se devolverá {line.QuantityText} al inventario y se recalcularán los totales del ticket. Si es el último producto activo, el ticket quedará cancelado.";
+        ConfirmActionButtonText = "Devolver producto";
+        IsConfirmActionOpen = true;
+    }
+
+    [RelayCommand]
+    private void CancelConfirmAction()
+    {
+        IsConfirmActionOpen = false;
+        _pendingActionSaleId = null;
+        _pendingReturnItemId = null;
+        _pendingActionLabel = string.Empty;
+    }
+
+    [RelayCommand]
+    private async Task ConfirmReturnOrCancelAsync()
+    {
+        if (!_pendingActionSaleId.HasValue)
+        {
+            return;
+        }
+
+        var saleId = _pendingActionSaleId.Value;
+        var itemId = _pendingReturnItemId;
+        var label = _pendingActionLabel;
+        CancelConfirmAction();
+
+        if (itemId.HasValue)
+        {
+            var result = await _cancelSale.ReturnItemAsync(saleId, itemId.Value);
+            if (result.IsFailure)
+            {
+                _toast.ShowError(result.Error.Message);
+                return;
+            }
+
+            await LoadAsync();
+            await OpenDetailAsync(saleId);
+            _toast.ShowSuccess(result.Value
+                ? $"Producto \"{label}\" devuelto. El ticket quedó cancelado y el stock fue restaurado."
+                : $"Producto \"{label}\" devuelto y stock restaurado.");
+        }
+        else
+        {
+            var result = await _cancelSale.CancelTicketAsync(saleId);
+            if (result.IsFailure)
+            {
+                _toast.ShowError(result.Error.Message);
+                return;
+            }
+
+            await LoadAsync();
+            await OpenDetailAsync(saleId);
+            _toast.ShowSuccess($"Ticket {label} cancelado y stock restaurado.");
+        }
     }
 
     private async Task LoadAsync()
@@ -177,16 +311,28 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
         try
         {
             var (fromUtc, toUtc) = ResolveDateRange(DatePreset, CustomFromDate, CustomToDate);
-            var rows = await _handler.HandleAsync(new SalesReportFilter(SearchText, fromUtc, toUtc));
+            var report = await _handler.HandleAsync(new SalesReportFilter(SearchText, fromUtc, toUtc));
 
-            _loadedRows = rows.ToList();
+            _loadedRows = report.Rows.ToList();
             ApplySort();
 
-            SalesCount = rows.Count;
-            TotalSalesText = $"${rows.Sum(r => r.Total).ToString("N2", CultureInfo.InvariantCulture)}";
+            var summary = report.Summary;
+            SalesCount = summary.ActiveTicketsCount;
+            TotalSalesText = $"${summary.TotalSold.ToString("N2", CultureInfo.InvariantCulture)}";
+            TotalProfitText = $"${summary.TotalProfit.ToString("N2", CultureInfo.InvariantCulture)}";
+            ItemsWithoutCostNote = summary.ItemsWithoutCostCount switch
+            {
+                0 => null,
+                1 => "(1 artículo sin costo)",
+                _ => $"({summary.ItemsWithoutCostCount} artículos sin costo)",
+            };
 
-            var knownProfit = rows.Where(r => r.TotalProfit.HasValue).Sum(r => r.TotalProfit!.Value);
-            TotalProfitText = $"${knownProfit.ToString("N2", CultureInfo.InvariantCulture)}";
+            HasTaxSummary = summary.TaxTotal > 0m;
+            TotalTaxText = $"${summary.TaxTotal.ToString("N2", CultureInfo.InvariantCulture)}";
+            HasTipSummary = summary.TipTotal > 0m;
+            TotalTipText = $"${summary.TipTotal.ToString("N2", CultureInfo.InvariantCulture)}";
+            HasCommissionSummary = summary.BankCommissionTotal > 0m;
+            TotalCommissionText = $"${summary.BankCommissionTotal.ToString("N2", CultureInfo.InvariantCulture)}";
 
             OnPropertyChanged(nameof(HasSales));
             OnPropertyChanged(nameof(IsEmpty));
@@ -244,7 +390,7 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
         var detail = await _handler.GetDetailAsync(saleId);
         if (detail is not null)
         {
-            SelectedDetail = new SaleDetailViewModel(detail);
+            SelectedDetail = new SaleDetailViewModel(detail, RequestReturnItem);
         }
     }
 
@@ -297,6 +443,8 @@ public sealed class SaleReportItemViewModel
 
     public string FolioDisplay => Dto.FolioDisplay;
 
+    public bool IsCancelled => Dto.Status == SaleStatus.Cancelled;
+
     public string DateTimeDisplay => Dto.SoldAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
 
     public static string UserDisplay => "—";
@@ -328,13 +476,18 @@ public sealed class SaleReportItemViewModel
 
 public sealed class SaleDetailViewModel
 {
-    public SaleDetailViewModel(SaleDetailDto dto)
+    public SaleDetailViewModel(SaleDetailDto dto, Action<SaleDetailLineViewModel> onReturnItem)
     {
         Dto = dto;
-        Items = dto.Items.Select(i => new SaleDetailLineViewModel(i)).ToList();
+        var isCancelled = dto.Status == SaleStatus.Cancelled;
+        Items = dto.Items.Select(i => new SaleDetailLineViewModel(i, isCancelled, onReturnItem)).ToList();
     }
 
     public SaleDetailDto Dto { get; }
+
+    public bool IsCancelled => Dto.Status == SaleStatus.Cancelled;
+
+    public bool CanCancel => !IsCancelled;
 
     public string Title => $"Ticket {Dto.FolioDisplay}";
 
@@ -370,6 +523,10 @@ public sealed class SaleDetailViewModel
 
     public string ChangeText => $"${Dto.ChangeAmount.ToString("N2", CultureInfo.InvariantCulture)}";
 
+    public bool HasRefundedAmount => Dto.RefundedAmount > 0m;
+
+    public string RefundedText => $"-${Dto.RefundedAmount.ToString("N2", CultureInfo.InvariantCulture)}";
+
     public string ProfitText => Dto.TotalProfit.HasValue
         ? $"${Dto.TotalProfit.Value.ToString("N2", CultureInfo.InvariantCulture)}"
         : "—";
@@ -383,8 +540,12 @@ public sealed class SaleDetailViewModel
 
 public sealed class SaleDetailLineViewModel
 {
-    public SaleDetailLineViewModel(SaleDetailItemDto dto)
+    public SaleDetailLineViewModel(
+        SaleDetailItemDto dto,
+        bool isTicketCancelled,
+        Action<SaleDetailLineViewModel> onReturnItem)
     {
+        Id = dto.Id;
         ProductName = dto.ProductName;
         QuantityText = $"{dto.Quantity.ToString("0.####", CultureInfo.InvariantCulture)} {dto.UnitSymbol}";
         UnitPriceText = $"${dto.UnitPrice.ToString("N2", CultureInfo.InvariantCulture)}";
@@ -395,7 +556,12 @@ public sealed class SaleDetailLineViewModel
             ? $"${dto.TaxAmount.ToString("N2", CultureInfo.InvariantCulture)}"
             : "—";
         LineTotalText = $"${dto.LineTotal.ToString("N2", CultureInfo.InvariantCulture)}";
+        IsReturned = dto.IsReturned;
+        CanReturn = !dto.IsReturned && !isTicketCancelled;
+        ReturnCommand = new RelayCommand(() => onReturnItem(this));
     }
+
+    public Guid Id { get; }
 
     public string ProductName { get; }
 
@@ -408,4 +574,10 @@ public sealed class SaleDetailLineViewModel
     public string TaxText { get; }
 
     public string LineTotalText { get; }
+
+    public bool IsReturned { get; }
+
+    public bool CanReturn { get; }
+
+    public IRelayCommand ReturnCommand { get; }
 }

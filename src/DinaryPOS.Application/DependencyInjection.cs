@@ -8,6 +8,7 @@ using DinaryPOS.Application.Features.Inventory.GetProducts;
 using DinaryPOS.Application.Features.Inventory.QuickCreateLookup;
 using DinaryPOS.Application.Features.Inventory.SaveProduct;
 using DinaryPOS.Application.Features.Inventory.SetProductActive;
+using DinaryPOS.Application.Features.Reports.CancelSale;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
@@ -57,6 +58,7 @@ public static class DependencyInjection
 
         // Reports
         services.AddTransient<GetSalesReportHandler>();
+        services.AddTransient<CancelSaleHandler>();
 
         return services;
     }

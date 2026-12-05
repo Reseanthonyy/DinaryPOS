@@ -289,5 +289,50 @@
                       HorizontalContentAlignment="Stretch"
                       VerticalContentAlignment="Stretch" />
     </DockPanel>
+
+    <!-- Global Floating Auto-Dismiss Toast Notification -->
+    <Border Grid.Column="0"
+            Grid.ColumnSpan="2"
+            IsVisible="{Binding Toast.IsVisible}"
+            ZIndex="100"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            Margin="0,0,24,20"
+            MaxWidth="440"
+            CornerRadius="8"
+            Background="{DynamicResource CardBackgroundBrush}"
+            BorderBrush="{DynamicResource BorderSubtleBrush}"
+            BorderThickness="1"
+            BoxShadow="0 8 24 0 #40000000"
+            ClipToBounds="True">
+      <Grid ColumnDefinitions="4,*,Auto">
+        <Border Grid.Column="0"
+                Background="{DynamicResource StatusOkForegroundBrush}"
+                IsVisible="{Binding !Toast.IsError}" />
+        <Border Grid.Column="0"
+                Background="{DynamicResource DangerTextBrush}"
+                IsVisible="{Binding Toast.IsError}" />
+        <TextBlock Grid.Column="1"
+                   Text="{Binding Toast.Message}"
+                   FontSize="13"
+                   FontWeight="Medium"
+                   Foreground="{DynamicResource TextPrimaryBrush}"
+                   VerticalAlignment="Center"
+                   TextWrapping="Wrap"
+                   Margin="14,11,8,11" />
+        <Button Grid.Column="2"
+                Classes="icon-btn"
+                Width="26"
+                Height="26"
+                Margin="0,0,8,0"
+                VerticalAlignment="Center"
+                Command="{Binding DismissToastCommand}"
+                ToolTip.Tip="Cerrar">
+          <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                    Width="10"
+                    Height="10" />
+        </Button>
+      </Grid>
+    </Border>
   </Grid>
 </Window>

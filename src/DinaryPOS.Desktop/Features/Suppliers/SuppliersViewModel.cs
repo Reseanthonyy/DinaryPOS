@@ -5,6 +5,7 @@ using DinaryPOS.Application.Features.Suppliers.DeleteSupplier;
 using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
 using DinaryPOS.Application.Features.Suppliers.SaveSupplier;
 using DinaryPOS.Desktop.Common;
+using DinaryPOS.Desktop.Services;
 
 namespace DinaryPOS.Desktop.Features.Suppliers;
 
@@ -13,6 +14,7 @@ public sealed partial class SuppliersViewModel : PageViewModelBase
     private readonly GetSuppliersHandler _getSuppliers;
     private readonly SaveSupplierHandler _saveSupplier;
     private readonly DeleteSupplierHandler _deleteSupplier;
+    private readonly IToastService _toast;
 
     private bool _suppressAutoRefresh;
     private Guid? _editingSupplierId;
@@ -62,11 +64,13 @@ public sealed partial class SuppliersViewModel : PageViewModelBase
     public SuppliersViewModel(
         GetSuppliersHandler getSuppliers,
         SaveSupplierHandler saveSupplier,
-        DeleteSupplierHandler deleteSupplier)
+        DeleteSupplierHandler deleteSupplier,
+        IToastService toast)
     {
         _getSuppliers = getSuppliers;
         _saveSupplier = saveSupplier;
         _deleteSupplier = deleteSupplier;
+        _toast = toast;
     }
 
     public override string ModuleKey => "suppliers";
@@ -297,8 +301,14 @@ public sealed partial class SuppliersViewModel : PageViewModelBase
 
     private void SetFeedback(string message, bool isError)
     {
-        FeedbackMessage = message;
-        IsFeedbackError = isError;
+        if (isError)
+        {
+            _toast.ShowError(message);
+        }
+        else
+        {
+            _toast.ShowSuccess(message);
+        }
     }
 
     private static string? NullIfBlank(string? value)

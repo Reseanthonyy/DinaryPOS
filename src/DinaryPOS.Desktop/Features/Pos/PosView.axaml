@@ -96,35 +96,6 @@
         </Button>
       </Grid>
 
-      <!-- Feedback Banner -->
-      <Border DockPanel.Dock="Top"
-              IsVisible="{Binding HasFeedback}"
-              CornerRadius="6"
-              Padding="12,8"
-              Margin="0,0,0,10"
-              Background="{DynamicResource AccentSoftBrush}"
-              BorderBrush="{DynamicResource BorderSubtleBrush}"
-              BorderThickness="1">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Grid.Column="0"
-                     Text="{Binding FeedbackMessage}"
-                     FontSize="13"
-                     FontWeight="Medium"
-                     Foreground="{DynamicResource TextPrimaryBrush}"
-                     VerticalAlignment="Center"
-                     TextWrapping="Wrap" />
-          <Button Grid.Column="1"
-                  Classes="icon-btn"
-                  Width="24"
-                  Height="24"
-                  Command="{Binding DismissFeedbackCommand}">
-            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
-                      Width="11"
-                      Height="11" />
-          </Button>
-        </Grid>
-      </Border>
-
       <!-- Main Split: Left Ticket (50%) | Right Search Dropdown + Sales Groups (50%) -->
       <Grid ColumnDefinitions="5*,14,5*">
 
@@ -956,128 +927,209 @@
     <Grid IsVisible="{Binding IsPaymentModalOpen}"
           Background="{DynamicResource OverlayBackdropBrush}">
       <Border Classes="card"
-              Width="440"
-              Padding="24"
+              Width="560"
+              MaxHeight="680"
+              Padding="26"
               HorizontalAlignment="Center"
               VerticalAlignment="Center">
-        <StackPanel Spacing="14">
-          <Grid ColumnDefinitions="*,Auto">
+        <DockPanel LastChildFill="True">
+          <!-- Modal Header -->
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,16">
             <TextBlock Text="Cobrar venta"
-                       FontSize="17"
+                       FontSize="19"
                        FontWeight="SemiBold"
-                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                       Foreground="{DynamicResource TextPrimaryBrush}"
+                       VerticalAlignment="Center" />
             <Button Grid.Column="1"
                     Classes="icon-btn"
+                    Width="32"
+                    Height="32"
                     Command="{Binding CancelPaymentModalCommand}">
               <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
-                        Width="12"
-                        Height="12" />
+                        Width="13"
+                        Height="13" />
             </Button>
           </Grid>
 
-          <!-- Total Banner -->
-          <Border CornerRadius="6"
-                  Padding="14,12"
-                  Background="{DynamicResource SurfaceMutedBrush}"
-                  BorderBrush="{DynamicResource BorderSubtleBrush}"
-                  BorderThickness="1">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="Total a cobrar"
-                         FontSize="14"
-                         FontWeight="Medium"
-                         Foreground="{DynamicResource TextSecondaryBrush}"
-                         VerticalAlignment="Center" />
-              <TextBlock Grid.Column="1"
-                         Text="{Binding PaymentTotalText}"
-                         FontSize="24"
-                         FontWeight="Bold"
-                         Foreground="{DynamicResource TextPrimaryBrush}" />
-            </Grid>
-          </Border>
-
-          <!-- Quick Cash Bill Buttons -->
-          <StackPanel Spacing="6">
-            <TextBlock Classes="field-label" Text="Billetes rápidos (Efectivo)" />
-            <WrapPanel Orientation="Horizontal">
-              <Button Classes="secondary" Margin="0,0,6,6" Padding="10,5" Content="Exacto" Command="{Binding SetQuickCashCommand}" CommandParameter="exact" />
-              <Button Classes="secondary" Margin="0,0,6,6" Padding="10,5" Content="$20" Command="{Binding SetQuickCashCommand}" CommandParameter="20" />
-              <Button Classes="secondary" Margin="0,0,6,6" Padding="10,5" Content="$50" Command="{Binding SetQuickCashCommand}" CommandParameter="50" />
-              <Button Classes="secondary" Margin="0,0,6,6" Padding="10,5" Content="$100" Command="{Binding SetQuickCashCommand}" CommandParameter="100" />
-              <Button Classes="secondary" Margin="0,0,6,6" Padding="10,5" Content="$200" Command="{Binding SetQuickCashCommand}" CommandParameter="200" />
-              <Button Classes="secondary" Margin="0,0,6,6" Padding="10,5" Content="$500" Command="{Binding SetQuickCashCommand}" CommandParameter="500" />
-            </WrapPanel>
-          </StackPanel>
-
-          <!-- 3 Payment Methods -->
-          <Grid ColumnDefinitions="*,10,*,10,*">
-            <StackPanel Grid.Column="0">
-              <TextBlock Classes="field-label" Text="Efectivo ($)" />
-              <TextBox x:Name="CashInputBox"
-                       Classes="fluent-input"
-                       Text="{Binding CashInputText}"
-                       PlaceholderText="0.00" />
-            </StackPanel>
-            <StackPanel Grid.Column="2">
-              <TextBlock Classes="field-label" Text="Tarjeta ($)" />
-              <TextBox Classes="fluent-input"
-                       Text="{Binding CardInputText}"
-                       PlaceholderText="0.00" />
-            </StackPanel>
-            <StackPanel Grid.Column="4">
-              <TextBlock Classes="field-label" Text="Transferencia ($)" />
-              <TextBox Classes="fluent-input"
-                       Text="{Binding TransferInputText}"
-                       PlaceholderText="0.00" />
-            </StackPanel>
-          </Grid>
-
-          <!-- Live Change Display -->
-          <Border CornerRadius="6"
-                  Padding="14,10"
-                  Background="{DynamicResource StatusOkBackgroundBrush}"
-                  IsVisible="{Binding IsPaymentSufficient}">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="Cambio"
-                         FontSize="14"
-                         FontWeight="SemiBold"
-                         Foreground="{DynamicResource StatusOkForegroundBrush}"
-                         VerticalAlignment="Center" />
-              <TextBlock Grid.Column="1"
-                         Text="{Binding PaymentChangeText}"
-                         FontSize="22"
-                         FontWeight="Bold"
-                         Foreground="{DynamicResource StatusOkForegroundBrush}" />
-            </Grid>
-          </Border>
-
-          <Border CornerRadius="6"
-                  Padding="14,10"
-                  Background="{DynamicResource WarningSoftBrush}"
-                  IsVisible="{Binding !IsPaymentSufficient}">
-            <TextBlock Text="{Binding PaymentRemainingText}"
-                       FontSize="13.5"
-                       FontWeight="SemiBold"
-                       Foreground="{DynamicResource WarningTextBrush}" />
-          </Border>
-
-          <Border IsVisible="{Binding HasPaymentError}"
-                  CornerRadius="4"
-                  Padding="10,7"
-                  Background="{DynamicResource DangerSoftBrush}">
-            <TextBlock Text="{Binding PaymentError}"
-                       FontSize="12"
-                       Foreground="{DynamicResource DangerTextBrush}"
-                       TextWrapping="Wrap" />
-          </Border>
-
-          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
-            <Button Classes="secondary" Content="Cancelar" Command="{Binding CancelPaymentModalCommand}" />
+          <!-- Modal Footer -->
+          <StackPanel DockPanel.Dock="Bottom"
+                      Orientation="Horizontal"
+                      HorizontalAlignment="Right"
+                      Spacing="10"
+                      Margin="0,18,0,0">
+            <Button Classes="secondary"
+                    Height="42"
+                    Padding="20,0"
+                    FontSize="14"
+                    Content="Cancelar"
+                    Command="{Binding CancelPaymentModalCommand}" />
             <Button Classes="primary"
+                    Height="42"
+                    Padding="24,0"
+                    FontSize="14.5"
+                    FontWeight="SemiBold"
                     Content="Confirmar cobro"
                     Command="{Binding ConfirmPaymentCommand}"
                     IsEnabled="{Binding !IsProcessingSale}" />
           </StackPanel>
-        </StackPanel>
+
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="18">
+              <!-- Total Banner -->
+              <Border CornerRadius="8"
+                      Padding="18,14"
+                      Background="{DynamicResource SurfaceMutedBrush}"
+                      BorderBrush="{DynamicResource BorderSubtleBrush}"
+                      BorderThickness="1">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Total a cobrar"
+                             FontSize="15"
+                             FontWeight="Medium"
+                             Foreground="{DynamicResource TextSecondaryBrush}"
+                             VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1"
+                             Text="{Binding PaymentTotalText}"
+                             FontSize="28"
+                             FontWeight="Bold"
+                             Foreground="{DynamicResource AccentForegroundBrush}" />
+                </Grid>
+              </Border>
+
+              <!-- Quick Cash Bill Buttons (Large 3x2 Grid) -->
+              <StackPanel Spacing="8">
+                <TextBlock Classes="field-label" Text="Billetes rápidos (Efectivo)" FontSize="13" />
+                <Grid RowDefinitions="Auto,8,Auto" ColumnDefinitions="*,8,*,8,*">
+                  <Button Grid.Row="0" Grid.Column="0"
+                          Classes="secondary"
+                          Height="48"
+                          HorizontalAlignment="Stretch"
+                          FontSize="15.5"
+                          FontWeight="Bold"
+                          Content="Exacto"
+                          Command="{Binding SetQuickCashCommand}"
+                          CommandParameter="exact" />
+                  <Button Grid.Row="0" Grid.Column="2"
+                          Classes="secondary"
+                          Height="48"
+                          HorizontalAlignment="Stretch"
+                          FontSize="16"
+                          FontWeight="Bold"
+                          Content="$20"
+                          Command="{Binding SetQuickCashCommand}"
+                          CommandParameter="20" />
+                  <Button Grid.Row="0" Grid.Column="4"
+                          Classes="secondary"
+                          Height="48"
+                          HorizontalAlignment="Stretch"
+                          FontSize="16"
+                          FontWeight="Bold"
+                          Content="$50"
+                          Command="{Binding SetQuickCashCommand}"
+                          CommandParameter="50" />
+
+                  <Button Grid.Row="2" Grid.Column="0"
+                          Classes="secondary"
+                          Height="48"
+                          HorizontalAlignment="Stretch"
+                          FontSize="16"
+                          FontWeight="Bold"
+                          Content="$100"
+                          Command="{Binding SetQuickCashCommand}"
+                          CommandParameter="100" />
+                  <Button Grid.Row="2" Grid.Column="2"
+                          Classes="secondary"
+                          Height="48"
+                          HorizontalAlignment="Stretch"
+                          FontSize="16"
+                          FontWeight="Bold"
+                          Content="$200"
+                          Command="{Binding SetQuickCashCommand}"
+                          CommandParameter="200" />
+                  <Button Grid.Row="2" Grid.Column="4"
+                          Classes="secondary"
+                          Height="48"
+                          HorizontalAlignment="Stretch"
+                          FontSize="16"
+                          FontWeight="Bold"
+                          Content="$500"
+                          Command="{Binding SetQuickCashCommand}"
+                          CommandParameter="500" />
+                </Grid>
+              </StackPanel>
+
+              <!-- 3 Payment Methods -->
+              <Grid ColumnDefinitions="*,12,*,12,*">
+                <StackPanel Grid.Column="0" Spacing="4">
+                  <TextBlock Classes="field-label" Text="Efectivo ($)" FontSize="12.5" />
+                  <TextBox x:Name="CashInputBox"
+                           Classes="fluent-input"
+                           Height="40"
+                           FontSize="15"
+                           FontWeight="SemiBold"
+                           Text="{Binding CashInputText}"
+                           PlaceholderText="0.00" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="4">
+                  <TextBlock Classes="field-label" Text="Tarjeta ($)" FontSize="12.5" />
+                  <TextBox Classes="fluent-input"
+                           Height="40"
+                           FontSize="15"
+                           FontWeight="SemiBold"
+                           Text="{Binding CardInputText}"
+                           PlaceholderText="0.00" />
+                </StackPanel>
+                <StackPanel Grid.Column="4" Spacing="4">
+                  <TextBlock Classes="field-label" Text="Transferencia ($)" FontSize="12.5" />
+                  <TextBox Classes="fluent-input"
+                           Height="40"
+                           FontSize="15"
+                           FontWeight="SemiBold"
+                           Text="{Binding TransferInputText}"
+                           PlaceholderText="0.00" />
+                </StackPanel>
+              </Grid>
+
+              <!-- Live Change Display -->
+              <Border CornerRadius="8"
+                      Padding="18,14"
+                      Background="{DynamicResource StatusOkBackgroundBrush}"
+                      IsVisible="{Binding IsPaymentSufficient}">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Cambio"
+                             FontSize="15"
+                             FontWeight="SemiBold"
+                             Foreground="{DynamicResource StatusOkForegroundBrush}"
+                             VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1"
+                             Text="{Binding PaymentChangeText}"
+                             FontSize="26"
+                             FontWeight="Bold"
+                             Foreground="{DynamicResource StatusOkForegroundBrush}" />
+                </Grid>
+              </Border>
+
+              <Border CornerRadius="8"
+                      Padding="16,12"
+                      Background="{DynamicResource WarningSoftBrush}"
+                      IsVisible="{Binding !IsPaymentSufficient}">
+                <TextBlock Text="{Binding PaymentRemainingText}"
+                           FontSize="14"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource WarningTextBrush}" />
+              </Border>
+
+              <Border IsVisible="{Binding HasPaymentError}"
+                      CornerRadius="6"
+                      Padding="12,8"
+                      Background="{DynamicResource DangerSoftBrush}">
+                <TextBlock Text="{Binding PaymentError}"
+                           FontSize="12.5"
+                           Foreground="{DynamicResource DangerTextBrush}"
+                           TextWrapping="Wrap" />
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
       </Border>
     </Grid>
   </Grid>

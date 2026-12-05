@@ -22,11 +22,30 @@ public sealed record SaleReportRowDto(
     decimal TipAmount,
     decimal BankCommissionAmount,
     decimal Total,
+    decimal RefundedAmount,
     decimal? TotalProfit,
     int ItemCount,
+    int ItemsWithoutCostCount,
     string? Notes);
 
+public sealed record SalesReportSummaryDto(
+    int ActiveTicketsCount,
+    int CancelledTicketsCount,
+    decimal SubtotalTotal,
+    decimal TaxTotal,
+    decimal DiscountTotal,
+    decimal TipTotal,
+    decimal BankCommissionTotal,
+    decimal TotalSold,
+    decimal TotalProfit,
+    int ItemsWithoutCostCount);
+
+public sealed record SalesReportResultDto(
+    IReadOnlyList<SaleReportRowDto> Rows,
+    SalesReportSummaryDto Summary);
+
 public sealed record SaleDetailItemDto(
+    Guid Id,
     string ProductName,
     string? BarcodeSnapshot,
     string UnitSymbol,
@@ -38,7 +57,8 @@ public sealed record SaleDetailItemDto(
     decimal Subtotal,
     decimal TaxAmount,
     decimal LineTotal,
-    decimal? Profit);
+    decimal? Profit,
+    bool IsReturned);
 
 public sealed record SaleDetailDto(
     Guid Id,
@@ -58,6 +78,7 @@ public sealed record SaleDetailDto(
     decimal CardAmount,
     decimal TransferAmount,
     decimal ChangeAmount,
+    decimal RefundedAmount,
     decimal? TotalProfit,
     string? Notes,
     IReadOnlyList<SaleDetailItemDto> Items);
@@ -71,7 +92,7 @@ public sealed class GetSalesReportHandler
         _repository = repository;
     }
 
-    public Task<IReadOnlyList<SaleReportRowDto>> HandleAsync(
+    public Task<SalesReportResultDto> HandleAsync(
         SalesReportFilter filter,
         CancellationToken cancellationToken = default)
         => _repository.GetSalesReportAsync(filter, cancellationToken);

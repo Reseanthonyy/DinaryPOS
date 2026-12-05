@@ -19,6 +19,8 @@ public sealed class Sale : Entity
 
     public SaleStatus Status { get; private set; } = SaleStatus.Completed;
 
+    public DateTimeOffset? CancelledAtUtc { get; private set; }
+
     public PaymentMethod PaymentMethod { get; private set; }
 
     public decimal Subtotal { get; private set; }
@@ -42,6 +44,8 @@ public sealed class Sale : Entity
     public decimal TransferAmount { get; private set; }
 
     public decimal ChangeAmount { get; private set; }
+
+    public decimal RefundedAmount { get; private set; }
 
     public decimal? TotalProfit { get; private set; }
 
@@ -67,7 +71,8 @@ public sealed class Sale : Entity
         decimal bankCommissionAmount = 0m,
         Guid? customerId = null,
         string? customerNameSnapshot = null,
-        string? notes = null)
+        string? notes = null,
+        bool isExactCashPayment = false)
     {
         if (folio <= 0)
         {
@@ -138,40 +143,150 @@ public sealed class Sale : Entity
         sale.BankCommissionAmount = roundedCommission;
         sale.Total = RoundCurrency(Math.Max(0m, linesTotal - appliedTicketDiscount + roundedTip + roundedCommission));
 
-        var roundedCash = RoundCurrency(cashAmount);
-        var roundedCard = RoundCurrency(cardAmount);
-        var roundedTransfer = RoundCurrency(transferAmount);
-        var nonCash = RoundCurrency(roundedCard + roundedTransfer);
-
-        if (nonCash > sale.Total)
+        if (isExactCashPayment)
         {
-            return Result.Failure<Sale>(
-                DomainError.Validation(
-                    "Sale.ExcessNonCashPayment",
-                    "El pago con tarjeta o transferencia no puede exceder el total de la venta."));
+            sale.CashAmount = sale.Total;
+            sale.CardAmount = 0m;
+            sale.TransferAmount = 0m;
+            sale.ChangeAmount = 0m;
+            sale.PaymentMethod = PaymentMethod.Cash;
+        }
+        else
+        {
+            var roundedCash = RoundCurrency(cashAmount);
+            var roundedCard = RoundCurrency(cardAmount);
+            var roundedTransfer = RoundCurrency(transferAmount);
+            var nonCash = RoundCurrency(roundedCard + roundedTransfer);
+
+            if (nonCash > sale.Total)
+            {
+                return Result.Failure<Sale>(
+                    DomainError.Validation(
+                        "Sale.ExcessNonCashPayment",
+                        "El pago con tarjeta o transferencia no puede exceder el total de la venta."));
+            }
+
+            var totalTendered = RoundCurrency(roundedCash + nonCash);
+            if (totalTendered < sale.Total)
+            {
+                return Result.Failure<Sale>(
+                    DomainError.Validation(
+                        "Sale.InsufficientPayment",
+                        $"El importe recibido (${totalTendered:N2}) es menor al total (${sale.Total:N2})."));
+            }
+
+            sale.CashAmount = roundedCash;
+            sale.CardAmount = roundedCard;
+            sale.TransferAmount = roundedTransfer;
+            sale.ChangeAmount = RoundCurrency(totalTendered - sale.Total);
+            sale.PaymentMethod = ResolvePaymentMethod(roundedCash, roundedCard, roundedTransfer);
         }
 
-        var totalTendered = RoundCurrency(roundedCash + nonCash);
-        if (totalTendered < sale.Total)
-        {
-            return Result.Failure<Sale>(
-                DomainError.Validation(
-                    "Sale.InsufficientPayment",
-                    $"El importe recibido (${totalTendered:N2}) es menor al total (${sale.Total:N2})."));
-        }
-
-        sale.CashAmount = roundedCash;
-        sale.CardAmount = roundedCard;
-        sale.TransferAmount = roundedTransfer;
-        sale.ChangeAmount = RoundCurrency(totalTendered - sale.Total);
-        sale.PaymentMethod = ResolvePaymentMethod(roundedCash, roundedCard, roundedTransfer);
-
-        var knownProfits = sale._items.Where(i => i.Profit.HasValue).Select(i => i.Profit!.Value).ToList();
-        sale.TotalProfit = knownProfits.Count > 0
-            ? RoundCurrency(knownProfits.Sum() - appliedTicketDiscount)
-            : null;
+        sale.TotalProfit = ComputeProfit(sale._items, linesSubtotal, appliedTicketDiscount);
 
         return Result.Success(sale);
+    }
+
+    public Result<IReadOnlyDictionary<Guid, decimal>> Cancel(DateTimeOffset utcNow)
+    {
+        if (Status == SaleStatus.Cancelled)
+        {
+            return Result.Failure<IReadOnlyDictionary<Guid, decimal>>(
+                DomainError.Conflict("Sale.AlreadyCancelled", "Este ticket ya fue cancelado."));
+        }
+
+        var stockRestores = new Dictionary<Guid, decimal>();
+        foreach (var item in _items)
+        {
+            if (item.IsReturned)
+            {
+                continue;
+            }
+
+            item.MarkReturned(utcNow);
+            stockRestores[item.ProductId] = stockRestores.TryGetValue(item.ProductId, out var acc)
+                ? acc + item.Quantity
+                : item.Quantity;
+        }
+
+        RefundedAmount = RoundCurrency(RefundedAmount + Total);
+        Status = SaleStatus.Cancelled;
+        CancelledAtUtc = utcNow;
+
+        return Result.Success<IReadOnlyDictionary<Guid, decimal>>(stockRestores);
+    }
+
+    public Result<(Guid ProductId, decimal QuantityRestored, bool TicketCancelled)> ReturnItem(
+        Guid saleItemId,
+        DateTimeOffset utcNow)
+    {
+        if (Status == SaleStatus.Cancelled)
+        {
+            return Result.Failure<(Guid, decimal, bool)>(
+                DomainError.Conflict("Sale.AlreadyCancelled", "Este ticket ya fue cancelado."));
+        }
+
+        var item = _items.FirstOrDefault(i => i.Id == saleItemId);
+        if (item is null)
+        {
+            return Result.Failure<(Guid, decimal, bool)>(
+                DomainError.NotFound("SaleItem.NotFound", "No se encontró el producto en este ticket."));
+        }
+
+        if (item.IsReturned)
+        {
+            return Result.Failure<(Guid, decimal, bool)>(
+                DomainError.Conflict("SaleItem.AlreadyReturned", "Este producto ya fue devuelto."));
+        }
+
+        item.MarkReturned(utcNow);
+
+        var activeItems = _items.Where(i => !i.IsReturned).ToList();
+        if (activeItems.Count == 0)
+        {
+            RefundedAmount = RoundCurrency(RefundedAmount + Total);
+            Status = SaleStatus.Cancelled;
+            CancelledAtUtc = utcNow;
+            return Result.Success((item.ProductId, item.Quantity, true));
+        }
+
+        var previousTotal = Total;
+        var linesSubtotal = RoundCurrency(activeItems.Sum(i => i.Subtotal));
+        var linesTax = RoundCurrency(activeItems.Sum(i => i.TaxAmount));
+        var linesDiscount = RoundCurrency(activeItems.Sum(i => i.DiscountAmount));
+        var linesTotal = RoundCurrency(linesSubtotal + linesTax);
+        var appliedTicketDiscount = Math.Min(TicketDiscountAmount, linesTotal);
+
+        Subtotal = linesSubtotal;
+        TaxTotal = linesTax;
+        TicketDiscountAmount = appliedTicketDiscount;
+        DiscountTotal = RoundCurrency(linesDiscount + appliedTicketDiscount);
+        Total = RoundCurrency(Math.Max(0m, linesTotal - appliedTicketDiscount + TipAmount + BankCommissionAmount));
+
+        var refundedDelta = RoundCurrency(Math.Max(0m, previousTotal - Total));
+        RefundedAmount = RoundCurrency(RefundedAmount + refundedDelta);
+        TotalProfit = ComputeProfit(activeItems, linesSubtotal, appliedTicketDiscount);
+
+        return Result.Success((item.ProductId, item.Quantity, false));
+    }
+
+    private static decimal? ComputeProfit(
+        IReadOnlyCollection<SaleItem> activeItems,
+        decimal linesSubtotal,
+        decimal appliedTicketDiscount)
+    {
+        var itemsWithCost = activeItems.Where(i => i.Profit.HasValue).ToList();
+        if (itemsWithCost.Count == 0)
+        {
+            return null;
+        }
+
+        var knownSubtotal = itemsWithCost.Sum(i => i.Subtotal);
+        var discountShare = linesSubtotal > 0m && knownSubtotal < linesSubtotal
+            ? RoundCurrency(appliedTicketDiscount * (knownSubtotal / linesSubtotal))
+            : appliedTicketDiscount;
+
+        return RoundCurrency(itemsWithCost.Sum(i => i.Profit!.Value) - discountShare);
     }
 
     private static PaymentMethod ResolvePaymentMethod(decimal cash, decimal card, decimal transfer)

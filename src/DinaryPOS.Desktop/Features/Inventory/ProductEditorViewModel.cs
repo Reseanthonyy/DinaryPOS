@@ -141,6 +141,8 @@ public sealed partial class ProductEditorViewModel : ViewModelBase
 
     public static string CloseIconData => AppIcons.Close;
 
+    public bool IsEditMode => _editingProductId.HasValue;
+
     public static string ImageIconData => AppIcons.Image;
 
     public static string PlusIconData => AppIcons.Plus;

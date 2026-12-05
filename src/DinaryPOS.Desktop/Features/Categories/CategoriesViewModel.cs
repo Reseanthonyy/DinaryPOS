@@ -5,6 +5,7 @@ using DinaryPOS.Application.Features.Categories.DeleteCategory;
 using DinaryPOS.Application.Features.Categories.GetCategories;
 using DinaryPOS.Application.Features.Categories.SaveCategory;
 using DinaryPOS.Desktop.Common;
+using DinaryPOS.Desktop.Services;
 
 namespace DinaryPOS.Desktop.Features.Categories;
 
@@ -13,6 +14,7 @@ public sealed partial class CategoriesViewModel : PageViewModelBase
     private readonly GetCategoriesHandler _getCategories;
     private readonly SaveCategoryHandler _saveCategory;
     private readonly DeleteCategoryHandler _deleteCategory;
+    private readonly IToastService _toast;
 
     private bool _suppressAutoRefresh;
     private Guid? _editingCategoryId;
@@ -53,11 +55,13 @@ public sealed partial class CategoriesViewModel : PageViewModelBase
     public CategoriesViewModel(
         GetCategoriesHandler getCategories,
         SaveCategoryHandler saveCategory,
-        DeleteCategoryHandler deleteCategory)
+        DeleteCategoryHandler deleteCategory,
+        IToastService toast)
     {
         _getCategories = getCategories;
         _saveCategory = saveCategory;
         _deleteCategory = deleteCategory;
+        _toast = toast;
     }
 
     public override string ModuleKey => "categories";
@@ -279,8 +283,14 @@ public sealed partial class CategoriesViewModel : PageViewModelBase
 
     private void SetFeedback(string message, bool isError)
     {
-        FeedbackMessage = message;
-        IsFeedbackError = isError;
+        if (isError)
+        {
+            _toast.ShowError(message);
+        }
+        else
+        {
+            _toast.ShowSuccess(message);
+        }
     }
 }
 

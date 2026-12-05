@@ -22,6 +22,7 @@ public static class DependencyInjection
         // Shell, Navigation & UI Services
         services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<IImagePickerService, AvaloniaImagePickerService>();
+        services.AddSingleton<IToastService, ToastService>();
         services.AddSingleton<MainWindowViewModel>();
         services.AddSingleton<MainWindow>();
 

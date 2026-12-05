@@ -13,6 +13,12 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
 
         builder.Property(s => s.Folio).IsRequired();
         builder.HasIndex(s => s.Folio).IsUnique();
+
+        // Store UTC DateTime in SQLite so range queries (>= / <=) and ORDER BY translate natively and use IX_Sales_SoldAtUtc
+        builder.Property(s => s.SoldAtUtc)
+            .HasConversion(
+                v => v.UtcDateTime,
+                v => new DateTimeOffset(DateTime.SpecifyKind(v, DateTimeKind.Utc)));
         builder.HasIndex(s => s.SoldAtUtc);
 
         builder.Property(s => s.Subtotal).HasPrecision(18, 2);
@@ -26,6 +32,7 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
         builder.Property(s => s.CardAmount).HasPrecision(18, 2);
         builder.Property(s => s.TransferAmount).HasPrecision(18, 2);
         builder.Property(s => s.ChangeAmount).HasPrecision(18, 2);
+        builder.Property(s => s.RefundedAmount).HasPrecision(18, 2);
         builder.Property(s => s.TotalProfit).HasPrecision(18, 2);
 
         builder.Property(s => s.CustomerNameSnapshot).HasMaxLength(150);

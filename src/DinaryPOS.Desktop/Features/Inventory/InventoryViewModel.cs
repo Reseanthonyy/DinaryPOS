@@ -24,6 +24,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     private readonly GetInventoryLookupsHandler _getLookups;
     private readonly SetProductActiveHandler _setProductActive;
     private readonly AdjustStockHandler _adjustStock;
+    private readonly IToastService _toast;
     private InventoryLookupsDto _latestLookups = new([], [], [], []);
     private bool _suppressFilterReload;
     private Guid? _stockAdjustProductId;
@@ -94,19 +95,29 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         SetProductActiveHandler setProductActive,
         AdjustStockHandler adjustStock,
         QuickCreateLookupHandler quickCreateLookup,
-        IImagePickerService imagePicker)
+        IImagePickerService imagePicker,
+        IToastService toast)
     {
         _getProducts = getProducts;
         _getProductById = getProductById;
         _getLookups = getLookups;
         _setProductActive = setProductActive;
         _adjustStock = adjustStock;
+        _toast = toast;
         Editor = new ProductEditorViewModel(
             saveProduct,
             quickCreateLookup,
             imagePicker,
-            onSavedAsync: ReloadAllAsync,
+            onSavedAsync: OnProductEditorSavedAsync,
             onClosed: () => IsEditorOpen = false);
+    }
+
+    private async Task OnProductEditorSavedAsync()
+    {
+        var action = Editor.IsEditMode ? "actualizado" : "creado";
+        var name = Editor.Name.Trim();
+        await ReloadAllAsync();
+        _toast.ShowSuccess($"Producto \"{name}\" {action}.");
     }
 
     public static string SearchIconData => AppIcons.Search;
@@ -222,9 +233,11 @@ public sealed partial class InventoryViewModel : PageViewModelBase
             return;
         }
 
+        var productName = StockAdjustProductName;
         IsStockAdjustOpen = false;
         _stockAdjustProductId = null;
         await LoadProductsAsync();
+        _toast.ShowSuccess($"Existencia de \"{productName}\" actualizada.");
     }
 
     [RelayCommand]
@@ -244,6 +257,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         }
 
         var productId = _deleteConfirmProductId.Value;
+        var productName = DeleteConfirmProductName;
         IsDeleteConfirmOpen = false;
         _deleteConfirmProductId = null;
         DeleteConfirmProductName = string.Empty;
@@ -252,11 +266,12 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         var result = await _setProductActive.HandleAsync(productId, false);
         if (result.IsFailure)
         {
-            BannerMessage = result.Error.Message;
+            _toast.ShowError(result.Error.Message);
             return;
         }
 
         await LoadProductsAsync();
+        _toast.ShowSuccess($"Producto \"{productName}\" eliminado.");
     }
 
     [RelayCommand]
@@ -352,7 +367,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         var detail = await _getProductById.HandleAsync(productId);
         if (detail is null)
         {
-            BannerMessage = "No se encontró el producto seleccionado.";
+            _toast.ShowError("No se encontró el producto seleccionado.");
             return;
         }
 

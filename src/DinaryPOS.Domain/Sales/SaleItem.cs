@@ -47,6 +47,16 @@ public sealed class SaleItem : Entity
     /// </summary>
     public decimal? Profit { get; private set; }
 
+    public bool IsReturned { get; private set; }
+
+    public DateTimeOffset? ReturnedAtUtc { get; private set; }
+
+    internal void MarkReturned(DateTimeOffset utcNow)
+    {
+        IsReturned = true;
+        ReturnedAtUtc = utcNow;
+    }
+
     internal static Result<SaleItem> Create(Guid saleId, SaleItemDraft draft)
     {
         if (draft.ProductId == Guid.Empty)

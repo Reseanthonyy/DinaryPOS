@@ -85,10 +85,11 @@ public sealed class SaveProductHandler
 
         var product = createResult.Value;
 
+        string? savedNewImagePath = null;
         if (!string.IsNullOrWhiteSpace(request.SourceImageFilePath))
         {
-            var savedPath = await _imageStorage.SaveImageAsync(product.Id, request.SourceImageFilePath, cancellationToken);
-            product.SetImagePath(savedPath, now);
+            savedNewImagePath = await _imageStorage.SaveImageAsync(product.Id, request.SourceImageFilePath, cancellationToken);
+            product.SetImagePath(savedNewImagePath, now);
         }
 
         if (request.SalesGroupIds.Count > 0)
@@ -96,7 +97,16 @@ public sealed class SaveProductHandler
             product.SetSalesGroups(request.SalesGroupIds, now);
         }
 
-        await _repository.AddProductAsync(product, cancellationToken);
+        try
+        {
+            await _repository.AddProductAsync(product, cancellationToken);
+        }
+        catch
+        {
+            _imageStorage.DeleteImage(savedNewImagePath);
+            throw;
+        }
+
         return Result.Success(product.Id);
     }
 
@@ -127,19 +137,9 @@ public sealed class SaveProductHandler
             : await _repository.GetDefaultUnitIdAsync(cancellationToken);
 
         var now = _timeProvider.GetUtcNow();
-        var nextImagePath = product.ImagePath;
+        var previousImagePath = product.ImagePath;
 
-        if (request.RemoveExistingImage)
-        {
-            _imageStorage.DeleteImage(product.ImagePath);
-            nextImagePath = null;
-        }
-        else if (!string.IsNullOrWhiteSpace(request.SourceImageFilePath))
-        {
-            _imageStorage.DeleteImage(product.ImagePath);
-            nextImagePath = await _imageStorage.SaveImageAsync(product.Id, request.SourceImageFilePath, cancellationToken);
-        }
-
+        // Validate domain invariants BEFORE mutating any image files on disk
         var data = new ProductData(
             Name: request.Name,
             Description: request.Description,
@@ -156,7 +156,7 @@ public sealed class SaveProductHandler
             WholesaleMinQuantity: request.WholesaleMinQuantity,
             WholesalePrice: request.WholesalePrice,
             TaxRate: request.TaxRate,
-            ImagePath: nextImagePath);
+            ImagePath: previousImagePath);
 
         var updateResult = product.Update(data, now);
         if (updateResult.IsFailure)
@@ -164,8 +164,35 @@ public sealed class SaveProductHandler
             return updateResult;
         }
 
+        string? savedNewImagePath = null;
+        string? imageToDeleteAfterCommit = null;
+
+        if (request.RemoveExistingImage)
+        {
+            imageToDeleteAfterCommit = previousImagePath;
+            product.SetImagePath(null, now);
+        }
+        else if (!string.IsNullOrWhiteSpace(request.SourceImageFilePath))
+        {
+            savedNewImagePath = await _imageStorage.SaveImageAsync(product.Id, request.SourceImageFilePath, cancellationToken);
+            imageToDeleteAfterCommit = previousImagePath;
+            product.SetImagePath(savedNewImagePath, now);
+        }
+
         product.SetSalesGroups(request.SalesGroupIds, now);
-        await _repository.UpdateProductAsync(product, cancellationToken);
+
+        try
+        {
+            await _repository.UpdateProductAsync(product, cancellationToken);
+        }
+        catch
+        {
+            _imageStorage.DeleteImage(savedNewImagePath);
+            throw;
+        }
+
+        // Delete old image from disk only after persistence succeeded
+        _imageStorage.DeleteImage(imageToDeleteAfterCommit);
         return Result.Success();
     }
 

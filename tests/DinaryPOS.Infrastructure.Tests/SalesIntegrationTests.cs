@@ -2,10 +2,12 @@ using DinaryPOS.Application;
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Features.Inventory.GetProductById;
 using DinaryPOS.Application.Features.Inventory.SaveProduct;
+using DinaryPOS.Application.Features.Reports.CancelSale;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
 using DinaryPOS.Application.Features.Sales.PosCustomers;
+using DinaryPOS.Domain.Sales;
 using DinaryPOS.Infrastructure;
 using DinaryPOS.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -220,16 +222,169 @@ public sealed class SalesIntegrationTests : IAsyncLifetime
         Assert.Equal(1.50m, saved.BankCommissionAmount);
         Assert.Equal(3.00m, saved.TipAmount);
 
-        // Verify Sales Report query + Detail query
+        // Verify Sales Report query + Summary + Detail query + SQLite native UTC range filter
         var reportHandler = _services.GetRequiredService<GetSalesReportHandler>();
-        var reportRows = await reportHandler.HandleAsync(new SalesReportFilter(SearchText: "Carlos"));
-        var row = Assert.Single(reportRows);
+        var nowUtc = DateTimeOffset.UtcNow;
+        var report = await reportHandler.HandleAsync(new SalesReportFilter(
+            SearchText: "Carlos",
+            FromUtc: nowUtc.AddMinutes(-5),
+            ToUtc: nowUtc.AddMinutes(5)));
+        var row = Assert.Single(report.Rows);
         Assert.Equal(34.90m, row.Total);
         Assert.Equal("Carlos Méndez", row.CustomerName);
+        Assert.Equal(1, report.Summary.ActiveTicketsCount);
+        Assert.Equal(34.90m, report.Summary.TotalSold);
+        Assert.Equal(0, report.Summary.ItemsWithoutCostCount);
+
+        var outOfRange = await reportHandler.HandleAsync(new SalesReportFilter(
+            FromUtc: nowUtc.AddDays(1),
+            ToUtc: nowUtc.AddDays(2)));
+        Assert.Empty(outOfRange.Rows);
+        Assert.Equal(0, outOfRange.Summary.ActiveTicketsCount);
 
         var detail = await reportHandler.GetDetailAsync(row.Id);
         Assert.NotNull(detail);
         Assert.Single(detail.Items);
         Assert.Equal("Jabón Zote", detail.Items[0].ProductName);
+    }
+
+    [Fact]
+    public async Task CancelSale_PartialReturnAndFullCancel_RestoresStockWithoutDoubleRestoring()
+    {
+        var saveProduct = _services.GetRequiredService<SaveProductHandler>();
+        var completeSale = _services.GetRequiredService<CompleteSaleHandler>();
+        var reportHandler = _services.GetRequiredService<GetSalesReportHandler>();
+        var cancelSale = _services.GetRequiredService<CancelSaleHandler>();
+        var dbFactory = _services.GetRequiredService<IDbContextFactory<DinaryPosDbContext>>();
+
+        var p1 = await saveProduct.CreateAsync(new SaveProductRequest(
+            Name: "Refresco 600ml",
+            Description: null,
+            LocationReference: null,
+            Barcode: null,
+            CurrentStock: 10m,
+            MinStock: null,
+            MaxStock: null,
+            UnitOfMeasureId: Guid.Empty,
+            CategoryId: null,
+            SupplierId: null,
+            PurchasePrice: 10m,
+            SalePrice: 20m,
+            WholesaleMinQuantity: null,
+            WholesalePrice: null,
+            TaxRate: null,
+            SourceImageFilePath: null,
+            RemoveExistingImage: false,
+            SalesGroupIds: []));
+        var p2 = await saveProduct.CreateAsync(new SaveProductRequest(
+            Name: "Papas 45g",
+            Description: null,
+            LocationReference: null,
+            Barcode: null,
+            CurrentStock: 8m,
+            MinStock: null,
+            MaxStock: null,
+            UnitOfMeasureId: Guid.Empty,
+            CategoryId: null,
+            SupplierId: null,
+            PurchasePrice: 8m,
+            SalePrice: 15m,
+            WholesaleMinQuantity: null,
+            WholesalePrice: null,
+            TaxRate: null,
+            SourceImageFilePath: null,
+            RemoveExistingImage: false,
+            SalesGroupIds: []));
+
+        var saleResult = await completeSale.HandleAsync(new CompleteSaleRequest(
+            Items:
+            [
+                new CompleteSaleItemRequest(p1.Value, 2m),
+                new CompleteSaleItemRequest(p2.Value, 3m),
+            ],
+            CashAmount: 100m,
+            CardAmount: 0m,
+            TransferAmount: 0m));
+        Assert.True(saleResult.IsSuccess);
+        // 2*20 + 3*15 = 85
+        Assert.Equal(85m, saleResult.Value.Total);
+
+        var detailBefore = await reportHandler.GetDetailAsync(saleResult.Value.SaleId);
+        Assert.NotNull(detailBefore);
+        var p1ItemId = detailBefore.Items.Single(i => i.ProductName == "Refresco 600ml").Id;
+
+        // 1) Partial return of p1 (2 units): stock of p1 goes 8 -> 10, ticket stays Completed with Total = 45
+        var returnRes = await cancelSale.ReturnItemAsync(saleResult.Value.SaleId, p1ItemId);
+        Assert.True(returnRes.IsSuccess);
+        Assert.False(returnRes.Value);
+
+        var detailMid = await reportHandler.GetDetailAsync(saleResult.Value.SaleId);
+        Assert.NotNull(detailMid);
+        Assert.Equal(SaleStatus.Completed, detailMid.Status);
+        Assert.Equal(45m, detailMid.Total);
+        Assert.Equal(40m, detailMid.RefundedAmount);
+        Assert.True(detailMid.Items.Single(i => i.Id == p1ItemId).IsReturned);
+
+        // 2) Cancel remaining ticket: only p2 (3 units) is restored (5 -> 8), p1 stays at 10 (no double restore)
+        var cancelRes = await cancelSale.CancelTicketAsync(saleResult.Value.SaleId);
+        Assert.True(cancelRes.IsSuccess);
+
+        var detailAfterCancel = await reportHandler.GetDetailAsync(saleResult.Value.SaleId);
+        Assert.NotNull(detailAfterCancel);
+        Assert.Equal(SaleStatus.Cancelled, detailAfterCancel.Status);
+        Assert.Equal(85m, detailAfterCancel.RefundedAmount);
+
+        var secondCancel = await cancelSale.CancelTicketAsync(saleResult.Value.SaleId);
+        Assert.True(secondCancel.IsFailure);
+
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var prod1 = await db.Products.SingleAsync(p => p.Id == p1.Value);
+        var prod2 = await db.Products.SingleAsync(p => p.Id == p2.Value);
+        Assert.Equal(10m, prod1.CurrentStock);
+        Assert.Equal(8m, prod2.CurrentStock);
+    }
+
+    [Fact]
+    public async Task CompleteSale_QuickPayExact_UsesLivePriceAndTracksItemsWithoutCost()
+    {
+        var saveProduct = _services.GetRequiredService<SaveProductHandler>();
+        var completeSale = _services.GetRequiredService<CompleteSaleHandler>();
+        var reportHandler = _services.GetRequiredService<GetSalesReportHandler>();
+
+        var prod = await saveProduct.CreateAsync(new SaveProductRequest(
+            Name: "Pan dulce sin costo",
+            Description: null,
+            LocationReference: null,
+            Barcode: null,
+            CurrentStock: 10m,
+            MinStock: null,
+            MaxStock: null,
+            UnitOfMeasureId: Guid.Empty,
+            CategoryId: null,
+            SupplierId: null,
+            PurchasePrice: null,
+            SalePrice: 12m,
+            WholesaleMinQuantity: null,
+            WholesalePrice: null,
+            TaxRate: null,
+            SourceImageFilePath: null,
+            RemoveExistingImage: false,
+            SalesGroupIds: []));
+        Assert.True(prod.IsSuccess);
+
+        // Even with CashAmount = 0, IsQuickPayExact calculates live exact total in DB transaction
+        var sale = await completeSale.HandleAsync(new CompleteSaleRequest(
+            Items: [new CompleteSaleItemRequest(prod.Value, 3m)],
+            CashAmount: 0m,
+            CardAmount: 0m,
+            TransferAmount: 0m,
+            IsQuickPayExact: true));
+        Assert.True(sale.IsSuccess);
+        Assert.Equal(36m, sale.Value.Total);
+        Assert.Equal(0m, sale.Value.ChangeAmount);
+
+        var report = await reportHandler.HandleAsync(new SalesReportFilter());
+        Assert.Equal(1, report.Summary.ItemsWithoutCostCount);
+        Assert.Equal(0m, report.Summary.TotalProfit);
     }
 }

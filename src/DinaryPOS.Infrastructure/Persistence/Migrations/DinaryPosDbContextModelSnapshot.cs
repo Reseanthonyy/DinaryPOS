@@ -323,6 +323,9 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTimeOffset?>("CancelledAtUtc")
+                        .HasColumnType("TEXT");
+
                     b.Property<decimal>("CardAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("TEXT");
@@ -356,7 +359,11 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                     b.Property<int>("PaymentMethod")
                         .HasColumnType("INTEGER");
 
-                    b.Property<DateTimeOffset>("SoldAtUtc")
+                    b.Property<decimal>("RefundedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("SoldAtUtc")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Status")
@@ -423,6 +430,9 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IsReturned")
+                        .HasColumnType("INTEGER");
+
                     b.Property<decimal>("LineTotal")
                         .HasPrecision(18, 2)
                         .HasColumnType("TEXT");
@@ -445,6 +455,9 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
 
                     b.Property<decimal>("Quantity")
                         .HasPrecision(18, 4)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("ReturnedAtUtc")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid>("SaleId")

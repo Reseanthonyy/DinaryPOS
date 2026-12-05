@@ -7,6 +7,7 @@ using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
 using DinaryPOS.Application.Features.Sales.PosCustomers;
 using DinaryPOS.Desktop.Common;
+using DinaryPOS.Desktop.Services;
 
 namespace DinaryPOS.Desktop.Features.Pos;
 
@@ -16,6 +17,7 @@ public sealed partial class PosViewModel : PageViewModelBase
     private readonly GetPosCatalogHandler _getCatalog;
     private readonly CompleteSaleHandler _completeSale;
     private readonly PosCustomersHandler _customersHandler;
+    private readonly IToastService _toast;
 
     private Guid? _selectedGroupId;
     private bool _suppressSearchReload;
@@ -176,12 +178,14 @@ public sealed partial class PosViewModel : PageViewModelBase
         PosSessionState session,
         GetPosCatalogHandler getCatalog,
         CompleteSaleHandler completeSale,
-        PosCustomersHandler customersHandler)
+        PosCustomersHandler customersHandler,
+        IToastService toast)
     {
         _session = session;
         _getCatalog = getCatalog;
         _completeSale = completeSale;
         _customersHandler = customersHandler;
+        _toast = toast;
 
         EnsureAtLeastOneTicket();
         SelectTicket(_session.ActiveTicket ?? _session.Tickets[0]);
@@ -294,11 +298,7 @@ public sealed partial class PosViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private void DismissFeedback()
-    {
-        FeedbackMessage = null;
-        IsFeedbackError = false;
-    }
+    private void DismissFeedback() => _toast.Dismiss();
 
     [RelayCommand]
     private void CloseSearchDropdown()
@@ -739,10 +739,11 @@ public sealed partial class PosViewModel : PageViewModelBase
         }
 
         await ExecuteSaleAsync(
-            cashAmount: ActiveTicket.Total,
+            cashAmount: 0m,
             cardAmount: 0m,
             transferAmount: 0m,
-            closePaymentModal: false);
+            closePaymentModal: false,
+            isQuickPayExact: true);
     }
 
     public bool CloseActiveOverlayIfAny()
@@ -804,7 +805,8 @@ public sealed partial class PosViewModel : PageViewModelBase
         decimal cashAmount,
         decimal cardAmount,
         decimal transferAmount,
-        bool closePaymentModal)
+        bool closePaymentModal,
+        bool isQuickPayExact = false)
     {
         if (ActiveTicket is null || ActiveTicket.IsEmpty)
         {
@@ -831,7 +833,8 @@ public sealed partial class PosViewModel : PageViewModelBase
                 TipAmount: ActiveTicket.TipAmount,
                 BankCommissionAmount: ActiveTicket.BankCommissionAmount,
                 CustomerId: ActiveTicket.AssignedCustomer?.Id,
-                Notes: ActiveTicket.Notes));
+                Notes: ActiveTicket.Notes,
+                IsQuickPayExact: isQuickPayExact));
 
             if (result.IsFailure)
             {
@@ -1120,8 +1123,14 @@ public sealed partial class PosViewModel : PageViewModelBase
 
     private void SetFeedback(string message, bool isError)
     {
-        FeedbackMessage = message;
-        IsFeedbackError = isError;
+        if (isError)
+        {
+            _toast.ShowError(message);
+        }
+        else
+        {
+            _toast.ShowSuccess(message);
+        }
     }
 
     private static bool TryParsePositiveDecimal(string? text, out decimal value)

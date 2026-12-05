@@ -7,6 +7,7 @@ using DinaryPOS.Application.Features.SalesGroups.DeleteSalesGroup;
 using DinaryPOS.Application.Features.SalesGroups.GetSalesGroups;
 using DinaryPOS.Application.Features.SalesGroups.SaveSalesGroup;
 using DinaryPOS.Desktop.Common;
+using DinaryPOS.Desktop.Services;
 
 namespace DinaryPOS.Desktop.Features.SalesGroups;
 
@@ -15,6 +16,7 @@ public sealed partial class SalesGroupsViewModel : PageViewModelBase
     private readonly GetSalesGroupsHandler _getSalesGroups;
     private readonly SaveSalesGroupHandler _saveSalesGroup;
     private readonly DeleteSalesGroupHandler _deleteSalesGroup;
+    private readonly IToastService _toast;
 
     private bool _suppressAutoRefresh;
     private Guid? _editingGroupId;
@@ -58,11 +60,13 @@ public sealed partial class SalesGroupsViewModel : PageViewModelBase
     public SalesGroupsViewModel(
         GetSalesGroupsHandler getSalesGroups,
         SaveSalesGroupHandler saveSalesGroup,
-        DeleteSalesGroupHandler deleteSalesGroup)
+        DeleteSalesGroupHandler deleteSalesGroup,
+        IToastService toast)
     {
         _getSalesGroups = getSalesGroups;
         _saveSalesGroup = saveSalesGroup;
         _deleteSalesGroup = deleteSalesGroup;
+        _toast = toast;
     }
 
     public override string ModuleKey => "sales-groups";
@@ -317,8 +321,14 @@ public sealed partial class SalesGroupsViewModel : PageViewModelBase
 
     private void SetFeedback(string message, bool isError)
     {
-        FeedbackMessage = message;
-        IsFeedbackError = isError;
+        if (isError)
+        {
+            _toast.ShowError(message);
+        }
+        else
+        {
+            _toast.ShowSuccess(message);
+        }
     }
 }
 
