@@ -25,6 +25,14 @@ public sealed class Sale : Entity
 
     public decimal TaxTotal { get; private set; }
 
+    public decimal DiscountTotal { get; private set; }
+
+    public decimal TicketDiscountAmount { get; private set; }
+
+    public decimal TipAmount { get; private set; }
+
+    public decimal BankCommissionAmount { get; private set; }
+
     public decimal Total { get; private set; }
 
     public decimal CashAmount { get; private set; }
@@ -37,6 +45,12 @@ public sealed class Sale : Entity
 
     public decimal? TotalProfit { get; private set; }
 
+    public Guid? CustomerId { get; private set; }
+
+    public string? CustomerNameSnapshot { get; private set; }
+
+    public string? Notes { get; private set; }
+
     public IReadOnlyCollection<SaleItem> Items => _items.AsReadOnly();
 
     public string FolioDisplay => $"#{Folio:D6}";
@@ -47,7 +61,13 @@ public sealed class Sale : Entity
         IReadOnlyList<SaleItemDraft> itemDrafts,
         decimal cashAmount,
         decimal cardAmount,
-        decimal transferAmount)
+        decimal transferAmount,
+        decimal ticketDiscountAmount = 0m,
+        decimal tipAmount = 0m,
+        decimal bankCommissionAmount = 0m,
+        Guid? customerId = null,
+        string? customerNameSnapshot = null,
+        string? notes = null)
     {
         if (folio <= 0)
         {
@@ -67,11 +87,27 @@ public sealed class Sale : Entity
                 DomainError.Validation("Sale.NegativePayment", "Los importes de pago no pueden ser negativos."));
         }
 
+        if (ticketDiscountAmount < 0m || tipAmount < 0m || bankCommissionAmount < 0m)
+        {
+            return Result.Failure<Sale>(
+                DomainError.Validation("Sale.NegativeAdjustment", "Descuentos, propinas y comisiones no pueden ser negativos."));
+        }
+
+        var cleanNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        if (cleanNotes is not null && cleanNotes.Length > 500)
+        {
+            return Result.Failure<Sale>(
+                DomainError.Validation("Sale.NotesTooLong", "El comentario del ticket no puede exceder 500 caracteres."));
+        }
+
         var sale = new Sale
         {
             Folio = folio,
             SoldAtUtc = soldAtUtc,
             Status = SaleStatus.Completed,
+            CustomerId = customerId,
+            CustomerNameSnapshot = string.IsNullOrWhiteSpace(customerNameSnapshot) ? null : customerNameSnapshot.Trim(),
+            Notes = cleanNotes,
         };
 
         foreach (var draft in itemDrafts)
@@ -85,9 +121,22 @@ public sealed class Sale : Entity
             sale._items.Add(itemResult.Value);
         }
 
-        sale.Subtotal = RoundCurrency(sale._items.Sum(i => i.Subtotal));
-        sale.TaxTotal = RoundCurrency(sale._items.Sum(i => i.TaxAmount));
-        sale.Total = RoundCurrency(sale._items.Sum(i => i.LineTotal));
+        var linesSubtotal = RoundCurrency(sale._items.Sum(i => i.Subtotal));
+        var linesTax = RoundCurrency(sale._items.Sum(i => i.TaxAmount));
+        var linesDiscount = RoundCurrency(sale._items.Sum(i => i.DiscountAmount));
+        var linesTotal = RoundCurrency(linesSubtotal + linesTax);
+
+        var appliedTicketDiscount = Math.Min(RoundCurrency(ticketDiscountAmount), linesTotal);
+        var roundedTip = RoundCurrency(tipAmount);
+        var roundedCommission = RoundCurrency(bankCommissionAmount);
+
+        sale.Subtotal = linesSubtotal;
+        sale.TaxTotal = linesTax;
+        sale.TicketDiscountAmount = appliedTicketDiscount;
+        sale.DiscountTotal = RoundCurrency(linesDiscount + appliedTicketDiscount);
+        sale.TipAmount = roundedTip;
+        sale.BankCommissionAmount = roundedCommission;
+        sale.Total = RoundCurrency(Math.Max(0m, linesTotal - appliedTicketDiscount + roundedTip + roundedCommission));
 
         var roundedCash = RoundCurrency(cashAmount);
         var roundedCard = RoundCurrency(cardAmount);
@@ -119,7 +168,7 @@ public sealed class Sale : Entity
 
         var knownProfits = sale._items.Where(i => i.Profit.HasValue).Select(i => i.Profit!.Value).ToList();
         sale.TotalProfit = knownProfits.Count > 0
-            ? RoundCurrency(knownProfits.Sum())
+            ? RoundCurrency(knownProfits.Sum() - appliedTicketDiscount)
             : null;
 
         return Result.Success(sale);

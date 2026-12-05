@@ -13,6 +13,7 @@ public partial class PosView : UserControl
         KeyDown += OnViewKeyDown;
         PosSearchBox.KeyDown += OnSearchBoxKeyDown;
         BulkInputBox.KeyDown += OnBulkInputKeyDown;
+        LinePriceInputBox.KeyDown += OnLinePriceInputKeyDown;
         CashInputBox.KeyDown += OnCashInputKeyDown;
     }
 
@@ -47,6 +48,15 @@ public partial class PosView : UserControl
         }
     }
 
+    private void OnLinePriceInputKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && DataContext is PosViewModel vm)
+        {
+            vm.ConfirmLinePriceModalCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
     private void OnCashInputKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && DataContext is PosViewModel vm)
@@ -66,14 +76,8 @@ public partial class PosView : UserControl
         switch (e.Key)
         {
             case Key.Escape:
-                if (vm.IsPaymentModalOpen)
+                if (vm.CloseActiveOverlayIfAny())
                 {
-                    vm.CancelPaymentModalCommand.Execute(null);
-                    e.Handled = true;
-                }
-                else if (vm.IsBulkModalOpen)
-                {
-                    vm.CancelBulkModalCommand.Execute(null);
                     e.Handled = true;
                 }
                 break;
@@ -89,7 +93,7 @@ public partial class PosView : UserControl
                 break;
 
             case Key.F11:
-                if (!vm.IsPaymentModalOpen && !vm.IsBulkModalOpen)
+                if (!vm.HasOpenModal)
                 {
                     vm.QuickPayCommand.Execute(null);
                     e.Handled = true;
@@ -97,7 +101,7 @@ public partial class PosView : UserControl
                 break;
 
             case Key.F12:
-                if (!vm.IsPaymentModalOpen && !vm.IsBulkModalOpen)
+                if (!vm.HasOpenModal)
                 {
                     vm.OpenPaymentModalCommand.Execute(null);
                     e.Handled = true;

@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using DinaryPOS.Desktop.Features.CashRegister;
 using DinaryPOS.Desktop.Features.Categories;
+using DinaryPOS.Desktop.Features.Dashboard;
 using DinaryPOS.Desktop.Features.Inventory;
 using DinaryPOS.Desktop.Features.Pos;
 using DinaryPOS.Desktop.Features.Reports;
@@ -19,6 +20,7 @@ public sealed class ViewLocator : IDataTemplate
 {
     private static readonly Dictionary<Type, Func<Control>> ViewFactories = new()
     {
+        [typeof(DashboardViewModel)] = () => new DashboardView(),
         [typeof(PosViewModel)] = () => new PosView(),
         [typeof(InventoryViewModel)] = () => new InventoryView(),
         [typeof(CategoriesViewModel)] = () => new CategoriesView(),
@@ -26,6 +28,11 @@ public sealed class ViewLocator : IDataTemplate
         [typeof(SalesGroupsViewModel)] = () => new SalesGroupsView(),
         [typeof(CashRegisterViewModel)] = () => new CashRegisterView(),
         [typeof(ReportsViewModel)] = () => new ReportsView(),
+        [typeof(SalesReportViewModel)] = () => new SalesReportView(),
+        [typeof(SalesCollectionsReportViewModel)] = () => new ReportsView(),
+        [typeof(SalesByCustomerReportViewModel)] = () => new ReportsView(),
+        [typeof(ProfitByProductReportViewModel)] = () => new ReportsView(),
+        [typeof(ProfitByCustomerReportViewModel)] = () => new ReportsView(),
         [typeof(ToolsViewModel)] = () => new ToolsView(),
         [typeof(SettingsViewModel)] = () => new SettingsView(),
     };

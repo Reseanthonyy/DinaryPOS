@@ -27,6 +27,8 @@ public sealed class DinaryPosDbContext : DbContext
 
     public DbSet<SaleItem> SaleItems => Set<SaleItem>();
 
+    public DbSet<Customer> Customers => Set<Customer>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(DinaryPosDbContext).Assembly);

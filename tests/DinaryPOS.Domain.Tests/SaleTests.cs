@@ -127,4 +127,52 @@ public sealed class SaleTests
         Assert.Equal(0m, result.Value.ChangeAmount);
         Assert.Equal(20m, result.Value.TotalProfit);
     }
+
+    [Fact]
+    public void Create_WithLineDiscountTicketDiscountTipCommissionAndNotes_ShouldComputeExactTotals()
+    {
+        var drafts = new[]
+        {
+            // 2 * $50 = $100 gross, 10% line discount (-$10) => $90 subtotal, $0 IVA
+            new SaleItemDraft(
+                ProductId: Guid.CreateVersion7(),
+                ProductName: "Café soluble",
+                BarcodeSnapshot: null,
+                UnitSymbol: "pz",
+                Quantity: 2m,
+                UnitPrice: 50m,
+                PurchasePriceSnapshot: 30m,
+                AppliedWholesale: false,
+                TaxRate: null,
+                DiscountPercent: 10m),
+        };
+
+        // LinesTotal $90 - TicketDiscount $5 + Tip $10 + BankCommission $3.50 = $98.50
+        var result = Sale.Create(
+            folio: 4,
+            soldAtUtc: Now,
+            itemDrafts: drafts,
+            cashAmount: 100m,
+            cardAmount: 0m,
+            transferAmount: 0m,
+            ticketDiscountAmount: 5m,
+            tipAmount: 10m,
+            bankCommissionAmount: 3.50m,
+            customerId: Guid.CreateVersion7(),
+            customerNameSnapshot: "Doña Rosa",
+            notes: "Entregar en bolsa doble");
+
+        Assert.True(result.IsSuccess);
+        var sale = result.Value;
+        Assert.Equal(90.00m, sale.Subtotal);
+        Assert.Equal(15.00m, sale.DiscountTotal);
+        Assert.Equal(5.00m, sale.TicketDiscountAmount);
+        Assert.Equal(10.00m, sale.TipAmount);
+        Assert.Equal(3.50m, sale.BankCommissionAmount);
+        Assert.Equal(98.50m, sale.Total);
+        Assert.Equal(1.50m, sale.ChangeAmount);
+        Assert.Equal(25.00m, sale.TotalProfit); // $90 - $60 cost - $5 ticket discount
+        Assert.Equal("Doña Rosa", sale.CustomerNameSnapshot);
+        Assert.Equal("Entregar en bolsa doble", sale.Notes);
+    }
 }

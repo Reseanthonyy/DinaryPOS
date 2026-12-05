@@ -1,0 +1,411 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using DinaryPOS.Application.Features.Reports.GetSalesReport;
+using DinaryPOS.Desktop.Common;
+using DinaryPOS.Domain.Sales;
+
+namespace DinaryPOS.Desktop.Features.Reports;
+
+public sealed partial class SalesReportViewModel : PageViewModelBase
+{
+    private readonly GetSalesReportHandler _handler;
+    private List<SaleReportRowDto> _loadedRows = [];
+
+    [ObservableProperty]
+    private string _searchText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTodaySelected))]
+    [NotifyPropertyChangedFor(nameof(IsWeekSelected))]
+    [NotifyPropertyChangedFor(nameof(IsMonthSelected))]
+    [NotifyPropertyChangedFor(nameof(IsAllSelected))]
+    [NotifyPropertyChangedFor(nameof(IsCustomSelected))]
+    private string _datePreset = "today";
+
+    [ObservableProperty]
+    private DateTime? _customFromDate = DateTime.Today;
+
+    [ObservableProperty]
+    private DateTime? _customToDate = DateTime.Today;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FolioHeader))]
+    [NotifyPropertyChangedFor(nameof(DateHeader))]
+    [NotifyPropertyChangedFor(nameof(UserHeader))]
+    [NotifyPropertyChangedFor(nameof(CustomerHeader))]
+    [NotifyPropertyChangedFor(nameof(SubtotalHeader))]
+    [NotifyPropertyChangedFor(nameof(TaxHeader))]
+    [NotifyPropertyChangedFor(nameof(DiscountHeader))]
+    [NotifyPropertyChangedFor(nameof(TotalHeader))]
+    private string _sortColumn = "date";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FolioHeader))]
+    [NotifyPropertyChangedFor(nameof(DateHeader))]
+    [NotifyPropertyChangedFor(nameof(UserHeader))]
+    [NotifyPropertyChangedFor(nameof(CustomerHeader))]
+    [NotifyPropertyChangedFor(nameof(SubtotalHeader))]
+    [NotifyPropertyChangedFor(nameof(TaxHeader))]
+    [NotifyPropertyChangedFor(nameof(DiscountHeader))]
+    [NotifyPropertyChangedFor(nameof(TotalHeader))]
+    private bool _isSortAscending = true;
+
+    [ObservableProperty]
+    private bool _isLoading;
+
+    [ObservableProperty]
+    private int _salesCount;
+
+    [ObservableProperty]
+    private string _totalSalesText = "$0.00";
+
+    [ObservableProperty]
+    private string _totalProfitText = "$0.00";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDetailOpen))]
+    private SaleDetailViewModel? _selectedDetail;
+
+    public SalesReportViewModel(GetSalesReportHandler handler)
+    {
+        _handler = handler;
+    }
+
+    public override string ModuleKey => "reports-sales";
+
+    public override string Title => "Ventas";
+
+    public override string Subtitle => "Historial de tickets cobrados, importes, impuestos y detalle de productos vendidos.";
+
+    public override string IconData => AppIcons.Reports;
+
+    public override string StatusLabel => "Activo";
+
+    public ObservableCollection<SaleReportItemViewModel> Sales { get; } = [];
+
+    public bool IsTodaySelected => DatePreset == "today";
+
+    public bool IsWeekSelected => DatePreset == "week";
+
+    public bool IsMonthSelected => DatePreset == "month";
+
+    public bool IsAllSelected => DatePreset == "all";
+
+    public bool IsCustomSelected => DatePreset == "custom";
+
+    public bool HasSales => Sales.Count > 0;
+
+    public bool IsEmpty => !IsLoading && Sales.Count == 0;
+
+    public bool IsDetailOpen => SelectedDetail is not null;
+
+    public string FolioHeader => FormatHeader("FOLIO", "folio");
+
+    public string DateHeader => FormatHeader("FECHA Y HORA", "date");
+
+    public string UserHeader => FormatHeader("USUARIO", "user");
+
+    public string CustomerHeader => FormatHeader("CLIENTE", "customer");
+
+    public string SubtotalHeader => FormatHeader("SUBTOTAL", "subtotal");
+
+    public string TaxHeader => FormatHeader("IVA", "tax");
+
+    public string DiscountHeader => FormatHeader("DESCUENTO", "discount");
+
+    public string TotalHeader => FormatHeader("TOTAL", "total");
+
+    public override void OnNavigatedTo()
+    {
+        _ = LoadAsync();
+    }
+
+    partial void OnSearchTextChanged(string value) => _ = LoadAsync();
+
+    partial void OnCustomFromDateChanged(DateTime? value)
+    {
+        if (IsCustomSelected)
+        {
+            _ = LoadAsync();
+        }
+    }
+
+    partial void OnCustomToDateChanged(DateTime? value)
+    {
+        if (IsCustomSelected)
+        {
+            _ = LoadAsync();
+        }
+    }
+
+    partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(IsEmpty));
+
+    [RelayCommand]
+    private void SetDatePreset(string preset)
+    {
+        DatePreset = preset;
+        _ = LoadAsync();
+    }
+
+    [RelayCommand]
+    private void SortBy(string column)
+    {
+        if (SortColumn == column)
+        {
+            IsSortAscending = !IsSortAscending;
+        }
+        else
+        {
+            SortColumn = column;
+            IsSortAscending = true;
+        }
+
+        ApplySort();
+    }
+
+    [RelayCommand]
+    private void CloseDetail()
+    {
+        SelectedDetail = null;
+    }
+
+    private async Task LoadAsync()
+    {
+        IsLoading = true;
+        try
+        {
+            var (fromUtc, toUtc) = ResolveDateRange(DatePreset, CustomFromDate, CustomToDate);
+            var rows = await _handler.HandleAsync(new SalesReportFilter(SearchText, fromUtc, toUtc));
+
+            _loadedRows = rows.ToList();
+            ApplySort();
+
+            SalesCount = rows.Count;
+            TotalSalesText = $"${rows.Sum(r => r.Total).ToString("N2", CultureInfo.InvariantCulture)}";
+
+            var knownProfit = rows.Where(r => r.TotalProfit.HasValue).Sum(r => r.TotalProfit!.Value);
+            TotalProfitText = $"${knownProfit.ToString("N2", CultureInfo.InvariantCulture)}";
+
+            OnPropertyChanged(nameof(HasSales));
+            OnPropertyChanged(nameof(IsEmpty));
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private void ApplySort()
+    {
+        IEnumerable<SaleReportRowDto> ordered = SortColumn switch
+        {
+            "folio" => IsSortAscending
+                ? _loadedRows.OrderBy(r => r.Folio)
+                : _loadedRows.OrderByDescending(r => r.Folio),
+            "customer" => IsSortAscending
+                ? _loadedRows.OrderBy(r => string.IsNullOrWhiteSpace(r.CustomerName) ? "Público en general" : r.CustomerName, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.Folio)
+                : _loadedRows.OrderByDescending(r => string.IsNullOrWhiteSpace(r.CustomerName) ? "Público en general" : r.CustomerName, StringComparer.CurrentCultureIgnoreCase).ThenByDescending(r => r.Folio),
+            "subtotal" => IsSortAscending
+                ? _loadedRows.OrderBy(r => r.Subtotal).ThenBy(r => r.Folio)
+                : _loadedRows.OrderByDescending(r => r.Subtotal).ThenByDescending(r => r.Folio),
+            "tax" => IsSortAscending
+                ? _loadedRows.OrderBy(r => r.TaxTotal).ThenBy(r => r.Folio)
+                : _loadedRows.OrderByDescending(r => r.TaxTotal).ThenByDescending(r => r.Folio),
+            "discount" => IsSortAscending
+                ? _loadedRows.OrderBy(r => r.DiscountTotal).ThenBy(r => r.Folio)
+                : _loadedRows.OrderByDescending(r => r.DiscountTotal).ThenByDescending(r => r.Folio),
+            "total" => IsSortAscending
+                ? _loadedRows.OrderBy(r => r.Total).ThenBy(r => r.Folio)
+                : _loadedRows.OrderByDescending(r => r.Total).ThenByDescending(r => r.Folio),
+            "user" => IsSortAscending
+                ? _loadedRows.OrderBy(r => r.Folio)
+                : _loadedRows.OrderByDescending(r => r.Folio),
+            _ => IsSortAscending
+                ? _loadedRows.OrderBy(r => r.SoldAtUtc).ThenBy(r => r.Folio)
+                : _loadedRows.OrderByDescending(r => r.SoldAtUtc).ThenByDescending(r => r.Folio),
+        };
+
+        Sales.Clear();
+        foreach (var row in ordered)
+        {
+            Sales.Add(new SaleReportItemViewModel(row, OpenDetailAsync));
+        }
+    }
+
+    private string FormatHeader(string label, string columnKey) =>
+        SortColumn == columnKey
+            ? $"{label} {(IsSortAscending ? "▲" : "▼")}"
+            : label;
+
+    private async Task OpenDetailAsync(Guid saleId)
+    {
+        var detail = await _handler.GetDetailAsync(saleId);
+        if (detail is not null)
+        {
+            SelectedDetail = new SaleDetailViewModel(detail);
+        }
+    }
+
+    private static (DateTimeOffset? FromUtc, DateTimeOffset? ToUtc) ResolveDateRange(
+        string preset,
+        DateTime? customFromDate,
+        DateTime? customToDate)
+    {
+        var localNow = DateTimeOffset.Now;
+        var todayStartLocal = new DateTimeOffset(localNow.Year, localNow.Month, localNow.Day, 0, 0, 0, localNow.Offset);
+
+        return preset switch
+        {
+            "today" => (todayStartLocal.ToUniversalTime(), null),
+            "week" => (todayStartLocal.AddDays(-6).ToUniversalTime(), null),
+            "month" => (new DateTimeOffset(localNow.Year, localNow.Month, 1, 0, 0, 0, localNow.Offset).ToUniversalTime(), null),
+            "custom" => ResolveCustomDateRange(customFromDate, customToDate, localNow.Offset),
+            _ => (null, null),
+        };
+    }
+
+    private static (DateTimeOffset? FromUtc, DateTimeOffset? ToUtc) ResolveCustomDateRange(
+        DateTime? fromDate,
+        DateTime? toDate,
+        TimeSpan localOffset)
+    {
+        DateTimeOffset? fromUtc = fromDate.HasValue
+            ? new DateTimeOffset(fromDate.Value.Year, fromDate.Value.Month, fromDate.Value.Day, 0, 0, 0, localOffset).ToUniversalTime()
+            : null;
+
+        DateTimeOffset? toUtc = toDate.HasValue
+            ? new DateTimeOffset(toDate.Value.Year, toDate.Value.Month, toDate.Value.Day, 0, 0, 0, localOffset).AddDays(1).AddTicks(-1).ToUniversalTime()
+            : null;
+
+        return (fromUtc, toUtc);
+    }
+}
+
+public sealed class SaleReportItemViewModel
+{
+    private readonly Func<Guid, Task> _onViewDetail;
+
+    public SaleReportItemViewModel(SaleReportRowDto dto, Func<Guid, Task> onViewDetail)
+    {
+        Dto = dto;
+        _onViewDetail = onViewDetail;
+    }
+
+    public SaleReportRowDto Dto { get; }
+
+    public string FolioDisplay => Dto.FolioDisplay;
+
+    public string DateTimeDisplay => Dto.SoldAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+
+    public static string UserDisplay => "—";
+
+    public string CustomerDisplay => string.IsNullOrWhiteSpace(Dto.CustomerName)
+        ? "Público en general"
+        : Dto.CustomerName;
+
+    public string SubtotalText => $"${Dto.Subtotal.ToString("N2", CultureInfo.InvariantCulture)}";
+
+    public string TaxText => $"${Dto.TaxTotal.ToString("N2", CultureInfo.InvariantCulture)}";
+
+    public string DiscountText => Dto.DiscountTotal > 0m
+        ? $"-${Dto.DiscountTotal.ToString("N2", CultureInfo.InvariantCulture)}"
+        : "$0.00";
+
+    public string TotalText => $"${Dto.Total.ToString("N2", CultureInfo.InvariantCulture)}";
+
+    public string PaymentMethodDisplay => Dto.PaymentMethod switch
+    {
+        PaymentMethod.Card => "Tarjeta",
+        PaymentMethod.Transfer => "Transferencia",
+        PaymentMethod.Mixed => "Mixto",
+        _ => "Efectivo",
+    };
+
+    public IRelayCommand ViewDetailCommand => new AsyncRelayCommand(() => _onViewDetail(Dto.Id));
+}
+
+public sealed class SaleDetailViewModel
+{
+    public SaleDetailViewModel(SaleDetailDto dto)
+    {
+        Dto = dto;
+        Items = dto.Items.Select(i => new SaleDetailLineViewModel(i)).ToList();
+    }
+
+    public SaleDetailDto Dto { get; }
+
+    public string Title => $"Ticket {Dto.FolioDisplay}";
+
+    public string DateTimeDisplay => Dto.SoldAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
+
+    public string CustomerDisplay => string.IsNullOrWhiteSpace(Dto.CustomerName)
+        ? "Público en general"
+        : Dto.CustomerName;
+
+    public static string UserDisplay => "— (Usuarios próximamente)";
+
+    public string SubtotalText => $"${Dto.Subtotal.ToString("N2", CultureInfo.InvariantCulture)}";
+
+    public string TaxText => $"${Dto.TaxTotal.ToString("N2", CultureInfo.InvariantCulture)}";
+
+    public string DiscountText => Dto.DiscountTotal > 0m
+        ? $"-${Dto.DiscountTotal.ToString("N2", CultureInfo.InvariantCulture)}"
+        : "$0.00";
+
+    public string TipText => $"${Dto.TipAmount.ToString("N2", CultureInfo.InvariantCulture)}";
+
+    public bool HasTip => Dto.TipAmount > 0m;
+
+    public string BankCommissionText => $"${Dto.BankCommissionAmount.ToString("N2", CultureInfo.InvariantCulture)}";
+
+    public string TotalText => $"${Dto.Total.ToString("N2", CultureInfo.InvariantCulture)}";
+
+    public string CashText => $"${Dto.CashAmount.ToString("N2", CultureInfo.InvariantCulture)}";
+
+    public string CardText => $"${Dto.CardAmount.ToString("N2", CultureInfo.InvariantCulture)}";
+
+    public string TransferText => $"${Dto.TransferAmount.ToString("N2", CultureInfo.InvariantCulture)}";
+
+    public string ChangeText => $"${Dto.ChangeAmount.ToString("N2", CultureInfo.InvariantCulture)}";
+
+    public string ProfitText => Dto.TotalProfit.HasValue
+        ? $"${Dto.TotalProfit.Value.ToString("N2", CultureInfo.InvariantCulture)}"
+        : "—";
+
+    public bool HasNotes => !string.IsNullOrWhiteSpace(Dto.Notes);
+
+    public string? Notes => Dto.Notes;
+
+    public IReadOnlyList<SaleDetailLineViewModel> Items { get; }
+}
+
+public sealed class SaleDetailLineViewModel
+{
+    public SaleDetailLineViewModel(SaleDetailItemDto dto)
+    {
+        ProductName = dto.ProductName;
+        QuantityText = $"{dto.Quantity.ToString("0.####", CultureInfo.InvariantCulture)} {dto.UnitSymbol}";
+        UnitPriceText = $"${dto.UnitPrice.ToString("N2", CultureInfo.InvariantCulture)}";
+        DiscountText = dto.DiscountAmount > 0m
+            ? $"-${dto.DiscountAmount.ToString("N2", CultureInfo.InvariantCulture)}"
+            : "—";
+        TaxText = dto.TaxAmount > 0m
+            ? $"${dto.TaxAmount.ToString("N2", CultureInfo.InvariantCulture)}"
+            : "—";
+        LineTotalText = $"${dto.LineTotal.ToString("N2", CultureInfo.InvariantCulture)}";
+    }
+
+    public string ProductName { get; }
+
+    public string QuantityText { get; }
+
+    public string UnitPriceText { get; }
+
+    public string DiscountText { get; }
+
+    public string TaxText { get; }
+
+    public string LineTotalText { get; }
+}

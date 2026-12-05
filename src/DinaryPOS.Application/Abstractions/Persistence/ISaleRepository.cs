@@ -1,3 +1,4 @@
+using DinaryPOS.Application.Features.Reports.GetSalesReport;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
 using DinaryPOS.Domain.Inventory;
 using DinaryPOS.Domain.Sales;
@@ -25,5 +26,13 @@ public interface ISaleRepository
         Sale sale,
         IReadOnlyDictionary<Guid, decimal> stockDeductions,
         DateTimeOffset utcNow,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<SaleReportRowDto>> GetSalesReportAsync(
+        SalesReportFilter filter,
+        CancellationToken cancellationToken = default);
+
+    Task<SaleDetailDto?> GetSaleDetailAsync(
+        Guid saleId,
         CancellationToken cancellationToken = default);
 }

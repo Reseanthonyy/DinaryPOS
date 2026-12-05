@@ -2,8 +2,10 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
+using DinaryPOS.Application.Features.Sales.PosCustomers;
 using DinaryPOS.Desktop.Common;
 
 namespace DinaryPOS.Desktop.Features.Pos;
@@ -13,17 +15,22 @@ public sealed partial class PosViewModel : PageViewModelBase
     private readonly PosSessionState _session;
     private readonly GetPosCatalogHandler _getCatalog;
     private readonly CompleteSaleHandler _completeSale;
+    private readonly PosCustomersHandler _customersHandler;
 
     private Guid? _selectedGroupId;
     private bool _suppressSearchReload;
     private PosProductDto? _bulkTargetProduct;
     private PosCartLine? _bulkEditingLine;
+    private PosCartLine? _priceEditingLine;
 
     [ObservableProperty]
     private PosTicketTab? _activeTicket;
 
     [ObservableProperty]
     private string _searchText = string.Empty;
+
+    [ObservableProperty]
+    private bool _isSearchDropdownOpen;
 
     [ObservableProperty]
     private bool _isLoadingCatalog;
@@ -38,7 +45,7 @@ public sealed partial class PosViewModel : PageViewModelBase
     [ObservableProperty]
     private bool _isFeedbackError;
 
-    // Bulk quantity / amount calculator modal ("Calcular cantidad por precio")
+    // 1. Bulk quantity / amount calculator modal ("Calcular cantidad por precio")
     [ObservableProperty]
     private bool _isBulkModalOpen;
 
@@ -67,7 +74,79 @@ public sealed partial class PosViewModel : PageViewModelBase
     [NotifyPropertyChangedFor(nameof(HasBulkError))]
     private string? _bulkError;
 
-    // Payment modal ("Pago")
+    // 2. Line Price / Discount % edit modal (pencil icon on P. Unit)
+    [ObservableProperty]
+    private bool _isLinePriceModalOpen;
+
+    [ObservableProperty]
+    private string _linePriceProductName = string.Empty;
+
+    [ObservableProperty]
+    private string _linePriceOriginalText = string.Empty;
+
+    [ObservableProperty]
+    private string _lineNewUnitPriceText = string.Empty;
+
+    [ObservableProperty]
+    private string _lineDiscountPercentText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLinePriceError))]
+    private string? _linePriceError;
+
+    // 3. Ticket Adjustments modal ("Descuentos, propinas y comisiones")
+    [ObservableProperty]
+    private bool _isAdjustmentsModalOpen;
+
+    [ObservableProperty]
+    private string _ticketDiscountInputText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTicketDiscountFixedMode))]
+    private bool _ticketDiscountIsPercent;
+
+    [ObservableProperty]
+    private string _tipInputText = string.Empty;
+
+    [ObservableProperty]
+    private string _commissionInputText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCommissionFixedMode))]
+    private bool _commissionIsPercent;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAdjustmentsError))]
+    private string? _adjustmentsError;
+
+    // 4. Ticket Notes modal ("Comentarios en ticket")
+    [ObservableProperty]
+    private bool _isNotesModalOpen;
+
+    [ObservableProperty]
+    private string _ticketNotesInput = string.Empty;
+
+    // 5. Customers / Sellers / Tables modal ("Clientes, vendedores y mesas")
+    [ObservableProperty]
+    private bool _isAssignModalOpen;
+
+    [ObservableProperty]
+    private string _customerSearchText = string.Empty;
+
+    [ObservableProperty]
+    private string _newCustomerName = string.Empty;
+
+    [ObservableProperty]
+    private string _newCustomerPhone = string.Empty;
+
+    [ObservableProperty]
+    private string _newCustomerEmail = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCustomerError))]
+    private string? _customerError;
+
+    // 6. Payment modal ("Pago")
     [ObservableProperty]
     private bool _isPaymentModalOpen;
 
@@ -96,11 +175,13 @@ public sealed partial class PosViewModel : PageViewModelBase
     public PosViewModel(
         PosSessionState session,
         GetPosCatalogHandler getCatalog,
-        CompleteSaleHandler completeSale)
+        CompleteSaleHandler completeSale,
+        PosCustomersHandler customersHandler)
     {
         _session = session;
         _getCatalog = getCatalog;
         _completeSale = completeSale;
+        _customersHandler = customersHandler;
 
         EnsureAtLeastOneTicket();
         SelectTicket(_session.ActiveTicket ?? _session.Tickets[0]);
@@ -120,11 +201,19 @@ public sealed partial class PosViewModel : PageViewModelBase
 
     public ObservableCollection<PosGroupFilterChip> GroupChips { get; } = [];
 
-    public ObservableCollection<PosProductCardViewModel> CatalogProducts { get; } = [];
+    public ObservableCollection<PosProductCardViewModel> GroupProducts { get; } = [];
 
-    public bool HasCatalogProducts => CatalogProducts.Count > 0;
+    public ObservableCollection<PosProductCardViewModel> SearchResults { get; } = [];
 
-    public bool IsCatalogEmpty => !IsLoadingCatalog && CatalogProducts.Count == 0;
+    public ObservableCollection<PosCustomerOptionViewModel> CustomerOptions { get; } = [];
+
+    public bool HasGroupProducts => GroupProducts.Count > 0;
+
+    public bool IsGroupProductsEmpty => !IsLoadingCatalog && GroupProducts.Count == 0;
+
+    public bool HasSearchResults => SearchResults.Count > 0;
+
+    public bool HasCustomerOptions => CustomerOptions.Count > 0;
 
     public bool HasFeedback => !string.IsNullOrWhiteSpace(FeedbackMessage);
 
@@ -136,9 +225,17 @@ public sealed partial class PosViewModel : PageViewModelBase
         ? "Importe a cobrar ($)"
         : $"Cantidad ({BulkUnitSymbol})";
 
-    public string BulkInputPlaceholder => IsBulkByAmountMode
-        ? "Ej. 40"
-        : $"Ej. 0.5";
+    public string BulkInputPlaceholder => IsBulkByAmountMode ? "Ej. 40" : "Ej. 0.5";
+
+    public bool HasLinePriceError => !string.IsNullOrWhiteSpace(LinePriceError);
+
+    public bool IsTicketDiscountFixedMode => !TicketDiscountIsPercent;
+
+    public bool IsCommissionFixedMode => !CommissionIsPercent;
+
+    public bool HasAdjustmentsError => !string.IsNullOrWhiteSpace(AdjustmentsError);
+
+    public bool HasCustomerError => !string.IsNullOrWhiteSpace(CustomerError);
 
     public bool HasPaymentError => !string.IsNullOrWhiteSpace(PaymentError);
 
@@ -148,7 +245,7 @@ public sealed partial class PosViewModel : PageViewModelBase
 
     public override void OnNavigatedTo()
     {
-        _ = LoadCatalogAsync();
+        _ = LoadGroupCatalogAsync();
         FocusSearchRequested?.Invoke(this, EventArgs.Empty);
     }
 
@@ -156,11 +253,19 @@ public sealed partial class PosViewModel : PageViewModelBase
     {
         if (!_suppressSearchReload)
         {
-            _ = LoadCatalogAsync();
+            _ = UpdateSearchDropdownAsync(value);
         }
     }
 
-    partial void OnIsLoadingCatalogChanged(bool value) => OnPropertyChanged(nameof(IsCatalogEmpty));
+    partial void OnCustomerSearchTextChanged(string value)
+    {
+        if (IsAssignModalOpen)
+        {
+            _ = LoadCustomerOptionsAsync();
+        }
+    }
+
+    partial void OnIsLoadingCatalogChanged(bool value) => OnPropertyChanged(nameof(IsGroupProductsEmpty));
 
     partial void OnBulkInputTextChanged(string value) => UpdateBulkPreview();
 
@@ -196,6 +301,12 @@ public sealed partial class PosViewModel : PageViewModelBase
     }
 
     [RelayCommand]
+    private void CloseSearchDropdown()
+    {
+        IsSearchDropdownOpen = false;
+    }
+
+    [RelayCommand]
     private async Task SubmitSearchAsync()
     {
         var text = SearchText?.Trim() ?? string.Empty;
@@ -210,19 +321,19 @@ public sealed partial class PosViewModel : PageViewModelBase
         {
             ClearSearchSilent();
             HandleProductTap(exact);
-            _ = LoadCatalogAsync();
             return;
         }
 
-        // 2. If only 1 product matches the current search, add it directly
-        if (CatalogProducts.Count == 1)
+        // 2. If search dropdown has matches, pick the first match on Enter
+        if (SearchResults.Count > 0)
         {
-            var single = CatalogProducts[0].Product;
+            var first = SearchResults[0].Product;
             ClearSearchSilent();
-            HandleProductTap(single);
-            _ = LoadCatalogAsync();
+            HandleProductTap(first);
         }
     }
+
+    // --- Bulk Calculator Modal ---
 
     [RelayCommand]
     private void SetBulkMode(string mode)
@@ -296,6 +407,268 @@ public sealed partial class PosViewModel : PageViewModelBase
         FocusSearchRequested?.Invoke(this, EventArgs.Empty);
     }
 
+    // --- Line Price / Discount % Modal (Pencil Icon) ---
+
+    private void OpenLinePriceModal(PosCartLine line)
+    {
+        _priceEditingLine = line;
+        LinePriceProductName = line.Name;
+        LinePriceOriginalText = $"Precio catálogo: ${line.Product.SalePrice.ToString("N2", CultureInfo.InvariantCulture)}";
+        LineNewUnitPriceText = line.EffectiveUnitPrice.ToString("0.00", CultureInfo.InvariantCulture);
+        LineDiscountPercentText = line.DiscountPercent.HasValue
+            ? line.DiscountPercent.Value.ToString("0.##", CultureInfo.InvariantCulture)
+            : string.Empty;
+        LinePriceError = null;
+        IsLinePriceModalOpen = true;
+    }
+
+    [RelayCommand]
+    private void CancelLinePriceModal()
+    {
+        IsLinePriceModalOpen = false;
+        _priceEditingLine = null;
+        LinePriceError = null;
+        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void ConfirmLinePriceModal()
+    {
+        if (_priceEditingLine is null || ActiveTicket is null)
+        {
+            return;
+        }
+
+        LinePriceError = null;
+        if (!TryParseNonNegativeDecimal(LineNewUnitPriceText, out var newUnitPrice))
+        {
+            LinePriceError = "Ingresa un precio unitario válido mayor o igual a cero.";
+            return;
+        }
+
+        if (!TryParseNonNegativeDecimal(LineDiscountPercentText, out var discountPct) || discountPct > 100m)
+        {
+            LinePriceError = "El descuento porcentual debe estar entre 0 y 100.";
+            return;
+        }
+
+        decimal? customPrice = newUnitPrice != _priceEditingLine.Product.SalePrice
+            ? newUnitPrice
+            : null;
+
+        _priceEditingLine.SetPriceAdjustment(customPrice, discountPct > 0m ? discountPct : null);
+        ActiveTicket.NotifyTotalsChanged();
+
+        IsLinePriceModalOpen = false;
+        _priceEditingLine = null;
+        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    // --- Ticket Adjustments Modal ("Descuentos, propinas y comisiones") ---
+
+    [RelayCommand]
+    private void OpenAdjustmentsModal()
+    {
+        if (ActiveTicket is null)
+        {
+            return;
+        }
+
+        TicketDiscountIsPercent = ActiveTicket.IsTicketDiscountPercent;
+        TicketDiscountInputText = ActiveTicket.TicketDiscountValue > 0m
+            ? ActiveTicket.TicketDiscountValue.ToString("0.##", CultureInfo.InvariantCulture)
+            : string.Empty;
+
+        TipInputText = ActiveTicket.TipAmount > 0m
+            ? ActiveTicket.TipAmount.ToString("0.##", CultureInfo.InvariantCulture)
+            : string.Empty;
+
+        CommissionIsPercent = ActiveTicket.IsBankCommissionPercent;
+        CommissionInputText = ActiveTicket.BankCommissionValue > 0m
+            ? ActiveTicket.BankCommissionValue.ToString("0.##", CultureInfo.InvariantCulture)
+            : string.Empty;
+
+        AdjustmentsError = null;
+        IsAdjustmentsModalOpen = true;
+    }
+
+    [RelayCommand]
+    private void SetTicketDiscountMode(string mode)
+        => TicketDiscountIsPercent = string.Equals(mode, "pct", StringComparison.OrdinalIgnoreCase);
+
+    [RelayCommand]
+    private void SetCommissionMode(string mode)
+        => CommissionIsPercent = string.Equals(mode, "pct", StringComparison.OrdinalIgnoreCase);
+
+    [RelayCommand]
+    private void CancelAdjustmentsModal()
+    {
+        IsAdjustmentsModalOpen = false;
+        AdjustmentsError = null;
+        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void ConfirmAdjustmentsModal()
+    {
+        if (ActiveTicket is null)
+        {
+            return;
+        }
+
+        AdjustmentsError = null;
+        if (!TryParseNonNegativeDecimal(TicketDiscountInputText, out var discountVal) ||
+            (TicketDiscountIsPercent && discountVal > 100m))
+        {
+            AdjustmentsError = TicketDiscountIsPercent
+                ? "El descuento porcentual del ticket debe estar entre 0 y 100."
+                : "Ingresa un monto de descuento válido.";
+            return;
+        }
+
+        if (!TryParseNonNegativeDecimal(TipInputText, out var tipVal))
+        {
+            AdjustmentsError = "Ingresa un monto de propina válido.";
+            return;
+        }
+
+        if (!TryParseNonNegativeDecimal(CommissionInputText, out var commissionVal) ||
+            (CommissionIsPercent && commissionVal > 100m))
+        {
+            AdjustmentsError = CommissionIsPercent
+                ? "La comisión porcentual debe estar entre 0 y 100."
+                : "Ingresa un monto de comisión bancaria válido.";
+            return;
+        }
+
+        ActiveTicket.IsTicketDiscountPercent = TicketDiscountIsPercent;
+        ActiveTicket.TicketDiscountValue = discountVal;
+        ActiveTicket.TipAmount = tipVal;
+        ActiveTicket.IsBankCommissionPercent = CommissionIsPercent;
+        ActiveTicket.BankCommissionValue = commissionVal;
+
+        IsAdjustmentsModalOpen = false;
+        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    // --- Ticket Notes Modal ("Comentarios en ticket") ---
+
+    [RelayCommand]
+    private void OpenNotesModal()
+    {
+        TicketNotesInput = ActiveTicket?.Notes ?? string.Empty;
+        IsNotesModalOpen = true;
+    }
+
+    [RelayCommand]
+    private void CancelNotesModal()
+    {
+        IsNotesModalOpen = false;
+        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void ConfirmNotesModal()
+    {
+        if (ActiveTicket is not null)
+        {
+            ActiveTicket.Notes = string.IsNullOrWhiteSpace(TicketNotesInput)
+                ? null
+                : TicketNotesInput.Trim();
+        }
+
+        IsNotesModalOpen = false;
+        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    // --- Customers / Sellers / Tables Modal ---
+
+    [RelayCommand]
+    private void OpenAssignModal()
+    {
+        CustomerSearchText = string.Empty;
+        NewCustomerName = string.Empty;
+        NewCustomerPhone = string.Empty;
+        NewCustomerEmail = string.Empty;
+        CustomerError = null;
+        IsAssignModalOpen = true;
+        _ = LoadCustomerOptionsAsync();
+    }
+
+    [RelayCommand]
+    private void CancelAssignModal()
+    {
+        IsAssignModalOpen = false;
+        CustomerError = null;
+        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void ClearAssignedCustomer()
+    {
+        if (ActiveTicket is not null)
+        {
+            ActiveTicket.AssignedCustomer = null;
+        }
+
+        IsAssignModalOpen = false;
+        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private async Task QuickCreateCustomerAsync()
+    {
+        CustomerError = null;
+        var result = await _customersHandler.CreateAsync(new QuickCreateCustomerRequest(
+            Name: NewCustomerName,
+            Phone: string.IsNullOrWhiteSpace(NewCustomerPhone) ? null : NewCustomerPhone,
+            Email: string.IsNullOrWhiteSpace(NewCustomerEmail) ? null : NewCustomerEmail));
+
+        if (result.IsFailure)
+        {
+            CustomerError = result.Error.Message;
+            return;
+        }
+
+        if (ActiveTicket is not null)
+        {
+            ActiveTicket.AssignedCustomer = result.Value;
+        }
+
+        IsAssignModalOpen = false;
+        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async Task LoadCustomerOptionsAsync()
+    {
+        var items = await _customersHandler.SearchAsync(CustomerSearchText);
+        var currentId = ActiveTicket?.AssignedCustomer?.Id;
+
+        CustomerOptions.Clear();
+        foreach (var item in items)
+        {
+            CustomerOptions.Add(new PosCustomerOptionViewModel(
+                item,
+                isAssigned: currentId == item.Id,
+                onSelect: AssignCustomer));
+        }
+
+        OnPropertyChanged(nameof(HasCustomerOptions));
+    }
+
+    private void AssignCustomer(CustomerLookupDto customer)
+    {
+        if (ActiveTicket is not null)
+        {
+            ActiveTicket.AssignedCustomer = customer;
+        }
+
+        IsAssignModalOpen = false;
+        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    // --- Payment Modal ---
+
     [RelayCommand]
     private void OpenPaymentModal()
     {
@@ -332,13 +705,9 @@ public sealed partial class PosViewModel : PageViewModelBase
         CardInputText = string.Empty;
         TransferInputText = string.Empty;
 
-        if (string.Equals(amountKey, "exact", StringComparison.OrdinalIgnoreCase))
-        {
-            CashInputText = ActiveTicket.Total.ToString("0.00", CultureInfo.InvariantCulture);
-            return;
-        }
-
-        CashInputText = amountKey;
+        CashInputText = string.Equals(amountKey, "exact", StringComparison.OrdinalIgnoreCase)
+            ? ActiveTicket.Total.ToString("0.00", CultureInfo.InvariantCulture)
+            : amountKey;
     }
 
     [RelayCommand]
@@ -376,6 +745,61 @@ public sealed partial class PosViewModel : PageViewModelBase
             closePaymentModal: false);
     }
 
+    public bool CloseActiveOverlayIfAny()
+    {
+        if (IsPaymentModalOpen)
+        {
+            CancelPaymentModal();
+            return true;
+        }
+
+        if (IsBulkModalOpen)
+        {
+            CancelBulkModal();
+            return true;
+        }
+
+        if (IsLinePriceModalOpen)
+        {
+            CancelLinePriceModal();
+            return true;
+        }
+
+        if (IsAdjustmentsModalOpen)
+        {
+            CancelAdjustmentsModal();
+            return true;
+        }
+
+        if (IsNotesModalOpen)
+        {
+            CancelNotesModal();
+            return true;
+        }
+
+        if (IsAssignModalOpen)
+        {
+            CancelAssignModal();
+            return true;
+        }
+
+        if (IsSearchDropdownOpen)
+        {
+            IsSearchDropdownOpen = false;
+            return true;
+        }
+
+        return false;
+    }
+
+    public bool HasOpenModal =>
+        IsPaymentModalOpen ||
+        IsBulkModalOpen ||
+        IsLinePriceModalOpen ||
+        IsAdjustmentsModalOpen ||
+        IsNotesModalOpen ||
+        IsAssignModalOpen;
+
     private async Task ExecuteSaleAsync(
         decimal cashAmount,
         decimal cardAmount,
@@ -391,14 +815,23 @@ public sealed partial class PosViewModel : PageViewModelBase
         try
         {
             var items = ActiveTicket.Lines
-                .Select(l => new CompleteSaleItemRequest(l.ProductId, l.Quantity))
+                .Select(l => new CompleteSaleItemRequest(
+                    ProductId: l.ProductId,
+                    Quantity: l.Quantity,
+                    CustomUnitPrice: l.CustomUnitPrice,
+                    DiscountPercent: l.DiscountPercent))
                 .ToList();
 
             var result = await _completeSale.HandleAsync(new CompleteSaleRequest(
                 Items: items,
                 CashAmount: cashAmount,
                 CardAmount: cardAmount,
-                TransferAmount: transferAmount));
+                TransferAmount: transferAmount,
+                TicketDiscountAmount: ActiveTicket.TicketDiscountAmount,
+                TipAmount: ActiveTicket.TipAmount,
+                BankCommissionAmount: ActiveTicket.BankCommissionAmount,
+                CustomerId: ActiveTicket.AssignedCustomer?.Id,
+                Notes: ActiveTicket.Notes));
 
             if (result.IsFailure)
             {
@@ -420,7 +853,6 @@ public sealed partial class PosViewModel : PageViewModelBase
                 IsPaymentModalOpen = false;
             }
 
-            // Close extra tab after sale, or clear if it's the only tab
             if (_session.Tickets.Count > 1)
             {
                 var finishedTab = ActiveTicket;
@@ -440,7 +872,7 @@ public sealed partial class PosViewModel : PageViewModelBase
                 $"Venta {completed.FolioDisplay} registrada · Total: ${completed.Total.ToString("N2", CultureInfo.InvariantCulture)}{changeNote}",
                 isError: false);
 
-            await LoadCatalogAsync();
+            await LoadGroupCatalogAsync();
             FocusSearchRequested?.Invoke(this, EventArgs.Empty);
         }
         finally
@@ -451,6 +883,8 @@ public sealed partial class PosViewModel : PageViewModelBase
 
     private void HandleProductTap(PosProductDto product)
     {
+        IsSearchDropdownOpen = false;
+
         if (ActiveTicket is null)
         {
             return;
@@ -464,6 +898,12 @@ public sealed partial class PosViewModel : PageViewModelBase
 
         ActiveTicket.AddOrIncrement(product, 1m);
         FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void HandleSearchResultTap(PosProductDto product)
+    {
+        ClearSearchSilent();
+        HandleProductTap(product);
     }
 
     private void OpenBulkModal(PosProductDto product, PosCartLine? editingLine)
@@ -532,25 +972,54 @@ public sealed partial class PosViewModel : PageViewModelBase
         }
     }
 
-    private async Task LoadCatalogAsync()
+    private async Task UpdateSearchDropdownAsync(string? query)
+    {
+        var trimmed = query?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            SearchResults.Clear();
+            IsSearchDropdownOpen = false;
+            OnPropertyChanged(nameof(HasSearchResults));
+            return;
+        }
+
+        var catalog = await _getCatalog.HandleAsync(searchText: trimmed, salesGroupId: null);
+        SearchResults.Clear();
+        foreach (var product in catalog.Products.Take(12))
+        {
+            SearchResults.Add(new PosProductCardViewModel(product, HandleSearchResultTap));
+        }
+
+        OnPropertyChanged(nameof(HasSearchResults));
+        IsSearchDropdownOpen = SearchResults.Count > 0;
+    }
+
+    private async Task LoadGroupCatalogAsync()
     {
         IsLoadingCatalog = true;
         try
         {
-            // When searching by text, search across all active products; otherwise filter by selected group
-            var groupFilter = string.IsNullOrWhiteSpace(SearchText) ? _selectedGroupId : null;
-            var catalog = await _getCatalog.HandleAsync(SearchText, groupFilter);
-
-            RebuildGroupChips(catalog.SalesGroups);
-
-            CatalogProducts.Clear();
-            foreach (var product in catalog.Products)
+            // Fetch groups first (if no group is selected yet, default to the first active group e.g. Favoritos)
+            var initial = await _getCatalog.HandleAsync(searchText: null, salesGroupId: _selectedGroupId);
+            if (_selectedGroupId is null && initial.SalesGroups.Count > 0)
             {
-                CatalogProducts.Add(new PosProductCardViewModel(product, HandleProductTap));
+                _selectedGroupId = initial.SalesGroups[0].Id;
+                initial = await _getCatalog.HandleAsync(searchText: null, salesGroupId: _selectedGroupId);
             }
 
-            OnPropertyChanged(nameof(HasCatalogProducts));
-            OnPropertyChanged(nameof(IsCatalogEmpty));
+            RebuildGroupChips(initial.SalesGroups);
+
+            GroupProducts.Clear();
+            if (_selectedGroupId.HasValue)
+            {
+                foreach (var product in initial.Products)
+                {
+                    GroupProducts.Add(new PosProductCardViewModel(product, HandleProductTap));
+                }
+            }
+
+            OnPropertyChanged(nameof(HasGroupProducts));
+            OnPropertyChanged(nameof(IsGroupProductsEmpty));
         }
         finally
         {
@@ -558,23 +1027,21 @@ public sealed partial class PosViewModel : PageViewModelBase
         }
     }
 
-    private void RebuildGroupChips(IReadOnlyList<DinaryPOS.Application.Features.Inventory.GetInventoryLookups.SalesGroupLookupDto> groups)
+    private void RebuildGroupChips(IReadOnlyList<SalesGroupLookupDto> groups)
     {
-        var desiredIds = new List<Guid?> { null };
-        desiredIds.AddRange(groups.Select(g => (Guid?)g.Id));
-
+        var desiredIds = groups.Select(g => g.Id).ToList();
         if (GroupChips.Count == desiredIds.Count &&
             GroupChips.Select(c => c.GroupId).SequenceEqual(desiredIds))
         {
+            foreach (var chip in GroupChips)
+            {
+                chip.IsSelected = chip.GroupId == _selectedGroupId;
+            }
+
             return;
         }
 
         GroupChips.Clear();
-        GroupChips.Add(new PosGroupFilterChip(null, "Todos", SelectGroupChip)
-        {
-            IsSelected = _selectedGroupId is null,
-        });
-
         foreach (var g in groups)
         {
             GroupChips.Add(new PosGroupFilterChip(g.Id, g.Name, SelectGroupChip)
@@ -592,8 +1059,7 @@ public sealed partial class PosViewModel : PageViewModelBase
             c.IsSelected = ReferenceEquals(c, chip);
         }
 
-        ClearSearchSilent();
-        _ = LoadCatalogAsync();
+        _ = LoadGroupCatalogAsync();
     }
 
     private void EnsureAtLeastOneTicket()
@@ -609,7 +1075,8 @@ public sealed partial class PosViewModel : PageViewModelBase
             _session.TakeNextTicketNumber(),
             onSelect: SelectTicket,
             onClose: CloseTicket,
-            onEditLineQuantity: line => OpenBulkModal(line.Product, line));
+            onEditLineQuantity: line => OpenBulkModal(line.Product, line),
+            onEditLinePrice: OpenLinePriceModal);
 
     private void SelectTicket(PosTicketTab tab)
     {
@@ -646,6 +1113,9 @@ public sealed partial class PosViewModel : PageViewModelBase
         _suppressSearchReload = true;
         SearchText = string.Empty;
         _suppressSearchReload = false;
+        SearchResults.Clear();
+        IsSearchDropdownOpen = false;
+        OnPropertyChanged(nameof(HasSearchResults));
     }
 
     private void SetFeedback(string message, bool isError)

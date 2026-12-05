@@ -6,13 +6,20 @@ namespace DinaryPOS.Application.Features.Sales.CompleteSale;
 
 public sealed record CompleteSaleItemRequest(
     Guid ProductId,
-    decimal Quantity);
+    decimal Quantity,
+    decimal? CustomUnitPrice = null,
+    decimal? DiscountPercent = null);
 
 public sealed record CompleteSaleRequest(
     IReadOnlyList<CompleteSaleItemRequest> Items,
     decimal CashAmount,
     decimal CardAmount,
-    decimal TransferAmount);
+    decimal TransferAmount,
+    decimal TicketDiscountAmount = 0m,
+    decimal TipAmount = 0m,
+    decimal BankCommissionAmount = 0m,
+    Guid? CustomerId = null,
+    string? Notes = null);
 
 public sealed record CompletedSaleDto(
     Guid SaleId,
@@ -24,14 +31,17 @@ public sealed record CompletedSaleDto(
 
 public sealed class CompleteSaleHandler
 {
-    private readonly ISaleRepository _repository;
+    private readonly ISaleRepository _saleRepository;
+    private readonly ICustomerRepository _customerRepository;
     private readonly TimeProvider _timeProvider;
 
     public CompleteSaleHandler(
-        ISaleRepository repository,
+        ISaleRepository saleRepository,
+        ICustomerRepository customerRepository,
         TimeProvider timeProvider)
     {
-        _repository = repository;
+        _saleRepository = saleRepository;
+        _customerRepository = customerRepository;
         _timeProvider = timeProvider;
     }
 
@@ -45,21 +55,15 @@ public sealed class CompleteSaleHandler
                 DomainError.Validation("Sale.EmptyItems", "Agrega al menos un producto antes de cobrar."));
         }
 
-        // Consolidate duplicate product lines if any
-        var consolidated = request.Items
-            .GroupBy(i => i.ProductId)
-            .Select(g => (ProductId: g.Key, Quantity: g.Sum(x => x.Quantity)))
-            .ToList();
+        var productIds = request.Items.Select(i => i.ProductId).Distinct().ToList();
+        var productsById = await _saleRepository.GetProductsForSaleAsync(productIds, cancellationToken);
 
-        var productIds = consolidated.Select(c => c.ProductId).ToList();
-        var productsById = await _repository.GetProductsForSaleAsync(productIds, cancellationToken);
+        var drafts = new List<SaleItemDraft>(request.Items.Count);
+        var deductions = new Dictionary<Guid, decimal>();
 
-        var drafts = new List<SaleItemDraft>(consolidated.Count);
-        var deductions = new Dictionary<Guid, decimal>(consolidated.Count);
-
-        foreach (var (productId, quantity) in consolidated)
+        foreach (var item in request.Items)
         {
-            if (!productsById.TryGetValue(productId, out var product))
+            if (!productsById.TryGetValue(item.ProductId, out var product))
             {
                 return Result.Failure<CompletedSaleDto>(
                     DomainError.NotFound(
@@ -67,25 +71,46 @@ public sealed class CompleteSaleHandler
                         "Uno de los productos del ticket ya no existe en el catálogo."));
             }
 
-            var effectivePrice = product.GetEffectiveUnitPrice(quantity);
-            var appliedWholesale = product.HasWholesale && quantity >= product.WholesaleMinQuantity!.Value;
+            decimal effectivePrice;
+            bool appliedWholesale;
+            if (item.CustomUnitPrice.HasValue)
+            {
+                effectivePrice = item.CustomUnitPrice.Value;
+                appliedWholesale = false;
+            }
+            else
+            {
+                effectivePrice = product.GetEffectiveUnitPrice(item.Quantity);
+                appliedWholesale = product.HasWholesale && item.Quantity >= product.WholesaleMinQuantity!.Value;
+            }
 
             drafts.Add(new SaleItemDraft(
                 ProductId: product.Id,
                 ProductName: product.Name,
                 BarcodeSnapshot: product.Barcode,
                 UnitSymbol: product.UnitOfMeasure?.Symbol ?? "pz",
-                Quantity: quantity,
+                Quantity: item.Quantity,
                 UnitPrice: effectivePrice,
                 PurchasePriceSnapshot: product.PurchasePrice,
                 AppliedWholesale: appliedWholesale,
-                TaxRate: product.TaxRate));
+                TaxRate: product.TaxRate,
+                DiscountPercent: item.DiscountPercent));
 
-            deductions[product.Id] = quantity;
+            deductions[product.Id] = deductions.GetValueOrDefault(product.Id) + item.Quantity;
+        }
+
+        string? customerNameSnapshot = null;
+        if (request.CustomerId.HasValue)
+        {
+            var customer = await _customerRepository.GetByIdAsync(request.CustomerId.Value, cancellationToken);
+            if (customer is not null)
+            {
+                customerNameSnapshot = customer.Name;
+            }
         }
 
         var now = _timeProvider.GetUtcNow();
-        var nextFolio = await _repository.GetNextFolioAsync(cancellationToken);
+        var nextFolio = await _saleRepository.GetNextFolioAsync(cancellationToken);
 
         var saleResult = Sale.Create(
             folio: nextFolio,
@@ -93,7 +118,13 @@ public sealed class CompleteSaleHandler
             itemDrafts: drafts,
             cashAmount: request.CashAmount,
             cardAmount: request.CardAmount,
-            transferAmount: request.TransferAmount);
+            transferAmount: request.TransferAmount,
+            ticketDiscountAmount: request.TicketDiscountAmount,
+            tipAmount: request.TipAmount,
+            bankCommissionAmount: request.BankCommissionAmount,
+            customerId: request.CustomerId,
+            customerNameSnapshot: customerNameSnapshot,
+            notes: request.Notes);
 
         if (saleResult.IsFailure)
         {
@@ -101,7 +132,7 @@ public sealed class CompleteSaleHandler
         }
 
         var sale = saleResult.Value;
-        await _repository.SaveSaleAndDeductStockAsync(sale, deductions, now, cancellationToken);
+        await _saleRepository.SaveSaleAndDeductStockAsync(sale, deductions, now, cancellationToken);
 
         return Result.Success(new CompletedSaleDto(
             SaleId: sale.Id,

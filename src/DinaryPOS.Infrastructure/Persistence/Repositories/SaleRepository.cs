@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
+using DinaryPOS.Application.Features.Reports.GetSalesReport;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
 using DinaryPOS.Domain.Inventory;
 using DinaryPOS.Domain.Sales;
@@ -148,6 +149,113 @@ internal sealed class SaleRepository : ISaleRepository
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<SaleReportRowDto>> GetSalesReportAsync(
+        SalesReportFilter filter,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        var rows = await db.Sales
+            .AsNoTracking()
+            .OrderByDescending(s => s.Folio)
+            .Select(s => new SaleReportRowDto(
+                s.Id,
+                s.Folio,
+                $"#{s.Folio:D6}",
+                s.SoldAtUtc,
+                s.CustomerNameSnapshot,
+                s.PaymentMethod,
+                s.Status,
+                s.Subtotal,
+                s.TaxTotal,
+                s.DiscountTotal,
+                s.TipAmount,
+                s.BankCommissionAmount,
+                s.Total,
+                s.TotalProfit,
+                s.Items.Count,
+                s.Notes))
+            .ToListAsync(cancellationToken);
+
+        if (filter.FromUtc.HasValue)
+        {
+            rows = rows.Where(r => r.SoldAtUtc >= filter.FromUtc.Value).ToList();
+        }
+
+        if (filter.ToUtc.HasValue)
+        {
+            rows = rows.Where(r => r.SoldAtUtc <= filter.ToUtc.Value).ToList();
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.SearchText))
+        {
+            var term = NormalizeSearch(filter.SearchText);
+            rows = rows.Where(r =>
+                Matches(r.FolioDisplay, term) ||
+                Matches(r.Folio.ToString(CultureInfo.InvariantCulture), term) ||
+                Matches(r.CustomerName, term) ||
+                Matches(r.Notes, term))
+                .ToList();
+        }
+
+        return rows;
+    }
+
+    public async Task<SaleDetailDto?> GetSaleDetailAsync(
+        Guid saleId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        var sale = await db.Sales
+            .AsNoTracking()
+            .Include(s => s.Items)
+            .FirstOrDefaultAsync(s => s.Id == saleId, cancellationToken);
+
+        if (sale is null)
+        {
+            return null;
+        }
+
+        var items = sale.Items
+            .Select(i => new SaleDetailItemDto(
+                i.ProductName,
+                i.BarcodeSnapshot,
+                i.UnitSymbol,
+                i.Quantity,
+                i.UnitPrice,
+                i.DiscountPercent,
+                i.DiscountAmount,
+                i.TaxRate,
+                i.Subtotal,
+                i.TaxAmount,
+                i.LineTotal,
+                i.Profit))
+            .ToList();
+
+        return new SaleDetailDto(
+            sale.Id,
+            sale.Folio,
+            sale.FolioDisplay,
+            sale.SoldAtUtc,
+            sale.CustomerNameSnapshot,
+            sale.PaymentMethod,
+            sale.Status,
+            sale.Subtotal,
+            sale.TaxTotal,
+            sale.DiscountTotal,
+            sale.TipAmount,
+            sale.BankCommissionAmount,
+            sale.Total,
+            sale.CashAmount,
+            sale.CardAmount,
+            sale.TransferAmount,
+            sale.ChangeAmount,
+            sale.TotalProfit,
+            sale.Notes,
+            items);
     }
 
     private static bool Matches(string? value, string normalizedTerm)

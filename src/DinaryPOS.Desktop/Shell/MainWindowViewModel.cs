@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using DinaryPOS.Desktop.Common;
 using DinaryPOS.Desktop.Features.CashRegister;
 using DinaryPOS.Desktop.Features.Categories;
+using DinaryPOS.Desktop.Features.Dashboard;
 using DinaryPOS.Desktop.Features.Inventory;
 using DinaryPOS.Desktop.Features.Pos;
 using DinaryPOS.Desktop.Features.Reports;
@@ -43,6 +44,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         NavigationItems =
         [
+            new NavigationItem
+            {
+                ModuleKey = "dashboard",
+                Label = "Tablero",
+                IconData = AppIcons.Dashboard,
+                TargetViewModelType = typeof(DashboardViewModel),
+                OnSelected = HandleNavigationItemClick,
+            },
             new NavigationItem
             {
                 ModuleKey = "pos",
@@ -124,10 +133,56 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 [
                     new NavigationItem
                     {
-                        ModuleKey = "reports",
-                        Label = "Reportes generales",
-                        TargetViewModelType = typeof(ReportsViewModel),
+                        ModuleKey = "reports-sales-group",
+                        Label = "Ventas",
                         OnSelected = HandleNavigationItemClick,
+                        Children =
+                        [
+                            new NavigationItem
+                            {
+                                ModuleKey = "reports-sales",
+                                Label = "Ventas",
+                                TargetViewModelType = typeof(SalesReportViewModel),
+                                OnSelected = HandleNavigationItemClick,
+                            },
+                            new NavigationItem
+                            {
+                                ModuleKey = "reports-sales-collections",
+                                Label = "Ventas y cobranza",
+                                TargetViewModelType = typeof(SalesCollectionsReportViewModel),
+                                OnSelected = HandleNavigationItemClick,
+                            },
+                            new NavigationItem
+                            {
+                                ModuleKey = "reports-sales-by-customer",
+                                Label = "Ventas por cliente",
+                                TargetViewModelType = typeof(SalesByCustomerReportViewModel),
+                                OnSelected = HandleNavigationItemClick,
+                            },
+                        ],
+                    },
+                    new NavigationItem
+                    {
+                        ModuleKey = "reports-profit-group",
+                        Label = "Ganancias",
+                        OnSelected = HandleNavigationItemClick,
+                        Children =
+                        [
+                            new NavigationItem
+                            {
+                                ModuleKey = "reports-profit-by-product",
+                                Label = "Por producto",
+                                TargetViewModelType = typeof(ProfitByProductReportViewModel),
+                                OnSelected = HandleNavigationItemClick,
+                            },
+                            new NavigationItem
+                            {
+                                ModuleKey = "reports-profit-by-customer",
+                                Label = "Por cliente",
+                                TargetViewModelType = typeof(ProfitByCustomerReportViewModel),
+                                OnSelected = HandleNavigationItemClick,
+                            },
+                        ],
                     },
                 ],
             },
@@ -148,8 +203,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         _allNodes = NavigationItems.SelectMany(n => n.Flatten()).ToList();
 
-        // Open Inventory by default while it is the primary implemented module
-        SelectLeafItem(_allNodes.First(i => i.ModuleKey == "inventory"));
+        // Open Tablero by default when the application starts
+        SelectLeafItem(_allNodes.First(i => i.ModuleKey == "dashboard"));
     }
 
     public IReadOnlyList<NavigationItem> NavigationItems { get; }

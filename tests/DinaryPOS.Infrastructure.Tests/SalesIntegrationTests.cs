@@ -2,8 +2,10 @@ using DinaryPOS.Application;
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Features.Inventory.GetProductById;
 using DinaryPOS.Application.Features.Inventory.SaveProduct;
+using DinaryPOS.Application.Features.Reports.GetSalesReport;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
+using DinaryPOS.Application.Features.Sales.PosCustomers;
 using DinaryPOS.Infrastructure;
 using DinaryPOS.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -155,5 +157,79 @@ public sealed class SalesIntegrationTests : IAsyncLifetime
         Assert.Equal(38.00m, line1.UnitPrice);
         Assert.Equal(20.00m, line1.Profit);
         Assert.Equal(20.00m, persistedSale1.TotalProfit);
+    }
+
+    [Fact]
+    public async Task CompleteSale_WithCustomerCustomPriceDiscountCommissionAndNotes_ShouldPersistAllFields()
+    {
+        var saveProduct = _services.GetRequiredService<SaveProductHandler>();
+        var customersHandler = _services.GetRequiredService<PosCustomersHandler>();
+        var completeSale = _services.GetRequiredService<CompleteSaleHandler>();
+        var dbFactory = _services.GetRequiredService<IDbContextFactory<DinaryPosDbContext>>();
+
+        var customer = await customersHandler.CreateAsync(new QuickCreateCustomerRequest("Carlos Méndez", "55-2222-3333", null));
+        Assert.True(customer.IsSuccess);
+
+        var dupCustomer = await customersHandler.CreateAsync(new QuickCreateCustomerRequest("carlos mendez", null, null));
+        Assert.True(dupCustomer.IsFailure);
+        Assert.Equal("Customer.Duplicate", dupCustomer.Error.Code);
+
+        var product = await saveProduct.CreateAsync(new SaveProductRequest(
+            Name: "Jabón Zote",
+            Description: null,
+            LocationReference: null,
+            Barcode: null,
+            CurrentStock: 20m,
+            MinStock: null,
+            MaxStock: null,
+            UnitOfMeasureId: Guid.Empty,
+            CategoryId: null,
+            SupplierId: null,
+            PurchasePrice: 12m,
+            SalePrice: 20m,
+            WholesaleMinQuantity: null,
+            WholesalePrice: null,
+            TaxRate: null,
+            SourceImageFilePath: null,
+            RemoveExistingImage: false,
+            SalesGroupIds: []));
+        Assert.True(product.IsSuccess);
+
+        var saleResult = await completeSale.HandleAsync(new CompleteSaleRequest(
+            Items: [new CompleteSaleItemRequest(product.Value, 2m, CustomUnitPrice: 18m, DiscountPercent: 10m)],
+            CashAmount: 40m,
+            CardAmount: 0m,
+            TransferAmount: 0m,
+            TicketDiscountAmount: 2m,
+            TipAmount: 3m,
+            BankCommissionAmount: 1.50m,
+            CustomerId: customer.Value.Id,
+            Notes: "Cliente frecuente"));
+
+        Assert.True(saleResult.IsSuccess);
+        // 2 * $18 = $36 - 10% ($3.60) = $32.40 - $2 ticket discount + $3 tip + $1.50 comm = $34.90
+        Assert.Equal(34.90m, saleResult.Value.Total);
+        Assert.Equal(5.10m, saleResult.Value.ChangeAmount);
+
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var saved = await db.Sales.Include(s => s.Items).SingleAsync(s => s.Id == saleResult.Value.SaleId);
+        Assert.Equal(customer.Value.Id, saved.CustomerId);
+        Assert.Equal("Carlos Méndez", saved.CustomerNameSnapshot);
+        Assert.Equal("Cliente frecuente", saved.Notes);
+        Assert.Equal(5.60m, saved.DiscountTotal);
+        Assert.Equal(1.50m, saved.BankCommissionAmount);
+        Assert.Equal(3.00m, saved.TipAmount);
+
+        // Verify Sales Report query + Detail query
+        var reportHandler = _services.GetRequiredService<GetSalesReportHandler>();
+        var reportRows = await reportHandler.HandleAsync(new SalesReportFilter(SearchText: "Carlos"));
+        var row = Assert.Single(reportRows);
+        Assert.Equal(34.90m, row.Total);
+        Assert.Equal("Carlos Méndez", row.CustomerName);
+
+        var detail = await reportHandler.GetDetailAsync(row.Id);
+        Assert.NotNull(detail);
+        Assert.Single(detail.Items);
+        Assert.Equal("Jabón Zote", detail.Items[0].ProductName);
     }
 }

@@ -1,5 +1,6 @@
 using DinaryPOS.Desktop.Features.CashRegister;
 using DinaryPOS.Desktop.Features.Categories;
+using DinaryPOS.Desktop.Features.Dashboard;
 using DinaryPOS.Desktop.Features.Inventory;
 using DinaryPOS.Desktop.Features.Pos;
 using DinaryPOS.Desktop.Features.Reports;
@@ -25,14 +26,20 @@ public static class DependencyInjection
         services.AddSingleton<MainWindow>();
 
         // Feature ViewModels
+        services.AddTransient<DashboardViewModel>();
         services.AddSingleton<PosSessionState>();
-        services.AddTransient<PosViewModel>();
+        services.AddSingleton<PosViewModel>();
         services.AddTransient<InventoryViewModel>();
         services.AddTransient<CategoriesViewModel>();
         services.AddTransient<SuppliersViewModel>();
         services.AddTransient<SalesGroupsViewModel>();
         services.AddTransient<CashRegisterViewModel>();
         services.AddTransient<ReportsViewModel>();
+        services.AddTransient<SalesReportViewModel>();
+        services.AddTransient<SalesCollectionsReportViewModel>();
+        services.AddTransient<SalesByCustomerReportViewModel>();
+        services.AddTransient<ProfitByProductReportViewModel>();
+        services.AddTransient<ProfitByCustomerReportViewModel>();
         services.AddTransient<ToolsViewModel>();
         services.AddTransient<SettingsViewModel>();
 

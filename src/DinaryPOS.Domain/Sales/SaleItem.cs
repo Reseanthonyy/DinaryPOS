@@ -25,6 +25,10 @@ public sealed class SaleItem : Entity
 
     public decimal UnitPrice { get; private set; }
 
+    public decimal? DiscountPercent { get; private set; }
+
+    public decimal DiscountAmount { get; private set; }
+
     public decimal? PurchasePriceSnapshot { get; private set; }
 
     public bool AppliedWholesale { get; private set; }
@@ -70,9 +74,24 @@ public sealed class SaleItem : Entity
                 DomainError.Validation("SaleItem.InvalidPrice", "El precio unitario no puede ser negativo."));
         }
 
+        if (draft.DiscountPercent is < 0m or > 100m)
+        {
+            return Result.Failure<SaleItem>(
+                DomainError.Validation("SaleItem.InvalidDiscount", "El descuento porcentual debe estar entre 0 y 100."));
+        }
+
         var normalizedQty = Math.Round(draft.Quantity, 4, MidpointRounding.AwayFromZero);
         var normalizedUnitPrice = RoundCurrency(draft.UnitPrice);
-        var subtotal = RoundCurrency(normalizedQty * normalizedUnitPrice);
+        var grossSubtotal = RoundCurrency(normalizedQty * normalizedUnitPrice);
+
+        var discountPercent = draft.DiscountPercent is > 0m
+            ? Math.Round(draft.DiscountPercent.Value, 2, MidpointRounding.AwayFromZero)
+            : (decimal?)null;
+        var discountAmount = discountPercent.HasValue
+            ? RoundCurrency(grossSubtotal * (discountPercent.Value / 100m))
+            : 0m;
+        var subtotal = RoundCurrency(Math.Max(0m, grossSubtotal - discountAmount));
+
         var taxRate = draft.TaxRate is > 0m
             ? Math.Round(draft.TaxRate.Value, 2, MidpointRounding.AwayFromZero)
             : (decimal?)null;
@@ -98,6 +117,8 @@ public sealed class SaleItem : Entity
             UnitSymbol = string.IsNullOrWhiteSpace(draft.UnitSymbol) ? "pz" : draft.UnitSymbol.Trim(),
             Quantity = normalizedQty,
             UnitPrice = normalizedUnitPrice,
+            DiscountPercent = discountPercent,
+            DiscountAmount = discountAmount,
             PurchasePriceSnapshot = purchaseSnapshot,
             AppliedWholesale = draft.AppliedWholesale,
             TaxRate = taxRate,
@@ -123,4 +144,5 @@ public sealed record SaleItemDraft(
     decimal UnitPrice,
     decimal? PurchasePriceSnapshot,
     bool AppliedWholesale,
-    decimal? TaxRate);
+    decimal? TaxRate,
+    decimal? DiscountPercent = null);

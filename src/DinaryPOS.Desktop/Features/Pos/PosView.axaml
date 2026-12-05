@@ -46,7 +46,7 @@
                               Height="24"
                               Margin="0,0,3,0"
                               Command="{Binding CloseCommand}"
-                              ToolTip.Tip="Cerrar o limpiar ticket">
+                              ToolTip.Tip="Cerrar ticket">
                         <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
                                   Width="10"
                                   Height="10" />
@@ -80,8 +80,12 @@
                 Content="Acciones ▾">
           <Button.Flyout>
             <MenuFlyout Placement="BottomEdgeAlignedRight">
-              <MenuItem Header="Limpiar ticket actual"
-                        Command="{Binding ClearActiveTicketCommand}" />
+              <MenuItem Header="Descuentos, propinas y comisiones"
+                        Command="{Binding OpenAdjustmentsModalCommand}" />
+              <MenuItem Header="Clientes, vendedores y mesas"
+                        Command="{Binding OpenAssignModalCommand}" />
+              <MenuItem Header="Comentarios en ticket"
+                        Command="{Binding OpenNotesModalCommand}" />
               <Separator />
               <MenuItem Header="Agregar efectivo a caja (próximamente)"
                         IsEnabled="False" />
@@ -121,8 +125,8 @@
         </Grid>
       </Border>
 
-      <!-- Main Split: Left Ticket (46%) | Right Quick Catalog (54%) -->
-      <Grid ColumnDefinitions="4.6*,14,5.4*">
+      <!-- Main Split: Left Ticket (50%) | Right Search Dropdown + Sales Groups (50%) -->
+      <Grid ColumnDefinitions="5*,14,5*">
 
         <!-- LEFT PANEL: Active Ticket -->
         <Border Grid.Column="0"
@@ -132,23 +136,51 @@
           <DockPanel LastChildFill="True"
                      x:DataType="vm:PosTicketTab">
 
-            <!-- Ticket Header -->
+            <!-- Ticket Header with Trash Clear Button -->
             <Border DockPanel.Dock="Top"
                     Background="{DynamicResource SurfaceMutedBrush}"
                     BorderBrush="{DynamicResource BorderSubtleBrush}"
                     BorderThickness="0,0,0,1"
-                    Padding="14,10">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Grid.Column="0"
-                           Text="{Binding Title}"
-                           FontSize="14"
-                           FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimaryBrush}" />
-                <TextBlock Grid.Column="1"
-                           Text="{Binding ItemsCountText}"
-                           FontSize="12"
-                           Foreground="{DynamicResource TextMutedBrush}"
-                           VerticalAlignment="Center" />
+                    Padding="14,8">
+              <Grid ColumnDefinitions="*,Auto,Auto">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Title}"
+                             FontSize="14"
+                             FontWeight="SemiBold"
+                             Foreground="{DynamicResource TextPrimaryBrush}"
+                             VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding ItemsCountText}"
+                             FontSize="12"
+                             Foreground="{DynamicResource TextMutedBrush}"
+                             VerticalAlignment="Center" />
+                </StackPanel>
+
+                <!-- Customer badge if assigned -->
+                <Border Grid.Column="1"
+                        IsVisible="{Binding HasCustomer}"
+                        CornerRadius="4"
+                        Padding="7,2"
+                        Margin="0,0,8,0"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource AccentSoftBrush}">
+                  <TextBlock Text="{Binding CustomerDisplay}"
+                             FontSize="11.5"
+                             FontWeight="SemiBold"
+                             Foreground="{DynamicResource AccentForegroundBrush}" />
+                </Border>
+
+                <!-- Trash button to clear all items from ticket -->
+                <Button Grid.Column="2"
+                        Classes="icon-btn-danger"
+                        Width="30"
+                        Height="30"
+                        IsEnabled="{Binding HasLines}"
+                        Command="{Binding $parent[UserControl].((vm:PosViewModel)DataContext).ClearActiveTicketCommand}"
+                        ToolTip.Tip="Vaciar todos los productos del ticket">
+                  <PathIcon Data="{Binding Source={x:Static common:AppIcons.Delete}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                            Width="14"
+                            Height="14" />
+                </Button>
               </Grid>
             </Border>
 
@@ -157,11 +189,11 @@
                     BorderBrush="{DynamicResource BorderSubtleBrush}"
                     BorderThickness="0,0,0,1"
                     Padding="12,7">
-              <Grid ColumnDefinitions="110,*,74,80,30">
+              <Grid ColumnDefinitions="106,*,96,86,28">
                 <TextBlock Grid.Column="0" Classes="table-header" Text="CANT." />
-                <TextBlock Grid.Column="1" Classes="table-header" Text="PRODUCTO" />
-                <TextBlock Grid.Column="2" Classes="table-header" Text="P. UNIT" TextAlignment="Right" />
-                <TextBlock Grid.Column="3" Classes="table-header" Text="IMPORTE" TextAlignment="Right" Margin="0,0,6,0" />
+                <TextBlock Grid.Column="1" Classes="table-header" Text="DESCRIPCIÓN" />
+                <TextBlock Grid.Column="2" Classes="table-header" Text="P. UNIT" TextAlignment="Right" Margin="0,0,26,0" />
+                <TextBlock Grid.Column="3" Classes="table-header" Text="P. c/IVA" TextAlignment="Right" Margin="0,0,4,0" />
                 <TextBlock Grid.Column="4" />
               </Grid>
             </Border>
@@ -171,16 +203,42 @@
                     Background="{DynamicResource SurfaceMutedBrush}"
                     BorderBrush="{DynamicResource BorderSubtleBrush}"
                     BorderThickness="0,1,0,0"
-                    Padding="16,14">
-              <StackPanel Spacing="10">
-                <StackPanel Spacing="4">
+                    Padding="16,12">
+              <StackPanel Spacing="8">
+                <!-- Attached comment preview -->
+                <Border IsVisible="{Binding HasNotes}"
+                        CornerRadius="4"
+                        Padding="8,5"
+                        Background="{DynamicResource CardBackgroundBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        BorderThickness="1">
+                  <TextBlock Text="{Binding Notes, StringFormat='Nota: {0}'}"
+                             FontSize="11.5"
+                             Foreground="{DynamicResource TextSecondaryBrush}"
+                             TextTrimming="CharacterEllipsis" />
+                </Border>
+
+                <!-- Full Breakdown: Subtotal, IVA, Descuento, Propina (if >0), Comisión bancaria -->
+                <StackPanel Spacing="3">
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="Subtotal" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" />
-                    <TextBlock Grid.Column="1" Text="{Binding SubtotalText}" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="Subtotal" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBlock Grid.Column="1" Text="{Binding SubtotalText}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
                   </Grid>
-                  <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasTax}">
-                    <TextBlock Text="IVA" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" />
-                    <TextBlock Grid.Column="1" Text="{Binding TaxTotalText}" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" />
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="IVA" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBlock Grid.Column="1" Text="{Binding TaxTotalText}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Descuento" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBlock Grid.Column="1" Text="{Binding DiscountTotalText}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasTip}">
+                    <TextBlock Text="Propina" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBlock Grid.Column="1" Text="{Binding TipAmountText}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Comisión bancaria" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBlock Grid.Column="1" Text="{Binding BankCommissionText}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
                   </Grid>
                   <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
                     <TextBlock Text="TOTAL"
@@ -200,7 +258,7 @@
                 <Grid ColumnDefinitions="*,10,1.25*" Margin="0,2,0,0">
                   <Button Grid.Column="0"
                           Classes="secondary"
-                          Height="42"
+                          Height="40"
                           IsEnabled="{Binding HasLines}"
                           Command="{Binding $parent[UserControl].((vm:PosViewModel)DataContext).QuickPayCommand}"
                           ToolTip.Tip="Registrar venta en efectivo exacto sin diálogo (F11)">
@@ -212,7 +270,7 @@
 
                   <Button Grid.Column="2"
                           Classes="primary"
-                          Height="42"
+                          Height="40"
                           IsEnabled="{Binding HasLines}"
                           Command="{Binding $parent[UserControl].((vm:PosViewModel)DataContext).OpenPaymentModalCommand}"
                           ToolTip.Tip="Abrir cobro con cambio y métodos de pago (F12)">
@@ -225,35 +283,17 @@
               </StackPanel>
             </Border>
 
-            <!-- Empty Ticket State -->
-            <Grid IsVisible="{Binding IsEmpty}" Margin="24">
-              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
-                <TextBlock Text="Ticket vacío"
-                           FontSize="15"
-                           FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimaryBrush}"
-                           HorizontalAlignment="Center" />
-                <TextBlock Text="Escanea un código de barras o toca un producto del panel derecho."
-                           FontSize="12.5"
-                           Foreground="{DynamicResource TextMutedBrush}"
-                           TextWrapping="Wrap"
-                           TextAlignment="Center"
-                           MaxWidth="280" />
-              </StackPanel>
-            </Grid>
-
             <!-- Ticket Lines -->
-            <ScrollViewer IsVisible="{Binding HasLines}"
-                          VerticalScrollBarVisibility="Auto">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
               <ItemsControl ItemsSource="{Binding Lines}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:PosCartLine">
                     <Border Classes="table-row" Padding="12,8">
-                      <Grid ColumnDefinitions="110,*,74,80,30">
+                      <Grid ColumnDefinitions="106,*,96,86,28">
                         <!-- Quantity Stepper + Click to Edit -->
                         <StackPanel Grid.Column="0"
                                     Orientation="Horizontal"
-                                    Spacing="2"
+                                    Spacing="1"
                                     VerticalAlignment="Center">
                           <Button Classes="icon-btn"
                                   Width="24"
@@ -263,7 +303,7 @@
                                   FontWeight="Bold" />
                           <Button Classes="subtle-btn"
                                   MinHeight="24"
-                                  Padding="5,2"
+                                  Padding="4,2"
                                   Command="{Binding EditQuantityCommand}"
                                   ToolTip.Tip="Editar cantidad o calcular por importe">
                             <TextBlock Text="{Binding QuantityText}"
@@ -279,43 +319,75 @@
                                   FontWeight="Bold" />
                         </StackPanel>
 
-                        <!-- Product Name -->
+                        <!-- Description -->
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="4,0,6,0" Spacing="1">
                           <TextBlock Text="{Binding Name}"
                                      FontSize="12.5"
                                      FontWeight="Medium"
                                      Foreground="{DynamicResource TextPrimaryBrush}"
                                      TextTrimming="CharacterEllipsis" />
-                          <TextBlock IsVisible="{Binding AppliedWholesale}"
-                                     Text="Precio mayoreo"
-                                     FontSize="10.5"
-                                     FontWeight="SemiBold"
-                                     Foreground="{DynamicResource AccentForegroundBrush}" />
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock IsVisible="{Binding AppliedWholesale}"
+                                       Text="Mayoreo"
+                                       FontSize="10.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AccentForegroundBrush}" />
+                            <TextBlock IsVisible="{Binding HasCustomPrice}"
+                                       Text="Precio editado"
+                                       FontSize="10.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AccentForegroundBrush}" />
+                            <TextBlock IsVisible="{Binding HasLineDiscount}"
+                                       Text="{Binding LineDiscountBadgeText}"
+                                       FontSize="10.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource WarningTextBrush}" />
+                          </StackPanel>
                         </StackPanel>
 
-                        <!-- Unit Price -->
-                        <TextBlock Grid.Column="2"
-                                   Text="{Binding UnitPriceText}"
-                                   FontSize="12.5"
-                                   Foreground="{DynamicResource TextSecondaryBrush}"
-                                   TextAlignment="Right"
-                                   VerticalAlignment="Center" />
+                        <!-- Unit Price + Pencil (single clickable target) -->
+                        <Button Grid.Column="2"
+                                Classes="subtle-btn"
+                                MinHeight="26"
+                                Padding="6,2"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Command="{Binding EditPriceCommand}"
+                                ToolTip.Tip="Editar precio unitario o descuento %">
+                          <StackPanel Orientation="Horizontal"
+                                      Spacing="5"
+                                      VerticalAlignment="Center">
+                            <TextBlock Text="{Binding UnitPriceText}"
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center" />
+                            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Edit}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                      Width="11"
+                                      Height="11"
+                                      Foreground="{DynamicResource TextMutedBrush}"
+                                      VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Button>
 
-                        <!-- Line Total -->
-                        <TextBlock Grid.Column="3"
-                                   Text="{Binding LineTotalText}"
-                                   FontSize="13"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}"
-                                   TextAlignment="Right"
-                                   VerticalAlignment="Center"
-                                   Margin="0,0,6,0" />
+                        <!-- Price with IVA (Line Total) -->
+                        <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,4,0">
+                          <TextBlock Text="{Binding LineTotalText}"
+                                     FontSize="13"
+                                     FontWeight="SemiBold"
+                                     Foreground="{DynamicResource TextPrimaryBrush}"
+                                     TextAlignment="Right" />
+                          <TextBlock IsVisible="{Binding HasTax}"
+                                     Text="{Binding TaxDetailText}"
+                                     FontSize="10"
+                                     Foreground="{DynamicResource TextMutedBrush}"
+                                     TextAlignment="Right" />
+                        </StackPanel>
 
                         <!-- Remove -->
                         <Button Grid.Column="4"
                                 Classes="icon-btn-danger"
-                                Width="26"
-                                Height="26"
+                                Width="24"
+                                Height="24"
                                 Command="{Binding RemoveCommand}"
                                 ToolTip.Tip="Quitar del ticket">
                           <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
@@ -331,14 +403,15 @@
           </DockPanel>
         </Border>
 
-        <!-- RIGHT PANEL: Search + Sales Groups + Quick-Tap Product Grid -->
-        <DockPanel Grid.Column="2" LastChildFill="True">
+        <!-- RIGHT PANEL: Autocomplete Search Dropdown + Assigned Sales Groups Only -->
+        <Grid Grid.Column="2" RowDefinitions="Auto,*">
+
           <!-- Barcode / Name Search Box -->
           <TextBox x:Name="PosSearchBox"
-                   DockPanel.Dock="Top"
+                   Grid.Row="0"
                    Classes="fluent-input"
                    Text="{Binding SearchText}"
-                   PlaceholderText="Escanear código de barras o buscar producto... (F2)"
+                   PlaceholderText="Escanear código de barras o escribir nombre del producto... (F2)"
                    Height="38"
                    FontSize="13.5"
                    Margin="0,0,0,10">
@@ -351,131 +424,184 @@
             </TextBox.InnerLeftContent>
           </TextBox>
 
-          <!-- Sales Group Chips -->
-          <ScrollViewer DockPanel.Dock="Top"
-                        HorizontalScrollBarVisibility="Auto"
-                        VerticalScrollBarVisibility="Disabled"
-                        Margin="0,0,0,10">
-            <ItemsControl ItemsSource="{Binding GroupChips}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <StackPanel Orientation="Horizontal" Spacing="6" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:PosGroupFilterChip">
-                  <Button Classes="filter-chip"
-                          Classes.active="{Binding IsSelected}"
-                          Command="{Binding SelectCommand}"
-                          Content="{Binding Name}" />
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
-
-          <!-- Product Quick Grid -->
-          <Border Classes="card" Padding="12" ClipToBounds="True">
-            <Grid>
-              <Grid IsVisible="{Binding IsCatalogEmpty}" Margin="24">
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
-                  <TextBlock Text="Sin productos coincidentes"
-                             FontSize="14.5"
-                             FontWeight="SemiBold"
-                             Foreground="{DynamicResource TextPrimaryBrush}"
-                             HorizontalAlignment="Center" />
-                  <TextBlock Text="Agrega productos en Directorios / Productos o cambia el filtro."
-                             FontSize="12.5"
-                             Foreground="{DynamicResource TextMutedBrush}"
-                             TextAlignment="Center" />
-                </StackPanel>
-              </Grid>
-
-              <ScrollViewer IsVisible="{Binding HasCatalogProducts}"
-                            VerticalScrollBarVisibility="Auto">
-                <ItemsControl ItemsSource="{Binding CatalogProducts}">
+          <!-- Below Search: Sales Groups Grid + Floating Search Dropdown Overlay -->
+          <Grid Grid.Row="1">
+            <DockPanel LastChildFill="True">
+              <!-- Sales Group Chips (Assigned Groups Only) -->
+              <ScrollViewer DockPanel.Dock="Top"
+                            HorizontalScrollBarVisibility="Auto"
+                            VerticalScrollBarVisibility="Disabled"
+                            Margin="0,0,0,10">
+                <ItemsControl ItemsSource="{Binding GroupChips}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                      <WrapPanel Orientation="Horizontal" />
+                      <StackPanel Orientation="Horizontal" Spacing="6" />
                     </ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:PosProductCardViewModel">
-                      <Button Classes="secondary"
-                              Width="148"
-                              Height="104"
-                              Margin="0,0,8,8"
-                              Padding="10"
-                              HorizontalContentAlignment="Stretch"
-                              VerticalContentAlignment="Stretch"
-                              Command="{Binding TapCommand}">
-                        <DockPanel LastChildFill="True">
-                          <!-- Price + Unit Badge at bottom -->
-                          <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,6,0,0">
-                            <TextBlock Grid.Column="0"
-                                       Text="{Binding PriceText}"
-                                       FontSize="14"
-                                       FontWeight="Bold"
-                                       Foreground="{DynamicResource AccentForegroundBrush}"
-                                       VerticalAlignment="Center" />
-                            <Border Grid.Column="1"
-                                    CornerRadius="4"
-                                    Padding="5,1"
-                                    Background="{DynamicResource TagBackgroundBrush}">
-                              <TextBlock Text="{Binding UnitBadgeText}"
-                                         FontSize="10.5"
-                                         FontWeight="SemiBold"
-                                         Foreground="{DynamicResource TagForegroundBrush}" />
-                            </Border>
-                          </Grid>
+                    <DataTemplate x:DataType="vm:PosGroupFilterChip">
+                      <Button Classes="filter-chip"
+                              Classes.active="{Binding IsSelected}"
+                              Command="{Binding SelectCommand}"
+                              Content="{Binding Name}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
 
-                          <!-- Thumbnail + Product Name -->
-                          <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Top">
-                            <Border Grid.Column="0"
-                                    Width="28"
-                                    Height="28"
-                                    CornerRadius="5"
-                                    Background="{DynamicResource SurfaceMutedBrush}"
-                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                    BorderThickness="1"
-                                    ClipToBounds="True"
-                                    Margin="0,0,8,0"
-                                    VerticalAlignment="Top">
-                              <Grid>
-                                <TextBlock Text="{Binding Initial}"
-                                           IsVisible="{Binding ShowFallbackInitial}"
-                                           FontSize="12"
+              <!-- Assigned Group Product Cards -->
+              <Border Classes="card" Padding="12" ClipToBounds="True">
+                <Grid>
+                  <Grid IsVisible="{Binding IsGroupProductsEmpty}" Margin="24">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6" MaxWidth="320">
+                      <TextBlock Text="Sin productos en este grupo"
+                                 FontSize="14.5"
+                                 FontWeight="SemiBold"
+                                 Foreground="{DynamicResource TextPrimaryBrush}"
+                                 HorizontalAlignment="Center" />
+                      <TextBlock Text="Asigna productos a este grupo desde Directorios / Productos para tener accesos rápidos aquí, o búscalos arriba."
+                                 FontSize="12.5"
+                                 Foreground="{DynamicResource TextMutedBrush}"
+                                 TextWrapping="Wrap"
+                                 TextAlignment="Center" />
+                    </StackPanel>
+                  </Grid>
+
+                  <ScrollViewer IsVisible="{Binding HasGroupProducts}"
+                                VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding GroupProducts}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PosProductCardViewModel">
+                          <Button Classes="secondary"
+                                  Width="148"
+                                  Height="100"
+                                  Margin="0,0,8,8"
+                                  Padding="10"
+                                  HorizontalContentAlignment="Stretch"
+                                  VerticalContentAlignment="Stretch"
+                                  Command="{Binding TapCommand}">
+                            <DockPanel LastChildFill="True">
+                              <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+                                <TextBlock Grid.Column="0"
+                                           Text="{Binding PriceText}"
+                                           FontSize="14"
                                            FontWeight="Bold"
-                                           Foreground="{DynamicResource TextSecondaryBrush}"
-                                           HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource AccentForegroundBrush}"
                                            VerticalAlignment="Center" />
-                                <Image Source="{Binding ImageAbsolutePath, Converter={x:Static common:FilePathToBitmapConverter.Instance}}"
-                                       IsVisible="{Binding HasImage}"
-                                       Stretch="UniformToFill" />
+                                <Border Grid.Column="1"
+                                        CornerRadius="4"
+                                        Padding="5,1"
+                                        Background="{DynamicResource TagBackgroundBrush}">
+                                  <TextBlock Text="{Binding UnitBadgeText}"
+                                             FontSize="10.5"
+                                             FontWeight="SemiBold"
+                                             Foreground="{DynamicResource TagForegroundBrush}" />
+                                </Border>
                               </Grid>
-                            </Border>
 
-                            <TextBlock Grid.Column="1"
-                                       Text="{Binding Name}"
-                                       FontSize="12.5"
+                              <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Top">
+                                <Border Grid.Column="0"
+                                        Width="28"
+                                        Height="28"
+                                        CornerRadius="5"
+                                        Background="{DynamicResource SurfaceMutedBrush}"
+                                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                        BorderThickness="1"
+                                        ClipToBounds="True"
+                                        Margin="0,0,8,0"
+                                        VerticalAlignment="Top">
+                                  <Grid>
+                                    <TextBlock Text="{Binding Initial}"
+                                               IsVisible="{Binding ShowFallbackInitial}"
+                                               FontSize="12"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" />
+                                    <Image Source="{Binding ImageAbsolutePath, Converter={x:Static common:FilePathToBitmapConverter.Instance}}"
+                                           IsVisible="{Binding HasImage}"
+                                           Stretch="UniformToFill" />
+                                  </Grid>
+                                </Border>
+
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding Name}"
+                                           FontSize="12.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                           TextWrapping="Wrap"
+                                           MaxLines="2"
+                                           TextTrimming="CharacterEllipsis" />
+                              </Grid>
+                            </DockPanel>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </Grid>
+              </Border>
+            </DockPanel>
+
+            <!-- Floating Autocomplete Dropdown Results directly below Search TextBox -->
+            <Border IsVisible="{Binding IsSearchDropdownOpen}"
+                    Classes="card"
+                    VerticalAlignment="Top"
+                    MaxHeight="340"
+                    Margin="0,-6,0,0"
+                    ZIndex="20"
+                    BorderBrush="{DynamicResource BorderStrongBrush}"
+                    ClipToBounds="True">
+              <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding SearchResults}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PosProductCardViewModel">
+                      <Button Classes="subtle-btn"
+                              HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="Stretch"
+                              Padding="12,8"
+                              CornerRadius="0"
+                              Command="{Binding TapCommand}">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <StackPanel Grid.Column="0" Spacing="1" Margin="0,0,10,0">
+                            <TextBlock Text="{Binding Name}"
+                                       FontSize="13"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimaryBrush}"
-                                       TextWrapping="Wrap"
-                                       MaxLines="2"
                                        TextTrimming="CharacterEllipsis" />
-                          </Grid>
-                        </DockPanel>
+                            <TextBlock IsVisible="{Binding HasBarcode}"
+                                       Text="{Binding Barcode}"
+                                       FontSize="11"
+                                       Foreground="{DynamicResource TextMutedBrush}" />
+                          </StackPanel>
+                          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding PriceText}"
+                                       FontSize="13.5"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource AccentForegroundBrush}" />
+                            <TextBlock Text="{Binding UnitBadgeText}"
+                                       FontSize="11"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Grid>
                       </Button>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
               </ScrollViewer>
-            </Grid>
-          </Border>
-        </DockPanel>
+            </Border>
+          </Grid>
+        </Grid>
       </Grid>
     </DockPanel>
 
-    <!-- BULK QUANTITY / AMOUNT CALCULATOR MODAL ("Calcular cantidad por precio") -->
+    <!-- 1. BULK QUANTITY / AMOUNT CALCULATOR MODAL -->
     <Grid IsVisible="{Binding IsBulkModalOpen}"
           Background="{DynamicResource OverlayBackdropBrush}">
       <Border Classes="card"
@@ -535,13 +661,298 @@
 
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
             <Button Classes="secondary" Content="Cancelar" Command="{Binding CancelBulkModalCommand}" />
-            <Button Classes="primary" Content="Agregar al ticket" Command="{Binding ConfirmBulkModalCommand}" />
+            <Button Classes="primary" Content="Aplicar" Command="{Binding ConfirmBulkModalCommand}" />
           </StackPanel>
         </StackPanel>
       </Border>
     </Grid>
 
-    <!-- PAYMENT MODAL ("Pago") -->
+    <!-- 2. LINE PRICE / DISCOUNT % MODAL (Pencil on P. Unit) -->
+    <Grid IsVisible="{Binding IsLinePriceModalOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Classes="card"
+              Width="380"
+              Padding="22"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="2">
+            <TextBlock Text="{Binding LinePriceProductName}"
+                       FontSize="16"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextPrimaryBrush}"
+                       TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding LinePriceOriginalText}"
+                       FontSize="12"
+                       Foreground="{DynamicResource TextMutedBrush}" />
+          </StackPanel>
+
+          <StackPanel>
+            <TextBlock Classes="field-label" Text="Nuevo precio unitario ($)" />
+            <TextBox x:Name="LinePriceInputBox"
+                     Classes="fluent-input"
+                     Text="{Binding LineNewUnitPriceText}"
+                     PlaceholderText="0.00" />
+          </StackPanel>
+
+          <StackPanel>
+            <TextBlock Classes="field-label" Text="Descuento porcentual (%)" />
+            <TextBox Classes="fluent-input"
+                     Text="{Binding LineDiscountPercentText}"
+                     PlaceholderText="Ej. 10 (opcional)" />
+          </StackPanel>
+
+          <Border IsVisible="{Binding HasLinePriceError}"
+                  CornerRadius="4"
+                  Padding="10,7"
+                  Background="{DynamicResource DangerSoftBrush}">
+            <TextBlock Text="{Binding LinePriceError}"
+                       FontSize="12"
+                       Foreground="{DynamicResource DangerTextBrush}"
+                       TextWrapping="Wrap" />
+          </Border>
+
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Classes="secondary" Content="Cancelar" Command="{Binding CancelLinePriceModalCommand}" />
+            <Button Classes="primary" Content="Aplicar cambios" Command="{Binding ConfirmLinePriceModalCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- 3. TICKET ADJUSTMENTS MODAL ("Descuentos, propinas y comisiones") -->
+    <Grid IsVisible="{Binding IsAdjustmentsModalOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Classes="card"
+              Width="420"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <TextBlock Text="Descuentos, propinas y comisiones"
+                     FontSize="16"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource TextPrimaryBrush}" />
+
+          <!-- Ticket Discount -->
+          <StackPanel Spacing="6">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="field-label" Text="Descuento al ticket" VerticalAlignment="Center" Margin="0" />
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                <Button Classes="filter-chip" Classes.active="{Binding IsTicketDiscountFixedMode}" Padding="8,2" MinHeight="24" Content="$" Command="{Binding SetTicketDiscountModeCommand}" CommandParameter="fixed" />
+                <Button Classes="filter-chip" Classes.active="{Binding TicketDiscountIsPercent}" Padding="8,2" MinHeight="24" Content="%" Command="{Binding SetTicketDiscountModeCommand}" CommandParameter="pct" />
+              </StackPanel>
+            </Grid>
+            <TextBox Classes="fluent-input" Text="{Binding TicketDiscountInputText}" PlaceholderText="0.00" />
+          </StackPanel>
+
+          <!-- Tip -->
+          <StackPanel>
+            <TextBlock Classes="field-label" Text="Propina ($)" />
+            <TextBox Classes="fluent-input" Text="{Binding TipInputText}" PlaceholderText="0.00" />
+          </StackPanel>
+
+          <!-- Bank Commission -->
+          <StackPanel Spacing="6">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="field-label" Text="Comisión bancaria" VerticalAlignment="Center" Margin="0" />
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                <Button Classes="filter-chip" Classes.active="{Binding IsCommissionFixedMode}" Padding="8,2" MinHeight="24" Content="$" Command="{Binding SetCommissionModeCommand}" CommandParameter="fixed" />
+                <Button Classes="filter-chip" Classes.active="{Binding CommissionIsPercent}" Padding="8,2" MinHeight="24" Content="%" Command="{Binding SetCommissionModeCommand}" CommandParameter="pct" />
+              </StackPanel>
+            </Grid>
+            <TextBox Classes="fluent-input" Text="{Binding CommissionInputText}" PlaceholderText="0.00" />
+          </StackPanel>
+
+          <Border IsVisible="{Binding HasAdjustmentsError}"
+                  CornerRadius="4"
+                  Padding="10,7"
+                  Background="{DynamicResource DangerSoftBrush}">
+            <TextBlock Text="{Binding AdjustmentsError}"
+                       FontSize="12"
+                       Foreground="{DynamicResource DangerTextBrush}"
+                       TextWrapping="Wrap" />
+          </Border>
+
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Classes="secondary" Content="Cancelar" Command="{Binding CancelAdjustmentsModalCommand}" />
+            <Button Classes="primary" Content="Aplicar al ticket" Command="{Binding ConfirmAdjustmentsModalCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- 4. TICKET NOTES MODAL ("Comentarios en ticket") -->
+    <Grid IsVisible="{Binding IsNotesModalOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Classes="card"
+              Width="420"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <TextBlock Text="Comentarios en ticket"
+                     FontSize="16"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource TextPrimaryBrush}" />
+
+          <TextBox Classes="fluent-input"
+                   Text="{Binding TicketNotesInput}"
+                   MaxLength="500"
+                   AcceptsReturn="True"
+                   TextWrapping="Wrap"
+                   Height="100"
+                   VerticalContentAlignment="Top"
+                   Padding="10,8"
+                   PlaceholderText="Escribe una nota u observación para este ticket..." />
+
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Classes="secondary" Content="Cancelar" Command="{Binding CancelNotesModalCommand}" />
+            <Button Classes="primary" Content="Guardar nota" Command="{Binding ConfirmNotesModalCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- 5. CUSTOMERS, SELLERS & TABLES MODAL -->
+    <Grid IsVisible="{Binding IsAssignModalOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Classes="card"
+              Width="480"
+              MaxHeight="620"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <DockPanel LastChildFill="True">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+            <TextBlock Text="Clientes, vendedores y mesas"
+                       FontSize="16"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
+            <Button Grid.Column="1" Classes="icon-btn" Command="{Binding CancelAssignModalCommand}">
+              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="12"
+                        Height="12" />
+            </Button>
+          </Grid>
+
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="16">
+              <!-- Customer Assignment -->
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="section-title" Text="Cliente" VerticalAlignment="Center" />
+                  <Button Grid.Column="1"
+                          Classes="subtle-btn"
+                          Padding="8,3"
+                          MinHeight="24"
+                          Content="Público en general"
+                          Command="{Binding ClearAssignedCustomerCommand}" />
+                </Grid>
+
+                <TextBox Classes="fluent-input"
+                         Text="{Binding CustomerSearchText}"
+                         PlaceholderText="Buscar cliente por nombre, teléfono o correo..." />
+
+                <Border IsVisible="{Binding HasCustomerOptions}"
+                        CornerRadius="6"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        BorderThickness="1"
+                        MaxHeight="140"
+                        ClipToBounds="True">
+                  <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding CustomerOptions}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PosCustomerOptionViewModel">
+                          <Button Classes="subtle-btn"
+                                  HorizontalAlignment="Stretch"
+                                  HorizontalContentAlignment="Stretch"
+                                  Padding="10,6"
+                                  CornerRadius="0"
+                                  Command="{Binding SelectCommand}">
+                            <Grid ColumnDefinitions="*,Auto">
+                              <StackPanel Grid.Column="0">
+                                <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock IsVisible="{Binding HasSecondaryText}" Text="{Binding SecondaryText}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                              </StackPanel>
+                              <TextBlock Grid.Column="1"
+                                         IsVisible="{Binding IsAssigned}"
+                                         Text="Asignado"
+                                         FontSize="11"
+                                         FontWeight="SemiBold"
+                                         Foreground="{DynamicResource AccentForegroundBrush}"
+                                         VerticalAlignment="Center" />
+                            </Grid>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </Border>
+
+                <!-- Quick Create Customer -->
+                <Border CornerRadius="6"
+                        Padding="12"
+                        Background="{DynamicResource SurfaceMutedBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        BorderThickness="1">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="Nuevo cliente rápido" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBox Classes="fluent-input" Text="{Binding NewCustomerName}" MaxLength="150" PlaceholderText="Nombre del cliente *" />
+                    <Grid ColumnDefinitions="*,8,*">
+                      <TextBox Grid.Column="0" Classes="fluent-input" Text="{Binding NewCustomerPhone}" MaxLength="40" PlaceholderText="Teléfono (opcional)" />
+                      <TextBox Grid.Column="2" Classes="fluent-input" Text="{Binding NewCustomerEmail}" MaxLength="150" PlaceholderText="Correo (opcional)" />
+                    </Grid>
+                    <Border IsVisible="{Binding HasCustomerError}"
+                            CornerRadius="4"
+                            Padding="8,6"
+                            Background="{DynamicResource DangerSoftBrush}">
+                      <TextBlock Text="{Binding CustomerError}" FontSize="12" Foreground="{DynamicResource DangerTextBrush}" TextWrapping="Wrap" />
+                    </Border>
+                    <Button Classes="primary"
+                            HorizontalAlignment="Right"
+                            Content="Crear y asignar cliente"
+                            Command="{Binding QuickCreateCustomerCommand}" />
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+
+              <!-- Seller Placeholder -->
+              <Border CornerRadius="6"
+                      Padding="12"
+                      Background="{DynamicResource SurfaceMutedBrush}"
+                      BorderBrush="{DynamicResource BorderSubtleBrush}"
+                      BorderThickness="1">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="section-title" Text="Vendedor" />
+                  <TextBlock Text="Se conectará automáticamente con el módulo de Usuarios cuando esté implementado."
+                             FontSize="12"
+                             Foreground="{DynamicResource TextMutedBrush}"
+                             TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+
+              <!-- Table Placeholder -->
+              <Border CornerRadius="6"
+                      Padding="12"
+                      Background="{DynamicResource SurfaceMutedBrush}"
+                      BorderBrush="{DynamicResource BorderSubtleBrush}"
+                      BorderThickness="1">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="section-title" Text="Mesa" />
+                  <TextBlock Text="Placeholder — gestión de mesas no habilitada por el momento."
+                             FontSize="12"
+                             Foreground="{DynamicResource TextMutedBrush}"
+                             TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+
+    <!-- 6. PAYMENT MODAL ("Pago") -->
     <Grid IsVisible="{Binding IsPaymentModalOpen}"
           Background="{DynamicResource OverlayBackdropBrush}">
       <Border Classes="card"
