@@ -1,8 +1,359 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:controls="using:DinaryPOS.Desktop.Controls"
+             xmlns:common="using:DinaryPOS.Desktop.Common"
              xmlns:vm="using:DinaryPOS.Desktop.Features.SalesGroups"
              x:Class="DinaryPOS.Desktop.Features.SalesGroups.SalesGroupsView"
              x:DataType="vm:SalesGroupsViewModel">
-    <controls:ModulePlaceholderView />
+
+  <Grid>
+    <!-- Main Sales Groups Workspace -->
+    <DockPanel Margin="24,18" LastChildFill="True">
+
+      <!-- Toolbar: Search, Counter & Primary CTA -->
+      <Grid DockPanel.Dock="Top"
+            ColumnDefinitions="*,Auto,Auto"
+            Margin="0,0,0,14">
+        <TextBox Grid.Column="0"
+                 Classes="fluent-input"
+                 Text="{Binding SearchText}"
+                 PlaceholderText="Buscar grupo de venta por nombre..."
+                 Height="34"
+                 Margin="0,0,12,0">
+          <TextBox.InnerLeftContent>
+            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Search}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                      Width="14"
+                      Height="14"
+                      Margin="10,0,4,0"
+                      Foreground="{DynamicResource TextMutedBrush}" />
+          </TextBox.InnerLeftContent>
+        </TextBox>
+
+        <TextBlock Grid.Column="1"
+                   Text="{Binding CountSummary}"
+                   FontSize="12.5"
+                   Foreground="{DynamicResource TextMutedBrush}"
+                   VerticalAlignment="Center"
+                   Margin="0,0,12,0" />
+
+        <Button Grid.Column="2"
+                Classes="primary"
+                Height="34"
+                Command="{Binding NewGroupCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Plus}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                      Width="13"
+                      Height="13"
+                      Foreground="White" />
+            <TextBlock Text="Nuevo grupo" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </Grid>
+
+      <!-- Feedback Banner -->
+      <Border DockPanel.Dock="Top"
+              IsVisible="{Binding HasFeedback}"
+              CornerRadius="6"
+              Padding="12,8"
+              Margin="0,0,0,12"
+              Background="{DynamicResource AccentSoftBrush}"
+              BorderBrush="{DynamicResource BorderSubtleBrush}"
+              BorderThickness="1">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Grid.Column="0"
+                     Text="{Binding FeedbackMessage}"
+                     FontSize="12.5"
+                     Foreground="{DynamicResource TextPrimaryBrush}"
+                     VerticalAlignment="Center"
+                     TextWrapping="Wrap" />
+          <Button Grid.Column="1"
+                  Classes="icon-btn"
+                  Width="24"
+                  Height="24"
+                  Command="{Binding DismissFeedbackCommand}"
+                  ToolTip.Tip="Cerrar aviso">
+            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                      Width="11"
+                      Height="11" />
+          </Button>
+        </Grid>
+      </Border>
+
+      <!-- Sales Groups Table Card -->
+      <Border Classes="card" ClipToBounds="True">
+        <DockPanel LastChildFill="True">
+          <!-- Table Header -->
+          <Border DockPanel.Dock="Top"
+                  Background="{DynamicResource SurfaceMutedBrush}"
+                  BorderBrush="{DynamicResource BorderSubtleBrush}"
+                  BorderThickness="0,0,0,1"
+                  Padding="16,10">
+            <Grid ColumnDefinitions="2.4*,84,1*,96">
+              <TextBlock Grid.Column="0" Classes="table-header" Text="GRUPO" />
+              <TextBlock Grid.Column="1" Classes="table-header" Text="ORDEN" />
+              <TextBlock Grid.Column="2" Classes="table-header" Text="PRODUCTOS" />
+              <TextBlock Grid.Column="3" Classes="table-header" Text="ACCIONES" HorizontalAlignment="Right" />
+            </Grid>
+          </Border>
+
+          <!-- Empty State -->
+          <Grid IsVisible="{Binding IsEmpty}" Margin="32">
+            <StackPanel HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="10"
+                        MaxWidth="360">
+              <TextBlock Text="No hay grupos de venta para mostrar"
+                         FontSize="15"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextPrimaryBrush}"
+                         HorizontalAlignment="Center" />
+              <TextBlock Text="Crea grupos como Favoritos, Bebidas o Granel para acceder rápido a tus productos en Caja."
+                         FontSize="12.5"
+                         Foreground="{DynamicResource TextMutedBrush}"
+                         TextWrapping="Wrap"
+                         TextAlignment="Center" />
+              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,6,0,0">
+                <Button Classes="secondary"
+                        Content="Limpiar búsqueda"
+                        Command="{Binding ClearSearchCommand}" />
+                <Button Classes="primary"
+                        Content="Nuevo grupo"
+                        Command="{Binding NewGroupCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+
+          <!-- Rows -->
+          <ScrollViewer IsVisible="{Binding HasSalesGroups}">
+            <ItemsControl ItemsSource="{Binding SalesGroups}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SalesGroupRowViewModel">
+                  <Border Classes="table-row" Padding="16,12">
+                    <Grid ColumnDefinitions="2.4*,84,1*,96">
+                      <!-- Color Swatch + Name + System Badge -->
+                      <StackPanel Grid.Column="0"
+                                  Orientation="Horizontal"
+                                  Spacing="10"
+                                  VerticalAlignment="Center"
+                                  Margin="0,0,12,0">
+                        <Border Width="14"
+                                Height="14"
+                                CornerRadius="7"
+                                Background="{Binding ColorBrush}"
+                                VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Name}"
+                                   FontSize="13.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" />
+                        <Border IsVisible="{Binding IsSystem}"
+                                CornerRadius="4"
+                                Padding="6,2"
+                                Background="{DynamicResource AccentSoftBrush}"
+                                VerticalAlignment="Center">
+                          <TextBlock Text="Sistema"
+                                     FontSize="10.5"
+                                     FontWeight="SemiBold"
+                                     Foreground="{DynamicResource AccentForegroundBrush}" />
+                        </Border>
+                      </StackPanel>
+
+                      <!-- Display Order -->
+                      <TextBlock Grid.Column="1"
+                                 Text="{Binding DisplayOrderText}"
+                                 FontSize="12.5"
+                                 Foreground="{DynamicResource TextSecondaryBrush}"
+                                 VerticalAlignment="Center" />
+
+                      <!-- Product Count -->
+                      <Border Grid.Column="2"
+                              HorizontalAlignment="Left"
+                              VerticalAlignment="Center"
+                              CornerRadius="4"
+                              Padding="8,3"
+                              Background="{DynamicResource TagBackgroundBrush}">
+                        <TextBlock Text="{Binding ProductCountText}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TagForegroundBrush}" />
+                      </Border>
+
+                      <!-- Row Actions -->
+                      <StackPanel Grid.Column="3"
+                                  Orientation="Horizontal"
+                                  Spacing="4"
+                                  HorizontalAlignment="Right"
+                                  VerticalAlignment="Center">
+                        <Button Classes="icon-btn"
+                                Command="{Binding EditCommand}"
+                                ToolTip.Tip="Editar grupo">
+                          <PathIcon Data="{Binding Source={x:Static common:AppIcons.Edit}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                    Width="14"
+                                    Height="14" />
+                        </Button>
+                        <Button Classes="icon-btn-danger"
+                                IsVisible="{Binding CanDelete}"
+                                Command="{Binding DeleteCommand}"
+                                ToolTip.Tip="Eliminar grupo">
+                          <PathIcon Data="{Binding Source={x:Static common:AppIcons.Delete}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                    Width="14"
+                                    Height="14" />
+                        </Button>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </DockPanel>
+
+    <!-- Slide-Over Drawer for Create / Edit -->
+    <Grid IsVisible="{Binding IsEditorOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Width="440"
+              HorizontalAlignment="Right"
+              Background="{DynamicResource CardBackgroundBrush}"
+              BorderBrush="{DynamicResource BorderSubtleBrush}"
+              BorderThickness="1,0,0,0">
+        <DockPanel LastChildFill="True">
+          <!-- Header -->
+          <Border DockPanel.Dock="Top"
+                  Padding="24,18,18,14"
+                  BorderBrush="{DynamicResource BorderSubtleBrush}"
+                  BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="2">
+                <TextBlock Text="{Binding EditorTitle}"
+                           FontSize="17"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                <TextBlock Text="Los campos marcados con * son obligatorios."
+                           FontSize="12"
+                           Foreground="{DynamicResource TextMutedBrush}" />
+              </StackPanel>
+              <Button Grid.Column="1"
+                      Classes="icon-btn"
+                      Command="{Binding CancelEditorCommand}"
+                      ToolTip.Tip="Cerrar">
+                <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                          Width="13"
+                          Height="13" />
+              </Button>
+            </Grid>
+          </Border>
+
+          <!-- Footer Actions -->
+          <Border DockPanel.Dock="Bottom"
+                  Padding="24,14"
+                  BorderBrush="{DynamicResource BorderSubtleBrush}"
+                  BorderThickness="0,1,0,0"
+                  Background="{DynamicResource SurfaceMutedBrush}">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+              <Button Classes="secondary"
+                      Content="Cancelar"
+                      Command="{Binding CancelEditorCommand}" />
+              <Button Classes="primary"
+                      Content="Guardar grupo"
+                      Command="{Binding SaveGroupCommand}"
+                      IsEnabled="{Binding !IsSaving}" />
+            </StackPanel>
+          </Border>
+
+          <!-- Form Body -->
+          <ScrollViewer Padding="24,20">
+            <StackPanel Spacing="16">
+              <Border IsVisible="{Binding HasEditorError}"
+                      CornerRadius="6"
+                      Padding="12,10"
+                      Background="{DynamicResource DangerSoftBrush}">
+                <TextBlock Text="{Binding EditorError}"
+                           FontSize="12.5"
+                           Foreground="{DynamicResource DangerTextBrush}"
+                           TextWrapping="Wrap" />
+              </Border>
+
+              <StackPanel>
+                <TextBlock Classes="field-label" Text="Nombre *" />
+                <TextBox Classes="fluent-input"
+                         Text="{Binding EditorName}"
+                         MaxLength="80"
+                         PlaceholderText="Ej. Favoritos, Bebidas, Granel, Sin código..." />
+              </StackPanel>
+
+              <StackPanel Spacing="8">
+                <TextBlock Classes="field-label" Text="Color identificador" />
+                <ItemsControl ItemsSource="{Binding ColorPresets}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ColorPresetOption">
+                      <Button Width="30"
+                              Height="30"
+                              Margin="0,0,8,8"
+                              Padding="0"
+                              CornerRadius="15"
+                              Background="{Binding Brush}"
+                              ToolTip.Tip="{Binding Label}"
+                              Command="{Binding $parent[UserControl].((vm:SalesGroupsViewModel)DataContext).SelectColorCommand}"
+                              CommandParameter="{Binding Hex}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBox Classes="fluent-input"
+                         Text="{Binding EditorColorHex}"
+                         MaxLength="12"
+                         PlaceholderText="#0EA5E9" />
+              </StackPanel>
+
+              <StackPanel>
+                <TextBlock Classes="field-label" Text="Orden de aparición en Punto de Venta" />
+                <TextBox Classes="fluent-input"
+                         Text="{Binding EditorDisplayOrderText}"
+                         MaxLength="4"
+                         PlaceholderText="1" />
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+
+    <!-- Delete Confirmation Overlay -->
+    <Grid IsVisible="{Binding IsDeleteConfirmOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Classes="card"
+              Width="420"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <TextBlock Text="{Binding DeleteConfirmTitle}"
+                     FontSize="16"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource TextPrimaryBrush}"
+                     TextWrapping="Wrap" />
+          <TextBlock Text="{Binding DeleteConfirmMessage}"
+                     FontSize="13"
+                     Foreground="{DynamicResource TextSecondaryBrush}"
+                     TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal"
+                      HorizontalAlignment="Right"
+                      Spacing="8"
+                      Margin="0,6,0,0">
+            <Button Classes="secondary"
+                    Content="Cancelar"
+                    Command="{Binding CancelDeleteCommand}" />
+            <Button Classes="danger"
+                    Content="Eliminar"
+                    Command="{Binding ConfirmDeleteCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
 </UserControl>

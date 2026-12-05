@@ -22,6 +22,7 @@ public sealed class ViewLocator : IDataTemplate
     {
         [typeof(DashboardViewModel)] = () => new DashboardView(),
         [typeof(PosViewModel)] = () => new PosView(),
+        [typeof(ProductsHubViewModel)] = () => new ProductsHubView(),
         [typeof(InventoryViewModel)] = () => new InventoryView(),
         [typeof(CategoriesViewModel)] = () => new CategoriesView(),
         [typeof(SuppliersViewModel)] = () => new SuppliersView(),

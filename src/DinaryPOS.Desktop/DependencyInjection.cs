@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddTransient<DashboardViewModel>();
         services.AddSingleton<PosSessionState>();
         services.AddSingleton<PosViewModel>();
+        services.AddTransient<ProductsHubViewModel>();
         services.AddTransient<InventoryViewModel>();
         services.AddTransient<CategoriesViewModel>();
         services.AddTransient<SuppliersViewModel>();

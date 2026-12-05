@@ -3,12 +3,10 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DinaryPOS.Desktop.Common;
 using DinaryPOS.Desktop.Features.CashRegister;
-using DinaryPOS.Desktop.Features.Categories;
 using DinaryPOS.Desktop.Features.Dashboard;
 using DinaryPOS.Desktop.Features.Inventory;
 using DinaryPOS.Desktop.Features.Pos;
 using DinaryPOS.Desktop.Features.Reports;
-using DinaryPOS.Desktop.Features.SalesGroups;
 using DinaryPOS.Desktop.Features.Settings;
 using DinaryPOS.Desktop.Features.Suppliers;
 using DinaryPOS.Desktop.Features.Tools;
@@ -80,14 +78,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                     {
                         ModuleKey = "inventory",
                         Label = "Productos",
-                        TargetViewModelType = typeof(InventoryViewModel),
-                        OnSelected = HandleNavigationItemClick,
-                    },
-                    new NavigationItem
-                    {
-                        ModuleKey = "categories",
-                        Label = "Categorías",
-                        TargetViewModelType = typeof(CategoriesViewModel),
+                        TargetViewModelType = typeof(ProductsHubViewModel),
                         OnSelected = HandleNavigationItemClick,
                     },
                     new NavigationItem
@@ -95,13 +86,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                         ModuleKey = "suppliers",
                         Label = "Proveedores",
                         TargetViewModelType = typeof(SuppliersViewModel),
-                        OnSelected = HandleNavigationItemClick,
-                    },
-                    new NavigationItem
-                    {
-                        ModuleKey = "sales-groups",
-                        Label = "Grupos de Venta",
-                        TargetViewModelType = typeof(SalesGroupsViewModel),
                         OnSelected = HandleNavigationItemClick,
                     },
                 ],
