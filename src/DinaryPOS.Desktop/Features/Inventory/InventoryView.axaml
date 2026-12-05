@@ -77,25 +77,15 @@
                   Margin="0,0,0,12">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <Button Classes="filter-chip"
-                            Classes.active="{Binding IsActiveFilterSelected}"
+                            Classes.active="{Binding IsAllFilterSelected}"
                             Command="{Binding SetStatusFilterCommand}"
-                            CommandParameter="active"
-                            Content="Activos" />
+                            CommandParameter="all"
+                            Content="Todos" />
                     <Button Classes="filter-chip"
                             Classes.active="{Binding IsLowStockFilterSelected}"
                             Command="{Binding SetStatusFilterCommand}"
                             CommandParameter="low"
                             Content="Stock bajo" />
-                    <Button Classes="filter-chip"
-                            Classes.active="{Binding IsInactiveFilterSelected}"
-                            Command="{Binding SetStatusFilterCommand}"
-                            CommandParameter="inactive"
-                            Content="Eliminados" />
-                    <Button Classes="filter-chip"
-                            Classes.active="{Binding IsAllFilterSelected}"
-                            Command="{Binding SetStatusFilterCommand}"
-                            CommandParameter="all"
-                            Content="Todos" />
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
@@ -189,224 +179,235 @@
                 <Border Classes="card"
                         IsVisible="{Binding HasProducts}"
                         ClipToBounds="True">
-                    <DockPanel LastChildFill="True">
-                        <!-- Table Header -->
-                        <Border DockPanel.Dock="Top"
-                                Background="{DynamicResource SurfaceMutedBrush}"
-                                BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                BorderThickness="0,0,0,1"
-                                Padding="16,9">
-                            <Grid ColumnDefinitions="2.4*,1.4*,1.0*,1.2*,Auto">
-                                <TextBlock Grid.Column="0" Text="Producto" Classes="table-header" />
-                                <TextBlock Grid.Column="1" Text="Clasificación" Classes="table-header" />
-                                <TextBlock Grid.Column="2" Text="Existencia" Classes="table-header" />
-                                <TextBlock Grid.Column="3" Text="Precio" Classes="table-header" />
-                                <TextBlock Grid.Column="4" Text="Acciones" Classes="table-header" Width="108" TextAlignment="Right" />
-                            </Grid>
-                        </Border>
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Disabled">
+                        <DockPanel LastChildFill="True" MinWidth="960">
+                            <!-- Table Header -->
+                            <Border DockPanel.Dock="Top"
+                                    Background="{DynamicResource SurfaceMutedBrush}"
+                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                    BorderThickness="0,0,0,1"
+                                    Padding="14,9">
+                                <Grid ColumnDefinitions="115,2.2*,1.15*,94,114,82,108,1.1*,104">
+                                    <TextBlock Grid.Column="0" Text="Código" Classes="table-header" Margin="0,0,8,0" />
+                                    <TextBlock Grid.Column="1" Text="Nombre" Classes="table-header" Margin="0,0,10,0" />
+                                    <TextBlock Grid.Column="2" Text="Proveedor" Classes="table-header" Margin="0,0,10,0" />
+                                    <TextBlock Grid.Column="3" Text="P. Compra" Classes="table-header" TextAlignment="Right" Margin="0,0,10,0" />
+                                    <TextBlock Grid.Column="4" Text="P. Venta" Classes="table-header" TextAlignment="Right" Margin="0,0,10,0" />
+                                    <TextBlock Grid.Column="5" Text="Mínimo" Classes="table-header" TextAlignment="Right" Margin="0,0,10,0" />
+                                    <TextBlock Grid.Column="6" Text="Existencias" Classes="table-header" TextAlignment="Right" Margin="0,0,12,0" />
+                                    <TextBlock Grid.Column="7" Text="Referencia" Classes="table-header" Margin="0,0,10,0" />
+                                    <TextBlock Grid.Column="8" Text="Acciones" Classes="table-header" TextAlignment="Right" />
+                                </Grid>
+                            </Border>
 
-                        <!-- Rows -->
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <ItemsControl ItemsSource="{Binding Products}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:ProductRowViewModel">
-                                        <Border Classes="table-row" Padding="16,10">
-                                            <Grid ColumnDefinitions="2.4*,1.4*,1.0*,1.2*,Auto">
-                                                <!-- Product Identity + Thumbnail -->
-                                                <Grid Grid.Column="0" ColumnDefinitions="Auto,*" Margin="0,0,12,0">
-                                                    <Border Grid.Column="0"
-                                                            Width="36"
-                                                            Height="36"
-                                                            CornerRadius="6"
-                                                            Background="{DynamicResource SurfaceMutedBrush}"
-                                                            BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                                            BorderThickness="1"
-                                                            ClipToBounds="True"
-                                                            Margin="0,0,12,0"
-                                                            VerticalAlignment="Center">
-                                                        <Grid>
-                                                            <TextBlock Text="{Binding Initial}"
-                                                                       IsVisible="{Binding ShowFallbackInitial}"
-                                                                       FontSize="14"
-                                                                       FontWeight="SemiBold"
-                                                                       Foreground="{DynamicResource TextSecondaryBrush}"
-                                                                       HorizontalAlignment="Center"
-                                                                       VerticalAlignment="Center" />
-                                                            <Image Source="{Binding ImageAbsolutePath, Converter={x:Static common:FilePathToBitmapConverter.Instance}}"
-                                                                   IsVisible="{Binding HasImage}"
-                                                                   Stretch="UniformToFill" />
-                                                        </Grid>
-                                                    </Border>
+                            <!-- Rows -->
+                            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding Products}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ProductRowViewModel">
+                                            <Border Classes="table-row" Padding="14,9">
+                                                <Grid ColumnDefinitions="115,2.2*,1.15*,94,114,82,108,1.1*,104">
+                                                    <!-- Barcode -->
+                                                    <TextBlock Grid.Column="0"
+                                                               Text="{Binding BarcodeDisplay}"
+                                                               FontSize="12"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                                               VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Margin="0,0,8,0" />
 
-                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <!-- Name + Thumbnail + Category/Groups -->
+                                                    <Grid Grid.Column="1" ColumnDefinitions="Auto,*" Margin="0,0,10,0">
+                                                        <Border Grid.Column="0"
+                                                                Width="32"
+                                                                Height="32"
+                                                                CornerRadius="6"
+                                                                Background="{DynamicResource SurfaceMutedBrush}"
+                                                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                                                BorderThickness="1"
+                                                                ClipToBounds="True"
+                                                                Margin="0,0,10,0"
+                                                                VerticalAlignment="Center">
+                                                            <Grid>
+                                                                <TextBlock Text="{Binding Initial}"
+                                                                           IsVisible="{Binding ShowFallbackInitial}"
+                                                                           FontSize="13"
+                                                                           FontWeight="SemiBold"
+                                                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                           HorizontalAlignment="Center"
+                                                                           VerticalAlignment="Center" />
+                                                                <Image Source="{Binding ImageAbsolutePath, Converter={x:Static common:FilePathToBitmapConverter.Instance}}"
+                                                                       IsVisible="{Binding HasImage}"
+                                                                       Stretch="UniformToFill" />
+                                                            </Grid>
+                                                        </Border>
+
+                                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                                             <TextBlock Text="{Binding Name}"
-                                                                       FontSize="13.5"
+                                                                       FontSize="13"
                                                                        FontWeight="SemiBold"
                                                                        TextTrimming="CharacterEllipsis"
                                                                        Foreground="{DynamicResource TextPrimaryBrush}" />
-                                                            <Border IsVisible="{Binding IsInactive}"
-                                                                    CornerRadius="4"
-                                                                    Padding="6,1"
-                                                                    Background="{DynamicResource DangerSoftBrush}">
-                                                                <TextBlock Text="Eliminado"
-                                                                           FontSize="10.5"
-                                                                           FontWeight="SemiBold"
-                                                                           Foreground="{DynamicResource DangerTextBrush}" />
-                                                            </Border>
-                                                        </StackPanel>
-
-                                                        <WrapPanel Orientation="Horizontal">
-                                                            <TextBlock IsVisible="{Binding HasBarcode}"
-                                                                       Text="{Binding Barcode, StringFormat='CB: {0}  '}"
-                                                                       FontSize="11.5"
-                                                                       Foreground="{DynamicResource TextMutedBrush}" />
-                                                            <TextBlock IsVisible="{Binding HasLocationReference}"
-                                                                       Text="{Binding LocationReference}"
+                                                            <TextBlock IsVisible="{Binding HasCategory}"
+                                                                       Text="{Binding CategoryName}"
                                                                        FontSize="11.5"
                                                                        TextTrimming="CharacterEllipsis"
-                                                                       Foreground="{DynamicResource TextSecondaryBrush}" />
-                                                        </WrapPanel>
+                                                                       Foreground="{DynamicResource TextMutedBrush}" />
+                                                            <ItemsControl IsVisible="{Binding HasSalesGroups}"
+                                                                          ItemsSource="{Binding SalesGroupNames}">
+                                                                <ItemsControl.ItemsPanel>
+                                                                    <ItemsPanelTemplate>
+                                                                        <WrapPanel Orientation="Horizontal" />
+                                                                    </ItemsPanelTemplate>
+                                                                </ItemsControl.ItemsPanel>
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate x:DataType="x:String">
+                                                                        <Border CornerRadius="4"
+                                                                                Padding="5,1"
+                                                                                Margin="0,2,4,0"
+                                                                                Background="{DynamicResource TagBackgroundBrush}">
+                                                                            <TextBlock Text="{Binding}"
+                                                                                       FontSize="10"
+                                                                                       FontWeight="Medium"
+                                                                                       Foreground="{DynamicResource TagForegroundBrush}" />
+                                                                        </Border>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </StackPanel>
+                                                    </Grid>
+
+                                                    <!-- Supplier -->
+                                                    <TextBlock Grid.Column="2"
+                                                               Text="{Binding SupplierDisplay}"
+                                                               FontSize="12.5"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                                               VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Margin="0,0,10,0" />
+
+                                                    <!-- Purchase Price -->
+                                                    <TextBlock Grid.Column="3"
+                                                               Text="{Binding PurchasePriceText}"
+                                                               FontSize="12.5"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                                               VerticalAlignment="Center"
+                                                               TextAlignment="Right"
+                                                               Margin="0,0,10,0" />
+
+                                                    <!-- Sale Price -->
+                                                    <StackPanel Grid.Column="4" VerticalAlignment="Center" Spacing="1" Margin="0,0,10,0">
+                                                        <TextBlock Text="{Binding SalePriceText}"
+                                                                   FontSize="13"
+                                                                   FontWeight="SemiBold"
+                                                                   TextAlignment="Right"
+                                                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                        <TextBlock IsVisible="{Binding HasTax}"
+                                                                   Text="{Binding TaxBadgeText}"
+                                                                   FontSize="10.5"
+                                                                   TextAlignment="Right"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{DynamicResource AccentForegroundBrush}" />
+                                                        <TextBlock IsVisible="{Binding HasWholesale}"
+                                                                   Text="{Binding WholesaleBadgeText}"
+                                                                   FontSize="10.5"
+                                                                   TextAlignment="Right"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{DynamicResource TextMutedBrush}" />
+                                                    </StackPanel>
+
+                                                    <!-- Min Stock -->
+                                                    <TextBlock Grid.Column="5"
+                                                               Text="{Binding MinStockDisplay}"
+                                                               FontSize="12.5"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                                               VerticalAlignment="Center"
+                                                               TextAlignment="Right"
+                                                               Margin="0,0,10,0" />
+
+                                                    <!-- Current Stock -->
+                                                    <StackPanel Grid.Column="6"
+                                                                VerticalAlignment="Center"
+                                                                HorizontalAlignment="Right"
+                                                                Margin="0,0,12,0">
+                                                        <Border IsVisible="{Binding IsHealthyStock}"
+                                                                CornerRadius="4"
+                                                                Padding="7,2"
+                                                                Background="{DynamicResource StatusOkBackgroundBrush}">
+                                                            <TextBlock Text="{Binding StockText}"
+                                                                       FontSize="12"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource StatusOkForegroundBrush}" />
+                                                        </Border>
+                                                        <Border IsVisible="{Binding IsLowStock}"
+                                                                CornerRadius="4"
+                                                                Padding="7,2"
+                                                                Background="{DynamicResource WarningSoftBrush}">
+                                                            <TextBlock Text="{Binding StockText}"
+                                                                       FontSize="12"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource WarningTextBrush}" />
+                                                        </Border>
+                                                        <Border IsVisible="{Binding IsNegativeStock}"
+                                                                CornerRadius="4"
+                                                                Padding="7,2"
+                                                                Background="{DynamicResource DangerSoftBrush}">
+                                                            <TextBlock Text="{Binding StockText}"
+                                                                       FontSize="12"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource DangerTextBrush}" />
+                                                        </Border>
+                                                    </StackPanel>
+
+                                                    <!-- Location / Reference -->
+                                                    <TextBlock Grid.Column="7"
+                                                               Text="{Binding ReferenceDisplay}"
+                                                               FontSize="12.5"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                                               VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Margin="0,0,10,0" />
+
+                                                    <!-- Row Actions -->
+                                                    <StackPanel Grid.Column="8"
+                                                                Orientation="Horizontal"
+                                                                Spacing="4"
+                                                                VerticalAlignment="Center"
+                                                                HorizontalAlignment="Right">
+                                                        <Button Classes="icon-btn"
+                                                                Command="{Binding AdjustStockCommand}"
+                                                                ToolTip.Tip="Ajustar existencia">
+                                                            <PathIcon Data="{Binding StockAdjustIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                                                      Width="15"
+                                                                      Height="15" />
+                                                        </Button>
+
+                                                        <Button Classes="icon-btn"
+                                                                Command="{Binding EditCommand}"
+                                                                ToolTip.Tip="Editar producto">
+                                                            <PathIcon Data="{Binding EditIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                                                      Width="15"
+                                                                      Height="15" />
+                                                        </Button>
+
+                                                        <Button Classes="icon-btn-danger"
+                                                                Command="{Binding DeleteCommand}"
+                                                                ToolTip.Tip="Eliminar producto">
+                                                            <PathIcon Data="{Binding DeleteIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                                                      Width="15"
+                                                                      Height="15" />
+                                                        </Button>
                                                     </StackPanel>
                                                 </Grid>
-
-                                                <!-- Classification & Sales Groups -->
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3" Margin="0,0,12,0">
-                                                    <TextBlock Text="{Binding CategoryDisplay}"
-                                                               FontSize="12.5"
-                                                               FontWeight="Medium"
-                                                               Foreground="{DynamicResource TextPrimaryBrush}"
-                                                               TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock IsVisible="{Binding HasSupplier}"
-                                                               Text="{Binding SupplierName}"
-                                                               FontSize="11.5"
-                                                               Foreground="{DynamicResource TextMutedBrush}"
-                                                               TextTrimming="CharacterEllipsis" />
-                                                    <ItemsControl IsVisible="{Binding HasSalesGroups}"
-                                                                  ItemsSource="{Binding SalesGroupNames}">
-                                                        <ItemsControl.ItemsPanel>
-                                                            <ItemsPanelTemplate>
-                                                                <WrapPanel Orientation="Horizontal" />
-                                                            </ItemsPanelTemplate>
-                                                        </ItemsControl.ItemsPanel>
-                                                        <ItemsControl.ItemTemplate>
-                                                            <DataTemplate x:DataType="x:String">
-                                                                <Border CornerRadius="4"
-                                                                        Padding="6,1"
-                                                                        Margin="0,2,4,0"
-                                                                        Background="{DynamicResource TagBackgroundBrush}">
-                                                                    <TextBlock Text="{Binding}"
-                                                                               FontSize="10.5"
-                                                                               FontWeight="Medium"
-                                                                               Foreground="{DynamicResource TagForegroundBrush}" />
-                                                                </Border>
-                                                            </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                    </ItemsControl>
-                                                </StackPanel>
-
-                                                <!-- Stock -->
-                                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="3" Margin="0,0,12,0">
-                                                    <Border IsVisible="{Binding IsHealthyStock}"
-                                                            HorizontalAlignment="Left"
-                                                            CornerRadius="4"
-                                                            Padding="8,2"
-                                                            Background="{DynamicResource StatusOkBackgroundBrush}">
-                                                        <TextBlock Text="{Binding StockText}"
-                                                                   FontSize="12"
-                                                                   FontWeight="SemiBold"
-                                                                   Foreground="{DynamicResource StatusOkForegroundBrush}" />
-                                                    </Border>
-                                                    <Border IsVisible="{Binding IsLowStock}"
-                                                            HorizontalAlignment="Left"
-                                                            CornerRadius="4"
-                                                            Padding="8,2"
-                                                            Background="{DynamicResource WarningSoftBrush}">
-                                                        <TextBlock Text="{Binding StockText}"
-                                                                   FontSize="12"
-                                                                   FontWeight="SemiBold"
-                                                                   Foreground="{DynamicResource WarningTextBrush}" />
-                                                    </Border>
-                                                    <Border IsVisible="{Binding IsNegativeStock}"
-                                                            HorizontalAlignment="Left"
-                                                            CornerRadius="4"
-                                                            Padding="8,2"
-                                                            Background="{DynamicResource DangerSoftBrush}">
-                                                        <TextBlock Text="{Binding StockText}"
-                                                                   FontSize="12"
-                                                                   FontWeight="SemiBold"
-                                                                   Foreground="{DynamicResource DangerTextBrush}" />
-                                                    </Border>
-                                                    <TextBlock IsVisible="{Binding HasMinMaxStock}"
-                                                               Text="{Binding MinMaxStockText}"
-                                                               FontSize="11"
-                                                               Foreground="{DynamicResource TextMutedBrush}" />
-                                                </StackPanel>
-
-                                                <!-- Pricing -->
-                                                <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="2" Margin="0,0,12,0">
-                                                    <TextBlock Text="{Binding SalePriceText}"
-                                                               FontSize="14"
-                                                               FontWeight="SemiBold"
-                                                               Foreground="{DynamicResource TextPrimaryBrush}" />
-                                                    <TextBlock IsVisible="{Binding HasTax}"
-                                                               Text="{Binding TaxBadgeText}"
-                                                               FontSize="11"
-                                                               Foreground="{DynamicResource AccentForegroundBrush}" />
-                                                    <TextBlock IsVisible="{Binding HasWholesale}"
-                                                               Text="{Binding WholesaleBadgeText}"
-                                                               FontSize="11"
-                                                               Foreground="{DynamicResource TextSecondaryBrush}" />
-                                                </StackPanel>
-
-                                                <!-- Row Actions (Subtle Fluent Icon Buttons) -->
-                                                <StackPanel Grid.Column="4"
-                                                            Orientation="Horizontal"
-                                                            Spacing="4"
-                                                            VerticalAlignment="Center"
-                                                            HorizontalAlignment="Right"
-                                                            Width="108">
-                                                    <Button Classes="icon-btn"
-                                                            Command="{Binding AdjustStockCommand}"
-                                                            ToolTip.Tip="Ajustar existencia">
-                                                        <PathIcon Data="{Binding StockAdjustIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
-                                                                  Width="15"
-                                                                  Height="15" />
-                                                    </Button>
-
-                                                    <Button Classes="icon-btn"
-                                                            Command="{Binding EditCommand}"
-                                                            ToolTip.Tip="Editar producto">
-                                                        <PathIcon Data="{Binding EditIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
-                                                                  Width="15"
-                                                                  Height="15" />
-                                                    </Button>
-
-                                                    <Button Classes="icon-btn-danger"
-                                                            IsVisible="{Binding IsActive}"
-                                                            Command="{Binding ToggleActiveCommand}"
-                                                            ToolTip.Tip="Eliminar producto">
-                                                        <PathIcon Data="{Binding DeleteIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
-                                                                  Width="15"
-                                                                  Height="15" />
-                                                    </Button>
-
-                                                    <Button Classes="icon-btn"
-                                                            IsVisible="{Binding IsInactive}"
-                                                            Command="{Binding ToggleActiveCommand}"
-                                                            ToolTip.Tip="Restaurar producto">
-                                                        <PathIcon Data="{Binding RestoreIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
-                                                                  Width="15"
-                                                                  Height="15" />
-                                                    </Button>
-                                                </StackPanel>
-                                            </Grid>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
-                    </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </ScrollViewer>
                 </Border>
             </Grid>
         </DockPanel>
@@ -883,7 +884,7 @@
                                    FontWeight="Medium"
                                    TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="El producto dejará de aparecer en activos, pero podrás restaurarlo desde el filtro Eliminados sin perder historial."
+                        <TextBlock Text="El producto se eliminará del catálogo y dejará de estar disponible. Esta acción no se puede deshacer."
                                    FontSize="12.5"
                                    TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextSecondaryBrush}" />

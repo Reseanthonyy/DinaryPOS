@@ -9,18 +9,18 @@ public sealed partial class ProductRowViewModel
 {
     private readonly Action<ProductRowViewModel> _onEdit;
     private readonly Action<ProductRowViewModel> _onAdjustStock;
-    private readonly Action<ProductRowViewModel> _onToggleActive;
+    private readonly Action<ProductRowViewModel> _onDelete;
 
     public ProductRowViewModel(
         ProductListItemDto dto,
         Action<ProductRowViewModel> onEdit,
         Action<ProductRowViewModel> onAdjustStock,
-        Action<ProductRowViewModel> onToggleActive)
+        Action<ProductRowViewModel> onDelete)
     {
         Dto = dto;
         _onEdit = onEdit;
         _onAdjustStock = onAdjustStock;
-        _onToggleActive = onToggleActive;
+        _onDelete = onDelete;
     }
 
     public static string StockAdjustIconData => AppIcons.StockAdjust;
@@ -28,8 +28,6 @@ public sealed partial class ProductRowViewModel
     public static string EditIconData => AppIcons.Edit;
 
     public static string DeleteIconData => AppIcons.Delete;
-
-    public static string RestoreIconData => AppIcons.Restore;
 
     public ProductListItemDto Dto { get; }
 
@@ -47,54 +45,25 @@ public sealed partial class ProductRowViewModel
 
     public bool ShowFallbackInitial => !HasImage;
 
-    public string? Barcode => Dto.Barcode;
+    public string BarcodeDisplay => string.IsNullOrWhiteSpace(Dto.Barcode)
+        ? "—"
+        : Dto.Barcode;
 
-    public bool HasBarcode => !string.IsNullOrWhiteSpace(Dto.Barcode);
+    public string ReferenceDisplay => string.IsNullOrWhiteSpace(Dto.LocationReference)
+        ? "—"
+        : Dto.LocationReference;
 
-    public string? LocationReference => Dto.LocationReference;
+    public string? CategoryName => Dto.CategoryName;
 
-    public bool HasLocationReference => !string.IsNullOrWhiteSpace(Dto.LocationReference);
+    public bool HasCategory => !string.IsNullOrWhiteSpace(Dto.CategoryName);
 
-    public string CategoryDisplay => string.IsNullOrWhiteSpace(Dto.CategoryName)
-        ? "Sin categoría"
-        : Dto.CategoryName;
+    public string SupplierDisplay => string.IsNullOrWhiteSpace(Dto.SupplierName)
+        ? "—"
+        : Dto.SupplierName;
 
-    public string? SupplierName => Dto.SupplierName;
-
-    public bool HasSupplier => !string.IsNullOrWhiteSpace(Dto.SupplierName);
-
-    public string StockText => $"{FormatNumber(Dto.CurrentStock)} {Dto.UnitSymbol}";
-
-    public string? MinMaxStockText
-    {
-        get
-        {
-            if (Dto.MinStock.HasValue && Dto.MaxStock.HasValue)
-            {
-                return $"Mín {FormatNumber(Dto.MinStock.Value)} · Máx {FormatNumber(Dto.MaxStock.Value)}";
-            }
-
-            if (Dto.MinStock.HasValue)
-            {
-                return $"Mín {FormatNumber(Dto.MinStock.Value)}";
-            }
-
-            if (Dto.MaxStock.HasValue)
-            {
-                return $"Máx {FormatNumber(Dto.MaxStock.Value)}";
-            }
-
-            return null;
-        }
-    }
-
-    public bool HasMinMaxStock => !string.IsNullOrWhiteSpace(MinMaxStockText);
-
-    public bool IsNegativeStock => Dto.CurrentStock < 0m;
-
-    public bool IsLowStock => Dto.IsLowStock && !IsNegativeStock;
-
-    public bool IsHealthyStock => !IsNegativeStock && !IsLowStock;
+    public string PurchasePriceText => Dto.PurchasePrice.HasValue
+        ? $"${Dto.PurchasePrice.Value.ToString("N2", CultureInfo.InvariantCulture)}"
+        : "—";
 
     public string SalePriceText => $"${Dto.SalePrice.ToString("N2", CultureInfo.InvariantCulture)}";
 
@@ -105,16 +74,22 @@ public sealed partial class ProductRowViewModel
     public bool HasTax => !string.IsNullOrWhiteSpace(TaxBadgeText);
 
     public string? WholesaleBadgeText => Dto.WholesaleMinQuantity.HasValue && Dto.WholesalePrice.HasValue
-        ? $"Mayoreo {FormatNumber(Dto.WholesaleMinQuantity.Value)}+ → ${Dto.WholesalePrice.Value.ToString("N2", CultureInfo.InvariantCulture)}"
+        ? $"May. {FormatNumber(Dto.WholesaleMinQuantity.Value)}+ → ${Dto.WholesalePrice.Value.ToString("N2", CultureInfo.InvariantCulture)}"
         : null;
 
     public bool HasWholesale => !string.IsNullOrWhiteSpace(WholesaleBadgeText);
 
-    public bool IsActive => Dto.IsActive;
+    public string MinStockDisplay => Dto.MinStock.HasValue
+        ? $"{FormatNumber(Dto.MinStock.Value)} {Dto.UnitSymbol}"
+        : "—";
 
-    public bool IsInactive => !Dto.IsActive;
+    public string StockText => $"{FormatNumber(Dto.CurrentStock)} {Dto.UnitSymbol}";
 
-    public string ToggleActiveLabel => Dto.IsActive ? "Eliminar" : "Restaurar";
+    public bool IsNegativeStock => Dto.CurrentStock < 0m;
+
+    public bool IsLowStock => Dto.IsLowStock && !IsNegativeStock;
+
+    public bool IsHealthyStock => !IsNegativeStock && !IsLowStock;
 
     public IReadOnlyList<string> SalesGroupNames => Dto.SalesGroupNames;
 
@@ -127,7 +102,7 @@ public sealed partial class ProductRowViewModel
     private void AdjustStock() => _onAdjustStock(this);
 
     [RelayCommand]
-    private void ToggleActive() => _onToggleActive(this);
+    private void Delete() => _onDelete(this);
 
     private static string FormatNumber(decimal value)
         => value.ToString("0.####", CultureInfo.InvariantCulture);

@@ -33,10 +33,8 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     private string _searchText = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsActiveFilterSelected))]
-    [NotifyPropertyChangedFor(nameof(IsLowStockFilterSelected))]
-    [NotifyPropertyChangedFor(nameof(IsInactiveFilterSelected))]
     [NotifyPropertyChangedFor(nameof(IsAllFilterSelected))]
+    [NotifyPropertyChangedFor(nameof(IsLowStockFilterSelected))]
     private ProductStatusFilter _statusFilter = ProductStatusFilter.ActiveOnly;
 
     [ObservableProperty]
@@ -119,7 +117,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
 
     public override string ModuleKey => "inventory";
 
-    public override string Title => "Inventario";
+    public override string Title => "Productos";
 
     public override string Subtitle => "Catálogo de productos, precios, existencias y grupos de venta.";
 
@@ -141,13 +139,9 @@ public sealed partial class InventoryViewModel : PageViewModelBase
 
     public bool HasStockAdjustError => !string.IsNullOrWhiteSpace(StockAdjustError);
 
-    public bool IsActiveFilterSelected => StatusFilter == ProductStatusFilter.ActiveOnly;
+    public bool IsAllFilterSelected => StatusFilter == ProductStatusFilter.ActiveOnly;
 
     public bool IsLowStockFilterSelected => StatusFilter == ProductStatusFilter.LowStockOnly;
-
-    public bool IsInactiveFilterSelected => StatusFilter == ProductStatusFilter.InactiveOnly;
-
-    public bool IsAllFilterSelected => StatusFilter == ProductStatusFilter.All;
 
     public override void OnNavigatedTo()
     {
@@ -184,8 +178,6 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         StatusFilter = filterKey switch
         {
             "low" => ProductStatusFilter.LowStockOnly,
-            "inactive" => ProductStatusFilter.InactiveOnly,
-            "all" => ProductStatusFilter.All,
             _ => ProductStatusFilter.ActiveOnly,
         };
 
@@ -338,7 +330,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
                     item,
                     onEdit: row => _ = OpenEditProductAsync(row.Id),
                     onAdjustStock: OpenStockAdjustModal,
-                    onToggleActive: HandleToggleActiveRequested));
+                    onDelete: RequestDeleteProduct));
             }
 
             ShownCount = Products.Count;
@@ -378,29 +370,10 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         IsStockAdjustOpen = true;
     }
 
-    private void HandleToggleActiveRequested(ProductRowViewModel row)
+    private void RequestDeleteProduct(ProductRowViewModel row)
     {
-        if (row.IsActive)
-        {
-            _deleteConfirmProductId = row.Id;
-            DeleteConfirmProductName = row.Name;
-            IsDeleteConfirmOpen = true;
-            return;
-        }
-
-        _ = RestoreProductAsync(row.Id);
-    }
-
-    private async Task RestoreProductAsync(Guid productId)
-    {
-        BannerMessage = null;
-        var result = await _setProductActive.HandleAsync(productId, true);
-        if (result.IsFailure)
-        {
-            BannerMessage = result.Error.Message;
-            return;
-        }
-
-        await LoadProductsAsync();
+        _deleteConfirmProductId = row.Id;
+        DeleteConfirmProductName = row.Name;
+        IsDeleteConfirmOpen = true;
     }
 }

@@ -70,7 +70,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                     new NavigationItem
                     {
                         ModuleKey = "inventory",
-                        Label = "Inventario",
+                        Label = "Productos",
                         TargetViewModelType = typeof(InventoryViewModel),
                         OnSelected = HandleNavigationItemClick,
                     },
