@@ -74,6 +74,94 @@ internal sealed class SaleRepository : ISaleRepository
         return new PosCatalogDto(groups, products);
     }
 
+    public async Task<IReadOnlyList<PosProductDto>> SearchPosProductsAsync(
+        string searchText,
+        int limit = 12,
+        CancellationToken cancellationToken = default)
+    {
+        var trimmed = searchText?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(trimmed) || limit <= 0)
+        {
+            return [];
+        }
+
+        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        var escaped = trimmed
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal);
+        var pattern = $"%{escaped}%";
+
+        var results = await db.Products
+            .AsNoTracking()
+            .Where(p => p.IsActive &&
+                (EF.Functions.Like(p.Name, pattern, "\\") ||
+                 (p.Barcode != null && EF.Functions.Like(p.Barcode, pattern, "\\"))))
+            .OrderBy(p => p.Name)
+            .Take(limit)
+            .Select(p => new PosProductDto(
+                p.Id,
+                p.Name,
+                p.Barcode,
+                p.UnitOfMeasure != null ? p.UnitOfMeasure.Symbol : "pz",
+                p.CurrentStock,
+                p.SalePrice,
+                p.WholesaleMinQuantity,
+                p.WholesalePrice,
+                p.TaxRate,
+                p.ImagePath,
+                null))
+            .ToListAsync(cancellationToken);
+
+        if (results.Count >= limit)
+        {
+            return results;
+        }
+
+        var normalizedTerm = NormalizeSearch(trimmed);
+        var alreadyFoundIds = results.Select(r => r.Id).ToHashSet();
+        var remaining = limit - results.Count;
+
+        var candidates = await db.Products
+            .AsNoTracking()
+            .Where(p => p.IsActive && !alreadyFoundIds.Contains(p.Id))
+            .OrderBy(p => p.Name)
+            .Select(p => new { p.Id, p.Name, p.Barcode })
+            .ToListAsync(cancellationToken);
+
+        var extraIds = candidates
+            .Where(c => Matches(c.Name, normalizedTerm) || Matches(c.Barcode, normalizedTerm))
+            .Take(remaining)
+            .Select(c => c.Id)
+            .ToList();
+
+        if (extraIds.Count > 0)
+        {
+            var extraProducts = await db.Products
+                .AsNoTracking()
+                .Where(p => extraIds.Contains(p.Id))
+                .OrderBy(p => p.Name)
+                .Select(p => new PosProductDto(
+                    p.Id,
+                    p.Name,
+                    p.Barcode,
+                    p.UnitOfMeasure != null ? p.UnitOfMeasure.Symbol : "pz",
+                    p.CurrentStock,
+                    p.SalePrice,
+                    p.WholesaleMinQuantity,
+                    p.WholesalePrice,
+                    p.TaxRate,
+                    p.ImagePath,
+                    null))
+                .ToListAsync(cancellationToken);
+
+            results.AddRange(extraProducts);
+        }
+
+        return results;
+    }
+
     public async Task<PosProductDto?> FindActiveProductByBarcodeAsync(
         string barcode,
         CancellationToken cancellationToken = default)

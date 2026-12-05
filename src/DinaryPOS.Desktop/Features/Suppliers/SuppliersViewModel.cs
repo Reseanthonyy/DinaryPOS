@@ -17,6 +17,7 @@ public sealed partial class SuppliersViewModel : PageViewModelBase
     private readonly IToastService _toast;
 
     private bool _suppressAutoRefresh;
+    private int _loadVersion;
     private Guid? _editingSupplierId;
 
     [ObservableProperty]
@@ -120,7 +121,7 @@ public sealed partial class SuppliersViewModel : PageViewModelBase
     {
         if (!_suppressAutoRefresh)
         {
-            _ = LoadAsync();
+            _ = DebouncedLoadAsync();
         }
     }
 
@@ -273,12 +274,29 @@ public sealed partial class SuppliersViewModel : PageViewModelBase
         IsFeedbackError = false;
     }
 
+    private async Task DebouncedLoadAsync()
+    {
+        var version = ++_loadVersion;
+        await Task.Delay(180);
+        if (version != _loadVersion)
+        {
+            return;
+        }
+
+        await LoadAsync();
+    }
+
     private async Task LoadAsync()
     {
+        var version = ++_loadVersion;
         IsLoading = true;
         try
         {
             var items = await _getSuppliers.HandleAsync(new SupplierFilter(SearchText));
+            if (version != _loadVersion)
+            {
+                return;
+            }
 
             Suppliers.Clear();
             foreach (var item in items)
@@ -295,7 +313,10 @@ public sealed partial class SuppliersViewModel : PageViewModelBase
         }
         finally
         {
-            IsLoading = false;
+            if (version == _loadVersion)
+            {
+                IsLoading = false;
+            }
         }
     }
 

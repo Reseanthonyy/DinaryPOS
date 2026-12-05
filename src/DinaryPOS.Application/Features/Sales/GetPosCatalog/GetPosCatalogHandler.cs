@@ -55,6 +55,23 @@ public sealed class GetPosCatalogHandler
         return new PosCatalogDto(catalog.SalesGroups, resolvedProducts);
     }
 
+    public async Task<IReadOnlyList<PosProductDto>> SearchAsync(
+        string searchText,
+        int limit = 12,
+        CancellationToken cancellationToken = default)
+    {
+        var trimmed = searchText?.Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            return [];
+        }
+
+        var products = await _repository.SearchPosProductsAsync(trimmed, limit, cancellationToken);
+        return products
+            .Select(p => p with { ImageAbsolutePath = _imageStorage.ResolveAbsolutePath(p.ImagePath) })
+            .ToList();
+    }
+
     public async Task<PosProductDto?> FindByBarcodeAsync(
         string barcode,
         CancellationToken cancellationToken = default)

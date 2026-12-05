@@ -21,6 +21,8 @@ public sealed partial class PosViewModel : PageViewModelBase
 
     private Guid? _selectedGroupId;
     private bool _suppressSearchReload;
+    private int _searchVersion;
+    private int _customerSearchVersion;
     private PosProductDto? _bulkTargetProduct;
     private PosCartLine? _bulkEditingLine;
     private PosCartLine? _priceEditingLine;
@@ -257,7 +259,7 @@ public sealed partial class PosViewModel : PageViewModelBase
     {
         if (!_suppressSearchReload)
         {
-            _ = UpdateSearchDropdownAsync(value);
+            _ = DebouncedSearchDropdownAsync(value);
         }
     }
 
@@ -265,7 +267,7 @@ public sealed partial class PosViewModel : PageViewModelBase
     {
         if (IsAssignModalOpen)
         {
-            _ = LoadCustomerOptionsAsync();
+            _ = DebouncedLoadCustomerOptionsAsync();
         }
     }
 
@@ -324,12 +326,20 @@ public sealed partial class PosViewModel : PageViewModelBase
             return;
         }
 
-        // 2. If search dropdown has matches, pick the first match on Enter
+        // 2. If search dropdown has matches, pick the first match on Enter (or query directly if Enter beat debounce)
         if (SearchResults.Count > 0)
         {
             var first = SearchResults[0].Product;
             ClearSearchSilent();
             HandleProductTap(first);
+            return;
+        }
+
+        var directMatches = await _getCatalog.SearchAsync(text, limit: 1);
+        if (directMatches.Count > 0)
+        {
+            ClearSearchSilent();
+            HandleProductTap(directMatches[0]);
         }
     }
 
@@ -639,9 +649,27 @@ public sealed partial class PosViewModel : PageViewModelBase
         FocusSearchRequested?.Invoke(this, EventArgs.Empty);
     }
 
+    private async Task DebouncedLoadCustomerOptionsAsync()
+    {
+        var version = ++_customerSearchVersion;
+        await Task.Delay(180);
+        if (version != _customerSearchVersion || !IsAssignModalOpen)
+        {
+            return;
+        }
+
+        await LoadCustomerOptionsAsync();
+    }
+
     private async Task LoadCustomerOptionsAsync()
     {
+        var version = ++_customerSearchVersion;
         var items = await _customersHandler.SearchAsync(CustomerSearchText);
+        if (version != _customerSearchVersion)
+        {
+            return;
+        }
+
         var currentId = ActiveTicket?.AssignedCustomer?.Id;
 
         CustomerOptions.Clear();
@@ -975,8 +1003,9 @@ public sealed partial class PosViewModel : PageViewModelBase
         }
     }
 
-    private async Task UpdateSearchDropdownAsync(string? query)
+    private async Task DebouncedSearchDropdownAsync(string? query)
     {
+        var version = ++_searchVersion;
         var trimmed = query?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(trimmed))
         {
@@ -986,9 +1015,20 @@ public sealed partial class PosViewModel : PageViewModelBase
             return;
         }
 
-        var catalog = await _getCatalog.HandleAsync(searchText: trimmed, salesGroupId: null);
+        await Task.Delay(180);
+        if (version != _searchVersion)
+        {
+            return;
+        }
+
+        var matches = await _getCatalog.SearchAsync(trimmed, limit: 12);
+        if (version != _searchVersion)
+        {
+            return;
+        }
+
         SearchResults.Clear();
-        foreach (var product in catalog.Products.Take(12))
+        foreach (var product in matches)
         {
             SearchResults.Add(new PosProductCardViewModel(product, HandleSearchResultTap));
         }
@@ -1113,6 +1153,7 @@ public sealed partial class PosViewModel : PageViewModelBase
 
     private void ClearSearchSilent()
     {
+        _searchVersion++;
         _suppressSearchReload = true;
         SearchText = string.Empty;
         _suppressSearchReload = false;

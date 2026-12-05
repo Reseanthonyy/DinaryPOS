@@ -12,6 +12,11 @@ public interface ISaleRepository
         Guid? salesGroupId = null,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<PosProductDto>> SearchPosProductsAsync(
+        string searchText,
+        int limit = 12,
+        CancellationToken cancellationToken = default);
+
     Task<PosProductDto?> FindActiveProductByBarcodeAsync(
         string barcode,
         CancellationToken cancellationToken = default);

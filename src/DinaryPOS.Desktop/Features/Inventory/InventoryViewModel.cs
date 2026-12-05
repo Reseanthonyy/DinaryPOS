@@ -27,6 +27,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     private readonly IToastService _toast;
     private InventoryLookupsDto _latestLookups = new([], [], [], []);
     private bool _suppressFilterReload;
+    private int _loadVersion;
     private Guid? _stockAdjustProductId;
     private Guid? _deleteConfirmProductId;
 
@@ -163,7 +164,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     {
         if (!_suppressFilterReload)
         {
-            _ = LoadProductsAsync();
+            _ = DebouncedLoadProductsAsync();
         }
     }
 
@@ -324,8 +325,21 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         }
     }
 
+    private async Task DebouncedLoadProductsAsync()
+    {
+        var version = ++_loadVersion;
+        await Task.Delay(180);
+        if (version != _loadVersion)
+        {
+            return;
+        }
+
+        await LoadProductsAsync();
+    }
+
     private async Task LoadProductsAsync()
     {
+        var version = ++_loadVersion;
         IsLoading = true;
         OnPropertyChanged(nameof(IsEmpty));
         try
@@ -337,6 +351,10 @@ public sealed partial class InventoryViewModel : PageViewModelBase
                 SalesGroupId: SelectedSalesGroupFilter is { Id: var gid } && gid != Guid.Empty ? gid : null);
 
             var items = await _getProducts.HandleAsync(filter);
+            if (version != _loadVersion)
+            {
+                return;
+            }
 
             Products.Clear();
             foreach (var item in items)
@@ -354,9 +372,12 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         }
         finally
         {
-            IsLoading = false;
-            OnPropertyChanged(nameof(IsEmpty));
-            OnPropertyChanged(nameof(HasProducts));
+            if (version == _loadVersion)
+            {
+                IsLoading = false;
+                OnPropertyChanged(nameof(IsEmpty));
+                OnPropertyChanged(nameof(HasProducts));
+            }
         }
     }
 

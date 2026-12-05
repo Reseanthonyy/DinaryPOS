@@ -19,6 +19,7 @@ public sealed partial class SalesGroupsViewModel : PageViewModelBase
     private readonly IToastService _toast;
 
     private bool _suppressAutoRefresh;
+    private int _loadVersion;
     private Guid? _editingGroupId;
 
     [ObservableProperty]
@@ -128,7 +129,7 @@ public sealed partial class SalesGroupsViewModel : PageViewModelBase
     {
         if (!_suppressAutoRefresh)
         {
-            _ = LoadAsync();
+            _ = DebouncedLoadAsync();
         }
     }
 
@@ -293,12 +294,29 @@ public sealed partial class SalesGroupsViewModel : PageViewModelBase
         IsFeedbackError = false;
     }
 
+    private async Task DebouncedLoadAsync()
+    {
+        var version = ++_loadVersion;
+        await Task.Delay(180);
+        if (version != _loadVersion)
+        {
+            return;
+        }
+
+        await LoadAsync();
+    }
+
     private async Task LoadAsync()
     {
+        var version = ++_loadVersion;
         IsLoading = true;
         try
         {
             var items = await _getSalesGroups.HandleAsync(new SalesGroupFilter(SearchText));
+            if (version != _loadVersion)
+            {
+                return;
+            }
 
             SalesGroups.Clear();
             foreach (var item in items)
@@ -315,7 +333,10 @@ public sealed partial class SalesGroupsViewModel : PageViewModelBase
         }
         finally
         {
-            IsLoading = false;
+            if (version == _loadVersion)
+            {
+                IsLoading = false;
+            }
         }
     }
 

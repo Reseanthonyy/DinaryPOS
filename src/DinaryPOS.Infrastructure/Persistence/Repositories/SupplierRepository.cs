@@ -32,7 +32,7 @@ internal sealed class SupplierRepository : ISupplierRepository
                 s.Phone,
                 s.Email,
                 s.Notes,
-                db.Products.Count(p => p.SupplierId == s.Id)))
+                db.Products.Count(p => p.SupplierId == s.Id && p.IsActive)))
             .ToListAsync(cancellationToken);
 
         if (!string.IsNullOrWhiteSpace(filter.SearchText))

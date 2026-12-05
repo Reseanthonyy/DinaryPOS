@@ -17,6 +17,7 @@ public sealed partial class CategoriesViewModel : PageViewModelBase
     private readonly IToastService _toast;
 
     private bool _suppressAutoRefresh;
+    private int _loadVersion;
     private Guid? _editingCategoryId;
 
     [ObservableProperty]
@@ -111,7 +112,7 @@ public sealed partial class CategoriesViewModel : PageViewModelBase
     {
         if (!_suppressAutoRefresh)
         {
-            _ = LoadAsync();
+            _ = DebouncedLoadAsync();
         }
     }
 
@@ -255,12 +256,29 @@ public sealed partial class CategoriesViewModel : PageViewModelBase
         IsFeedbackError = false;
     }
 
+    private async Task DebouncedLoadAsync()
+    {
+        var version = ++_loadVersion;
+        await Task.Delay(180);
+        if (version != _loadVersion)
+        {
+            return;
+        }
+
+        await LoadAsync();
+    }
+
     private async Task LoadAsync()
     {
+        var version = ++_loadVersion;
         IsLoading = true;
         try
         {
             var items = await _getCategories.HandleAsync(new CategoryFilter(SearchText));
+            if (version != _loadVersion)
+            {
+                return;
+            }
 
             Categories.Clear();
             foreach (var item in items)
@@ -277,7 +295,10 @@ public sealed partial class CategoriesViewModel : PageViewModelBase
         }
         finally
         {
-            IsLoading = false;
+            if (version == _loadVersion)
+            {
+                IsLoading = false;
+            }
         }
     }
 

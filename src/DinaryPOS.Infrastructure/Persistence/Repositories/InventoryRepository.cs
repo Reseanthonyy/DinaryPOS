@@ -25,6 +25,7 @@ internal sealed class InventoryRepository : IInventoryRepository
 
         IQueryable<Product> query = db.Products
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(p => p.UnitOfMeasure)
             .Include(p => p.Category)
             .Include(p => p.Supplier)

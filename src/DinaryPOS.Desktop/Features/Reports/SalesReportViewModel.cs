@@ -16,6 +16,7 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     private readonly CancelSaleHandler _cancelSale;
     private readonly IToastService _toast;
     private List<SaleReportRowDto> _loadedRows = [];
+    private int _loadVersion;
     private Guid? _pendingActionSaleId;
     private Guid? _pendingReturnItemId;
     private string _pendingActionLabel = string.Empty;
@@ -170,7 +171,7 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
         _ = LoadAsync();
     }
 
-    partial void OnSearchTextChanged(string value) => _ = LoadAsync();
+    partial void OnSearchTextChanged(string value) => _ = DebouncedLoadAsync();
 
     partial void OnCustomFromDateChanged(DateTime? value)
     {
@@ -305,13 +306,30 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
         }
     }
 
+    private async Task DebouncedLoadAsync()
+    {
+        var version = ++_loadVersion;
+        await Task.Delay(180);
+        if (version != _loadVersion)
+        {
+            return;
+        }
+
+        await LoadAsync();
+    }
+
     private async Task LoadAsync()
     {
+        var version = ++_loadVersion;
         IsLoading = true;
         try
         {
             var (fromUtc, toUtc) = ResolveDateRange(DatePreset, CustomFromDate, CustomToDate);
             var report = await _handler.HandleAsync(new SalesReportFilter(SearchText, fromUtc, toUtc));
+            if (version != _loadVersion)
+            {
+                return;
+            }
 
             _loadedRows = report.Rows.ToList();
             ApplySort();
@@ -339,7 +357,10 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
         }
         finally
         {
-            IsLoading = false;
+            if (version == _loadVersion)
+            {
+                IsLoading = false;
+            }
         }
     }
 

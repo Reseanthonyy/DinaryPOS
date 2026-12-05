@@ -29,7 +29,7 @@ internal sealed class CategoryRepository : ICategoryRepository
                 c.Id,
                 c.Name,
                 c.Description,
-                db.Products.Count(p => p.CategoryId == c.Id)))
+                db.Products.Count(p => p.CategoryId == c.Id && p.IsActive)))
             .ToListAsync(cancellationToken);
 
         if (!string.IsNullOrWhiteSpace(filter.SearchText))

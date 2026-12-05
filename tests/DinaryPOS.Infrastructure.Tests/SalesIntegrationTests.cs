@@ -387,4 +387,41 @@ public sealed class SalesIntegrationTests : IAsyncLifetime
         Assert.Equal(1, report.Summary.ItemsWithoutCostCount);
         Assert.Equal(0m, report.Summary.TotalProfit);
     }
+
+    [Fact]
+    public async Task PosSearchAsync_FindsBySqlLikeAndAccentInsensitiveFallbackWithLimit()
+    {
+        var saveProduct = _services.GetRequiredService<SaveProductHandler>();
+        var posCatalog = _services.GetRequiredService<GetPosCatalogHandler>();
+
+        var p1 = await saveProduct.CreateAsync(new SaveProductRequest(
+            Name: "Jabón Líquido 1L",
+            Description: null,
+            LocationReference: null,
+            Barcode: "7509990001",
+            CurrentStock: 5m,
+            MinStock: null,
+            MaxStock: null,
+            UnitOfMeasureId: Guid.Empty,
+            CategoryId: null,
+            SupplierId: null,
+            PurchasePrice: 20m,
+            SalePrice: 35m,
+            WholesaleMinQuantity: null,
+            WholesalePrice: null,
+            TaxRate: null,
+            SourceImageFilePath: null,
+            RemoveExistingImage: false,
+            SalesGroupIds: []));
+        Assert.True(p1.IsSuccess);
+
+        // Accent-insensitive search ("jabon" matches "Jabón Líquido 1L")
+        var byName = await posCatalog.SearchAsync("jabon", limit: 12);
+        var found = Assert.Single(byName);
+        Assert.Equal(p1.Value, found.Id);
+
+        // Partial barcode match via SQLite LIKE fast path
+        var byBarcode = await posCatalog.SearchAsync("999000", limit: 12);
+        Assert.Single(byBarcode);
+    }
 }
