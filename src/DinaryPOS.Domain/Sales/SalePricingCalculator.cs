@@ -12,7 +12,7 @@ public readonly record struct SaleLineAmounts(
     decimal LineTotal);
 
 /// <summary>
-/// Single source of truth for point-of-sale line and ticket pricing, discount, tax, and commission calculations.
+/// Single source of truth for point-of-sale line pricing, discount, and tax calculations.
 /// Shared by both the domain aggregate (<see cref="Sale"/>) and live UI cart previews.
 /// </summary>
 public static class SalePricingCalculator
@@ -60,47 +60,4 @@ public static class SalePricingCalculator
             taxAmount,
             lineTotal);
     }
-
-    public static decimal CalculateTicketDiscount(
-        decimal linesTotal,
-        decimal discountValue,
-        bool isPercent)
-    {
-        if (discountValue <= 0m || linesTotal <= 0m)
-        {
-            return 0m;
-        }
-
-        var raw = isPercent
-            ? RoundCurrency(linesTotal * (discountValue / 100m))
-            : RoundCurrency(discountValue);
-
-        return Math.Min(raw, linesTotal);
-    }
-
-    public static decimal CalculateBankCommission(
-        decimal linesTotal,
-        decimal appliedTicketDiscount,
-        decimal commissionValue,
-        bool isPercent)
-    {
-        if (commissionValue <= 0m)
-        {
-            return 0m;
-        }
-
-        var baseAmount = Math.Max(0m, linesTotal - appliedTicketDiscount);
-        return isPercent
-            ? RoundCurrency(baseAmount * (commissionValue / 100m))
-            : RoundCurrency(commissionValue);
-    }
-
-    public static decimal CalculateTicketTotal(
-        decimal linesTotal,
-        decimal appliedTicketDiscount,
-        decimal tipAmount,
-        decimal bankCommissionAmount)
-        => RoundCurrency(Math.Max(
-            0m,
-            linesTotal - appliedTicketDiscount + RoundCurrency(tipAmount) + RoundCurrency(bankCommissionAmount)));
 }

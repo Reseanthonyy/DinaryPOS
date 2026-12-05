@@ -77,7 +77,10 @@
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,4">
           <TextBlock Text="Ganancia registrada:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
-          <TextBlock Text="{Binding TotalProfitText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource StatusOkForegroundBrush}" />
+          <Panel>
+            <TextBlock IsVisible="{Binding !IsTotalProfitNegative}" Text="{Binding TotalProfitText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource StatusOkForegroundBrush}" />
+            <TextBlock IsVisible="{Binding IsTotalProfitNegative}" Text="{Binding TotalProfitText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource DangerTextBrush}" />
+          </Panel>
           <TextBlock IsVisible="{Binding HasItemsWithoutCost}"
                      Text="{Binding ItemsWithoutCostNote}"
                      FontSize="11.5"
@@ -88,53 +91,42 @@
           <TextBlock Text="IVA:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
           <TextBlock Text="{Binding TotalTaxText}" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}" />
         </StackPanel>
-        <StackPanel IsVisible="{Binding HasTipSummary}" Orientation="Horizontal" Spacing="6" Margin="0,0,18,4">
-          <TextBlock Text="Propinas:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
-          <TextBlock Text="{Binding TotalTipText}" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}" />
-        </StackPanel>
-        <StackPanel IsVisible="{Binding HasCommissionSummary}" Orientation="Horizontal" Spacing="6" Margin="0,0,18,4">
-          <TextBlock Text="Comisiones:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
-          <TextBlock Text="{Binding TotalCommissionText}" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}" />
-        </StackPanel>
       </WrapPanel>
 
       <!-- Sales Table Card -->
       <Border Classes="card" ClipToBounds="True">
         <ScrollViewer HorizontalScrollBarVisibility="Auto"
                       VerticalScrollBarVisibility="Disabled">
-          <DockPanel LastChildFill="True" MinWidth="920">
+          <DockPanel LastChildFill="True" MinWidth="820">
             <!-- Header -->
             <Border DockPanel.Dock="Top"
                     Background="{DynamicResource SurfaceMutedBrush}"
                     BorderBrush="{DynamicResource BorderSubtleBrush}"
                     BorderThickness="0,0,0,1"
                     Padding="14,10">
-              <Grid ColumnDefinitions="92,145,100,1.4*,95,82,98,100,90">
+              <Grid ColumnDefinitions="92,145,1.6*,95,82,98,100,90">
                 <Button Grid.Column="0" Classes="subtle-btn" Padding="2,2" MinHeight="22" HorizontalAlignment="Left" Command="{Binding SortByCommand}" CommandParameter="folio" ToolTip.Tip="Ordenar por folio">
                   <TextBlock Classes="table-header" Text="{Binding FolioHeader}" />
                 </Button>
                 <Button Grid.Column="1" Classes="subtle-btn" Padding="2,2" MinHeight="22" HorizontalAlignment="Left" Command="{Binding SortByCommand}" CommandParameter="date" ToolTip.Tip="Ordenar por fecha y hora">
                   <TextBlock Classes="table-header" Text="{Binding DateHeader}" />
                 </Button>
-                <Button Grid.Column="2" Classes="subtle-btn" Padding="2,2" MinHeight="22" HorizontalAlignment="Left" Command="{Binding SortByCommand}" CommandParameter="user" ToolTip.Tip="Ordenar por usuario">
-                  <TextBlock Classes="table-header" Text="{Binding UserHeader}" />
-                </Button>
-                <Button Grid.Column="3" Classes="subtle-btn" Padding="2,2" MinHeight="22" HorizontalAlignment="Left" Command="{Binding SortByCommand}" CommandParameter="customer" ToolTip.Tip="Ordenar por cliente">
+                <Button Grid.Column="2" Classes="subtle-btn" Padding="2,2" MinHeight="22" HorizontalAlignment="Left" Command="{Binding SortByCommand}" CommandParameter="customer" ToolTip.Tip="Ordenar por cliente">
                   <TextBlock Classes="table-header" Text="{Binding CustomerHeader}" />
                 </Button>
-                <Button Grid.Column="4" Classes="subtle-btn" Padding="2,2" MinHeight="22" HorizontalAlignment="Right" Margin="0,0,8,0" Command="{Binding SortByCommand}" CommandParameter="subtotal" ToolTip.Tip="Ordenar por subtotal">
+                <Button Grid.Column="3" Classes="subtle-btn" Padding="2,2" MinHeight="22" HorizontalAlignment="Right" Margin="0,0,8,0" Command="{Binding SortByCommand}" CommandParameter="subtotal" ToolTip.Tip="Ordenar por subtotal">
                   <TextBlock Classes="table-header" Text="{Binding SubtotalHeader}" />
                 </Button>
-                <Button Grid.Column="5" Classes="subtle-btn" Padding="2,2" MinHeight="22" HorizontalAlignment="Right" Margin="0,0,8,0" Command="{Binding SortByCommand}" CommandParameter="tax" ToolTip.Tip="Ordenar por IVA">
+                <Button Grid.Column="4" Classes="subtle-btn" Padding="2,2" MinHeight="22" HorizontalAlignment="Right" Margin="0,0,8,0" Command="{Binding SortByCommand}" CommandParameter="tax" ToolTip.Tip="Ordenar por IVA">
                   <TextBlock Classes="table-header" Text="{Binding TaxHeader}" />
                 </Button>
-                <Button Grid.Column="6" Classes="subtle-btn" Padding="2,2" MinHeight="22" HorizontalAlignment="Right" Margin="0,0,8,0" Command="{Binding SortByCommand}" CommandParameter="discount" ToolTip.Tip="Ordenar por descuento">
+                <Button Grid.Column="5" Classes="subtle-btn" Padding="2,2" MinHeight="22" HorizontalAlignment="Right" Margin="0,0,8,0" Command="{Binding SortByCommand}" CommandParameter="discount" ToolTip.Tip="Ordenar por descuento">
                   <TextBlock Classes="table-header" Text="{Binding DiscountHeader}" />
                 </Button>
-                <Button Grid.Column="7" Classes="subtle-btn" Padding="2,2" MinHeight="22" HorizontalAlignment="Right" Margin="0,0,8,0" Command="{Binding SortByCommand}" CommandParameter="total" ToolTip.Tip="Ordenar por total">
+                <Button Grid.Column="6" Classes="subtle-btn" Padding="2,2" MinHeight="22" HorizontalAlignment="Right" Margin="0,0,8,0" Command="{Binding SortByCommand}" CommandParameter="total" ToolTip.Tip="Ordenar por total">
                   <TextBlock Classes="table-header" Text="{Binding TotalHeader}" />
                 </Button>
-                <TextBlock Grid.Column="8" Classes="table-header" Text="ACCIONES" TextAlignment="Right" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="7" Classes="table-header" Text="ACCIONES" TextAlignment="Right" VerticalAlignment="Center" />
               </Grid>
             </Border>
 
@@ -161,7 +153,7 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:SaleReportItemViewModel">
                     <Border Classes="table-row" Padding="14,10">
-                      <Grid ColumnDefinitions="92,145,100,1.4*,95,82,98,100,90">
+                      <Grid ColumnDefinitions="92,145,1.6*,95,82,98,100,90">
                         <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
                           <TextBlock Text="{Binding FolioDisplay}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentForegroundBrush}" />
                           <Border IsVisible="{Binding IsCancelled}"
@@ -173,12 +165,11 @@
                           </Border>
                         </StackPanel>
                         <TextBlock Grid.Column="1" Text="{Binding DateTimeDisplay}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="2" Text="{Binding UserDisplay}" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="3" Text="{Binding CustomerDisplay}" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0" />
-                        <TextBlock Grid.Column="4" Text="{Binding SubtotalText}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" />
-                        <TextBlock Grid.Column="5" Text="{Binding TaxText}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" />
-                        <TextBlock Grid.Column="6" Text="{Binding DiscountText}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" />
-                        <Panel Grid.Column="7" VerticalAlignment="Center" Margin="0,0,10,0">
+                        <TextBlock Grid.Column="2" Text="{Binding CustomerDisplay}" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0" />
+                        <TextBlock Grid.Column="3" Text="{Binding SubtotalText}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock Grid.Column="4" Text="{Binding TaxText}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock Grid.Column="5" Text="{Binding DiscountText}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <Panel Grid.Column="6" VerticalAlignment="Center" Margin="0,0,10,0">
                           <TextBlock IsVisible="{Binding !IsCancelled}"
                                      Text="{Binding TotalText}"
                                      FontSize="13"
@@ -192,7 +183,7 @@
                                      Foreground="{DynamicResource TextMutedBrush}"
                                      TextAlignment="Right" />
                         </Panel>
-                        <Button Grid.Column="8"
+                        <Button Grid.Column="7"
                                 Classes="secondary"
                                 MinHeight="28"
                                 Padding="8,3"
@@ -263,16 +254,10 @@
           <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="14">
               <!-- Metadata -->
-              <Grid ColumnDefinitions="*,*">
-                <StackPanel Grid.Column="0" Spacing="2">
-                  <TextBlock Text="Cliente" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" />
-                  <TextBlock Text="{Binding CustomerDisplay}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" />
-                </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="2">
-                  <TextBlock Text="Usuario" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" />
-                  <TextBlock Text="{Binding UserDisplay}" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
-                </StackPanel>
-              </Grid>
+              <StackPanel Spacing="2">
+                <TextBlock Text="Cliente" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" />
+                <TextBlock Text="{Binding CustomerDisplay}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" />
+              </StackPanel>
 
               <Border IsVisible="{Binding HasNotes}"
                       CornerRadius="6"
@@ -354,10 +339,14 @@
                     <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Subtotal" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" /><TextBlock Grid.Column="1" Text="{Binding SubtotalText}" FontSize="12" /></Grid>
                     <Grid ColumnDefinitions="*,Auto"><TextBlock Text="IVA" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" /><TextBlock Grid.Column="1" Text="{Binding TaxText}" FontSize="12" /></Grid>
                     <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Descuento" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" /><TextBlock Grid.Column="1" Text="{Binding DiscountText}" FontSize="12" /></Grid>
-                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasTip}"><TextBlock Text="Propina" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" /><TextBlock Grid.Column="1" Text="{Binding TipText}" FontSize="12" /></Grid>
-                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Comisión bancaria" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" /><TextBlock Grid.Column="1" Text="{Binding BankCommissionText}" FontSize="12" /></Grid>
                     <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0"><TextBlock Text="TOTAL" FontSize="14" FontWeight="Bold" /><TextBlock Grid.Column="1" Text="{Binding TotalText}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource AccentForegroundBrush}" /></Grid>
-                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Ganancia neta" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" /><TextBlock Grid.Column="1" Text="{Binding ProfitText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource StatusOkForegroundBrush}" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="Ganancia neta" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                      <Panel Grid.Column="1">
+                        <TextBlock IsVisible="{Binding !IsProfitNegative}" Text="{Binding ProfitText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource StatusOkForegroundBrush}" />
+                        <TextBlock IsVisible="{Binding IsProfitNegative}" Text="{Binding ProfitText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource DangerTextBrush}" />
+                      </Panel>
+                    </Grid>
                   </StackPanel>
                 </Border>
               </Grid>

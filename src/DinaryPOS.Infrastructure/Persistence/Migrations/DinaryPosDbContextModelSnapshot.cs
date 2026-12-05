@@ -319,10 +319,6 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
-                    b.Property<decimal>("BankCommissionAmount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("TEXT");
-
                     b.Property<DateTimeOffset?>("CancelledAtUtc")
                         .HasColumnType("TEXT");
 
@@ -374,14 +370,6 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<decimal>("TaxTotal")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("TEXT");
-
-                    b.Property<decimal>("TicketDiscountAmount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("TEXT");
-
-                    b.Property<decimal>("TipAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("TEXT");
 

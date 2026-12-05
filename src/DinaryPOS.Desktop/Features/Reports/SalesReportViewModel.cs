@@ -43,7 +43,6 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FolioHeader))]
     [NotifyPropertyChangedFor(nameof(DateHeader))]
-    [NotifyPropertyChangedFor(nameof(UserHeader))]
     [NotifyPropertyChangedFor(nameof(CustomerHeader))]
     [NotifyPropertyChangedFor(nameof(SubtotalHeader))]
     [NotifyPropertyChangedFor(nameof(TaxHeader))]
@@ -54,7 +53,6 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FolioHeader))]
     [NotifyPropertyChangedFor(nameof(DateHeader))]
-    [NotifyPropertyChangedFor(nameof(UserHeader))]
     [NotifyPropertyChangedFor(nameof(CustomerHeader))]
     [NotifyPropertyChangedFor(nameof(SubtotalHeader))]
     [NotifyPropertyChangedFor(nameof(TaxHeader))]
@@ -75,6 +73,9 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     private string _totalProfitText = "$0.00";
 
     [ObservableProperty]
+    private bool _isTotalProfitNegative;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasItemsWithoutCost))]
     private string? _itemsWithoutCostNote;
 
@@ -83,18 +84,6 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
 
     [ObservableProperty]
     private string _totalTaxText = "$0.00";
-
-    [ObservableProperty]
-    private bool _hasTipSummary;
-
-    [ObservableProperty]
-    private string _totalTipText = "$0.00";
-
-    [ObservableProperty]
-    private bool _hasCommissionSummary;
-
-    [ObservableProperty]
-    private string _totalCommissionText = "$0.00";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDetailOpen))]
@@ -170,8 +159,6 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     public string FolioHeader => FormatHeader("FOLIO", "folio");
 
     public string DateHeader => FormatHeader("FECHA Y HORA", "date");
-
-    public string UserHeader => FormatHeader("USUARIO", "user");
 
     public string CustomerHeader => FormatHeader("CLIENTE", "customer");
 
@@ -391,7 +378,8 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
             var summary = report.Summary;
             SalesCount = summary.ActiveTicketsCount;
             TotalSalesText = $"${summary.TotalSold.ToString("N2", CultureInfo.InvariantCulture)}";
-            TotalProfitText = $"${summary.TotalProfit.ToString("N2", CultureInfo.InvariantCulture)}";
+            IsTotalProfitNegative = summary.TotalProfit < 0m;
+            TotalProfitText = FormatSignedCurrency(summary.TotalProfit);
             ItemsWithoutCostNote = summary.ItemsWithoutCostCount switch
             {
                 0 => null,
@@ -401,10 +389,6 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
 
             HasTaxSummary = summary.TaxTotal > 0m;
             TotalTaxText = $"${summary.TaxTotal.ToString("N2", CultureInfo.InvariantCulture)}";
-            HasTipSummary = summary.TipTotal > 0m;
-            TotalTipText = $"${summary.TipTotal.ToString("N2", CultureInfo.InvariantCulture)}";
-            HasCommissionSummary = summary.BankCommissionTotal > 0m;
-            TotalCommissionText = $"${summary.BankCommissionTotal.ToString("N2", CultureInfo.InvariantCulture)}";
 
             OnPropertyChanged(nameof(HasSales));
             OnPropertyChanged(nameof(IsEmpty));
@@ -440,9 +424,6 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
             "total" => IsSortAscending
                 ? _loadedRows.OrderBy(r => r.Total).ThenBy(r => r.Folio)
                 : _loadedRows.OrderByDescending(r => r.Total).ThenByDescending(r => r.Folio),
-            "user" => IsSortAscending
-                ? _loadedRows.OrderBy(r => r.Folio)
-                : _loadedRows.OrderByDescending(r => r.Folio),
             _ => IsSortAscending
                 ? _loadedRows.OrderBy(r => r.SoldAtUtc).ThenBy(r => r.Folio)
                 : _loadedRows.OrderByDescending(r => r.SoldAtUtc).ThenByDescending(r => r.Folio),
@@ -454,6 +435,11 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
             Sales.Add(new SaleReportItemViewModel(row, OpenDetailAsync));
         }
     }
+
+    public static string FormatSignedCurrency(decimal value)
+        => value < 0m
+            ? $"-${Math.Abs(value).ToString("N2", CultureInfo.InvariantCulture)}"
+            : $"${value.ToString("N2", CultureInfo.InvariantCulture)}";
 
     private string FormatHeader(string label, string columnKey) =>
         SortColumn == columnKey
@@ -520,8 +506,6 @@ public sealed class SaleReportItemViewModel
 
     public string DateTimeDisplay => Dto.SoldAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
 
-    public static string UserDisplay => "—";
-
     public string CustomerDisplay => string.IsNullOrWhiteSpace(Dto.CustomerName)
         ? "Público en general"
         : Dto.CustomerName;
@@ -570,8 +554,6 @@ public sealed class SaleDetailViewModel
         ? "Público en general"
         : Dto.CustomerName;
 
-    public static string UserDisplay => "— (Usuarios próximamente)";
-
     public string SubtotalText => $"${Dto.Subtotal.ToString("N2", CultureInfo.InvariantCulture)}";
 
     public string TaxText => $"${Dto.TaxTotal.ToString("N2", CultureInfo.InvariantCulture)}";
@@ -579,12 +561,6 @@ public sealed class SaleDetailViewModel
     public string DiscountText => Dto.DiscountTotal > 0m
         ? $"-${Dto.DiscountTotal.ToString("N2", CultureInfo.InvariantCulture)}"
         : "$0.00";
-
-    public string TipText => $"${Dto.TipAmount.ToString("N2", CultureInfo.InvariantCulture)}";
-
-    public bool HasTip => Dto.TipAmount > 0m;
-
-    public string BankCommissionText => $"${Dto.BankCommissionAmount.ToString("N2", CultureInfo.InvariantCulture)}";
 
     public string TotalText => $"${Dto.Total.ToString("N2", CultureInfo.InvariantCulture)}";
 
@@ -600,8 +576,10 @@ public sealed class SaleDetailViewModel
 
     public string RefundedText => $"-${Dto.RefundedAmount.ToString("N2", CultureInfo.InvariantCulture)}";
 
+    public bool IsProfitNegative => Dto.TotalProfit is < 0m;
+
     public string ProfitText => Dto.TotalProfit.HasValue
-        ? $"${Dto.TotalProfit.Value.ToString("N2", CultureInfo.InvariantCulture)}"
+        ? SalesReportViewModel.FormatSignedCurrency(Dto.TotalProfit.Value)
         : "—";
 
     public bool HasNotes => !string.IsNullOrWhiteSpace(Dto.Notes);
@@ -623,21 +601,58 @@ public sealed class SaleDetailLineViewModel
         UnitSymbol = dto.UnitSymbol;
         ActiveQuantity = dto.ActiveQuantity;
         ReturnedQuantity = dto.ReturnedQuantity;
-        QuantityText = $"{dto.Quantity.ToString("0.####", CultureInfo.InvariantCulture)} {dto.UnitSymbol}";
+
+        var showActiveAmounts = !isTicketCancelled && dto.ReturnedQuantity > 0m;
+        decimal displayQuantity;
+        decimal displayDiscount;
+        decimal displayTax;
+        decimal displayLineTotal;
+
+        if (showActiveAmounts)
+        {
+            if (dto.ActiveQuantity > 0m)
+            {
+                var activeAmounts = SalePricingCalculator.CalculateLine(
+                    dto.ActiveQuantity,
+                    dto.UnitPrice,
+                    dto.DiscountPercent,
+                    dto.TaxRate);
+                displayQuantity = dto.ActiveQuantity;
+                displayDiscount = activeAmounts.DiscountAmount;
+                displayTax = activeAmounts.TaxAmount;
+                displayLineTotal = activeAmounts.LineTotal;
+            }
+            else
+            {
+                displayQuantity = 0m;
+                displayDiscount = 0m;
+                displayTax = 0m;
+                displayLineTotal = 0m;
+            }
+        }
+        else
+        {
+            displayQuantity = dto.Quantity;
+            displayDiscount = dto.DiscountAmount;
+            displayTax = dto.TaxAmount;
+            displayLineTotal = dto.LineTotal;
+        }
+
+        QuantityText = $"{displayQuantity.ToString("0.####", CultureInfo.InvariantCulture)} {dto.UnitSymbol}";
         ActiveQuantityText = $"{dto.ActiveQuantity.ToString("0.####", CultureInfo.InvariantCulture)} {dto.UnitSymbol}";
-        PartialReturnBadgeText = dto.ReturnedQuantity > 0m && !dto.IsReturned
-            ? $"Dev: {dto.ReturnedQuantity.ToString("0.####", CultureInfo.InvariantCulture)} {dto.UnitSymbol}"
+        PartialReturnBadgeText = showActiveAmounts && !dto.IsReturned
+            ? $"Orig: {dto.Quantity.ToString("0.####", CultureInfo.InvariantCulture)} · Dev: {dto.ReturnedQuantity.ToString("0.####", CultureInfo.InvariantCulture)} {dto.UnitSymbol}"
             : null;
         UnitPriceText = $"${dto.UnitPrice.ToString("N2", CultureInfo.InvariantCulture)}";
-        DiscountText = dto.DiscountAmount > 0m
-            ? $"-${dto.DiscountAmount.ToString("N2", CultureInfo.InvariantCulture)}"
+        DiscountText = displayDiscount > 0m
+            ? $"-${displayDiscount.ToString("N2", CultureInfo.InvariantCulture)}"
             : "—";
-        TaxText = dto.TaxAmount > 0m
-            ? $"${dto.TaxAmount.ToString("N2", CultureInfo.InvariantCulture)}"
+        TaxText = displayTax > 0m
+            ? $"${displayTax.ToString("N2", CultureInfo.InvariantCulture)}"
             : "—";
-        LineTotalText = $"${dto.LineTotal.ToString("N2", CultureInfo.InvariantCulture)}";
+        LineTotalText = $"${displayLineTotal.ToString("N2", CultureInfo.InvariantCulture)}";
         IsReturned = dto.IsReturned;
-        HasPartialReturn = dto.ReturnedQuantity > 0m && !dto.IsReturned;
+        HasPartialReturn = showActiveAmounts && !dto.IsReturned;
         CanReturn = !dto.IsReturned && dto.ActiveQuantity > 0m && !isTicketCancelled;
         ReturnCommand = new RelayCommand(() => onReturnItem(this));
     }

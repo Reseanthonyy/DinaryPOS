@@ -15,9 +15,6 @@ public sealed record CompleteSaleRequest(
     decimal CashAmount,
     decimal CardAmount,
     decimal TransferAmount,
-    decimal TicketDiscountAmount = 0m,
-    decimal TipAmount = 0m,
-    decimal BankCommissionAmount = 0m,
     Guid? CustomerId = null,
     string? Notes = null,
     bool IsQuickPayExact = false);

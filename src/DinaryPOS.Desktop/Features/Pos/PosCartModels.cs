@@ -192,21 +192,6 @@ public sealed partial class PosTicketTab : ObservableObject
     private bool _isActive;
 
     [ObservableProperty]
-    private decimal _ticketDiscountValue;
-
-    [ObservableProperty]
-    private bool _isTicketDiscountPercent;
-
-    [ObservableProperty]
-    private decimal _tipAmount;
-
-    [ObservableProperty]
-    private decimal _bankCommissionValue;
-
-    [ObservableProperty]
-    private bool _isBankCommissionPercent;
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasCustomer))]
     [NotifyPropertyChangedFor(nameof(CustomerDisplay))]
     private CustomerLookupDto? _assignedCustomer;
@@ -255,30 +240,9 @@ public sealed partial class PosTicketTab : ObservableObject
 
     public decimal TaxTotal => RoundCurrency(Lines.Sum(l => l.TaxAmount));
 
-    public decimal LinesDiscountTotal => RoundCurrency(Lines.Sum(l => l.DiscountAmount));
+    public decimal DiscountTotal => RoundCurrency(Lines.Sum(l => l.DiscountAmount));
 
-    public decimal LinesTotal => RoundCurrency(Subtotal + TaxTotal);
-
-    public decimal TicketDiscountAmount => SalePricingCalculator.CalculateTicketDiscount(
-        LinesTotal,
-        TicketDiscountValue,
-        IsTicketDiscountPercent);
-
-    public decimal DiscountTotal => SalePricingCalculator.RoundCurrency(LinesDiscountTotal + TicketDiscountAmount);
-
-    public decimal BankCommissionAmount => SalePricingCalculator.CalculateBankCommission(
-        LinesTotal,
-        TicketDiscountAmount,
-        BankCommissionValue,
-        IsBankCommissionPercent);
-
-    public bool HasTip => TipAmount > 0m;
-
-    public decimal Total => SalePricingCalculator.CalculateTicketTotal(
-        LinesTotal,
-        TicketDiscountAmount,
-        TipAmount,
-        BankCommissionAmount);
+    public decimal Total => RoundCurrency(Subtotal + TaxTotal);
 
     public string SubtotalText => $"${Subtotal.ToString("N2", CultureInfo.InvariantCulture)}";
 
@@ -288,23 +252,9 @@ public sealed partial class PosTicketTab : ObservableObject
         ? $"-${DiscountTotal.ToString("N2", CultureInfo.InvariantCulture)}"
         : "$0.00";
 
-    public string TipAmountText => $"${TipAmount.ToString("N2", CultureInfo.InvariantCulture)}";
-
-    public string BankCommissionText => $"${BankCommissionAmount.ToString("N2", CultureInfo.InvariantCulture)}";
-
     public string TotalText => $"${Total.ToString("N2", CultureInfo.InvariantCulture)}";
 
     public string TabBadgeText => HasLines ? TotalText : "Vacío";
-
-    partial void OnTicketDiscountValueChanged(decimal value) => NotifyTotalsChanged();
-
-    partial void OnIsTicketDiscountPercentChanged(bool value) => NotifyTotalsChanged();
-
-    partial void OnTipAmountChanged(decimal value) => NotifyTotalsChanged();
-
-    partial void OnBankCommissionValueChanged(decimal value) => NotifyTotalsChanged();
-
-    partial void OnIsBankCommissionPercentChanged(bool value) => NotifyTotalsChanged();
 
     public void AddOrIncrement(PosProductDto product, decimal quantity)
     {
@@ -338,11 +288,6 @@ public sealed partial class PosTicketTab : ObservableObject
     public void Clear()
     {
         Lines.Clear();
-        TicketDiscountValue = 0m;
-        IsTicketDiscountPercent = false;
-        TipAmount = 0m;
-        BankCommissionValue = 0m;
-        IsBankCommissionPercent = false;
         AssignedCustomer = null;
         Notes = null;
         NotifyTotalsChanged();
@@ -356,15 +301,10 @@ public sealed partial class PosTicketTab : ObservableObject
         OnPropertyChanged(nameof(Subtotal));
         OnPropertyChanged(nameof(TaxTotal));
         OnPropertyChanged(nameof(DiscountTotal));
-        OnPropertyChanged(nameof(TicketDiscountAmount));
-        OnPropertyChanged(nameof(BankCommissionAmount));
-        OnPropertyChanged(nameof(HasTip));
         OnPropertyChanged(nameof(Total));
         OnPropertyChanged(nameof(SubtotalText));
         OnPropertyChanged(nameof(TaxTotalText));
         OnPropertyChanged(nameof(DiscountTotalText));
-        OnPropertyChanged(nameof(TipAmountText));
-        OnPropertyChanged(nameof(BankCommissionText));
         OnPropertyChanged(nameof(TotalText));
         OnPropertyChanged(nameof(TabBadgeText));
     }

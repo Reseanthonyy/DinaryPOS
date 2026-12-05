@@ -24,9 +24,6 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
         builder.Property(s => s.Subtotal).HasPrecision(18, 2);
         builder.Property(s => s.TaxTotal).HasPrecision(18, 2);
         builder.Property(s => s.DiscountTotal).HasPrecision(18, 2);
-        builder.Property(s => s.TicketDiscountAmount).HasPrecision(18, 2);
-        builder.Property(s => s.TipAmount).HasPrecision(18, 2);
-        builder.Property(s => s.BankCommissionAmount).HasPrecision(18, 2);
         builder.Property(s => s.Total).HasPrecision(18, 2);
         builder.Property(s => s.CashAmount).HasPrecision(18, 2);
         builder.Property(s => s.CardAmount).HasPrecision(18, 2);

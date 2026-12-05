@@ -38,21 +38,4 @@ public sealed class SalePricingCalculatorTests
         Assert.Equal(0m, amounts.TaxAmount);
         Assert.Equal(0m, amounts.LineTotal);
     }
-
-    [Fact]
-    public void CalculateTicketDiscountAndCommission_ShouldClampDiscountAndApplyCommissionAfterDiscount()
-    {
-        // Fixed discount above lines total clamps cleanly to lines total
-        var clampedDiscount = SalePricingCalculator.CalculateTicketDiscount(linesTotal: 80m, discountValue: 120m, isPercent: false);
-        Assert.Equal(80m, clampedDiscount);
-
-        // 15% discount on $200 = $30 -> net base $170 -> 4% bank commission = $6.80 -> Total with $12 tip = $188.80
-        var discount = SalePricingCalculator.CalculateTicketDiscount(linesTotal: 200m, discountValue: 15m, isPercent: true);
-        var commission = SalePricingCalculator.CalculateBankCommission(linesTotal: 200m, appliedTicketDiscount: discount, commissionValue: 4m, isPercent: true);
-        var total = SalePricingCalculator.CalculateTicketTotal(linesTotal: 200m, appliedTicketDiscount: discount, tipAmount: 12m, bankCommissionAmount: commission);
-
-        Assert.Equal(30m, discount);
-        Assert.Equal(6.80m, commission);
-        Assert.Equal(188.80m, total);
-    }
 }

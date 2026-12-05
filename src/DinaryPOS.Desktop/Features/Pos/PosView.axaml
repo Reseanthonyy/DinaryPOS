@@ -80,9 +80,7 @@
                 Content="Acciones ▾">
           <Button.Flyout>
             <MenuFlyout Placement="BottomEdgeAlignedRight">
-              <MenuItem Header="Descuentos, propinas y comisiones"
-                        Command="{Binding OpenAdjustmentsModalCommand}" />
-              <MenuItem Header="Clientes, vendedores y mesas"
+              <MenuItem Header="Clientes"
                         Command="{Binding OpenAssignModalCommand}" />
               <MenuItem Header="Comentarios en ticket"
                         Command="{Binding OpenNotesModalCommand}" />
@@ -189,7 +187,7 @@
                              TextTrimming="CharacterEllipsis" />
                 </Border>
 
-                <!-- Full Breakdown: Subtotal, IVA, Descuento, Propina (if >0), Comisión bancaria -->
+                <!-- Breakdown: Subtotal, IVA, Descuento (por línea) -->
                 <StackPanel Spacing="3">
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Text="Subtotal" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
@@ -202,14 +200,6 @@
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Text="Descuento" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
                     <TextBlock Grid.Column="1" Text="{Binding DiscountTotalText}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
-                  </Grid>
-                  <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasTip}">
-                    <TextBlock Text="Propina" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
-                    <TextBlock Grid.Column="1" Text="{Binding TipAmountText}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
-                  </Grid>
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="Comisión bancaria" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
-                    <TextBlock Grid.Column="1" Text="{Binding BankCommissionText}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
                   </Grid>
                   <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
                     <TextBlock Text="TOTAL"
@@ -691,69 +681,7 @@
       </Border>
     </Grid>
 
-    <!-- 3. TICKET ADJUSTMENTS MODAL ("Descuentos, propinas y comisiones") -->
-    <Grid IsVisible="{Binding IsAdjustmentsModalOpen}"
-          Background="{DynamicResource OverlayBackdropBrush}">
-      <Border Classes="card"
-              Width="420"
-              Padding="24"
-              HorizontalAlignment="Center"
-              VerticalAlignment="Center">
-        <StackPanel Spacing="14">
-          <TextBlock Text="Descuentos, propinas y comisiones"
-                     FontSize="16"
-                     FontWeight="SemiBold"
-                     Foreground="{DynamicResource TextPrimaryBrush}" />
-
-          <!-- Ticket Discount -->
-          <StackPanel Spacing="6">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Classes="field-label" Text="Descuento al ticket" VerticalAlignment="Center" Margin="0" />
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
-                <Button Classes="filter-chip" Classes.active="{Binding IsTicketDiscountFixedMode}" Padding="8,2" MinHeight="24" Content="$" Command="{Binding SetTicketDiscountModeCommand}" CommandParameter="fixed" />
-                <Button Classes="filter-chip" Classes.active="{Binding TicketDiscountIsPercent}" Padding="8,2" MinHeight="24" Content="%" Command="{Binding SetTicketDiscountModeCommand}" CommandParameter="pct" />
-              </StackPanel>
-            </Grid>
-            <TextBox Classes="fluent-input" Text="{Binding TicketDiscountInputText}" PlaceholderText="0.00" />
-          </StackPanel>
-
-          <!-- Tip -->
-          <StackPanel>
-            <TextBlock Classes="field-label" Text="Propina ($)" />
-            <TextBox Classes="fluent-input" Text="{Binding TipInputText}" PlaceholderText="0.00" />
-          </StackPanel>
-
-          <!-- Bank Commission -->
-          <StackPanel Spacing="6">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Classes="field-label" Text="Comisión bancaria" VerticalAlignment="Center" Margin="0" />
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
-                <Button Classes="filter-chip" Classes.active="{Binding IsCommissionFixedMode}" Padding="8,2" MinHeight="24" Content="$" Command="{Binding SetCommissionModeCommand}" CommandParameter="fixed" />
-                <Button Classes="filter-chip" Classes.active="{Binding CommissionIsPercent}" Padding="8,2" MinHeight="24" Content="%" Command="{Binding SetCommissionModeCommand}" CommandParameter="pct" />
-              </StackPanel>
-            </Grid>
-            <TextBox Classes="fluent-input" Text="{Binding CommissionInputText}" PlaceholderText="0.00" />
-          </StackPanel>
-
-          <Border IsVisible="{Binding HasAdjustmentsError}"
-                  CornerRadius="4"
-                  Padding="10,7"
-                  Background="{DynamicResource DangerSoftBrush}">
-            <TextBlock Text="{Binding AdjustmentsError}"
-                       FontSize="12"
-                       Foreground="{DynamicResource DangerTextBrush}"
-                       TextWrapping="Wrap" />
-          </Border>
-
-          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-            <Button Classes="secondary" Content="Cancelar" Command="{Binding CancelAdjustmentsModalCommand}" />
-            <Button Classes="primary" Content="Aplicar al ticket" Command="{Binding ConfirmAdjustmentsModalCommand}" />
-          </StackPanel>
-        </StackPanel>
-      </Border>
-    </Grid>
-
-    <!-- 4. TICKET NOTES MODAL ("Comentarios en ticket") -->
+    <!-- 3. TICKET NOTES MODAL ("Comentarios en ticket") -->
     <Grid IsVisible="{Binding IsNotesModalOpen}"
           Background="{DynamicResource OverlayBackdropBrush}">
       <Border Classes="card"
@@ -785,7 +713,7 @@
       </Border>
     </Grid>
 
-    <!-- 5. CUSTOMERS, SELLERS & TABLES MODAL -->
+    <!-- 4. CUSTOMERS MODAL -->
     <Grid IsVisible="{Binding IsAssignModalOpen}"
           Background="{DynamicResource OverlayBackdropBrush}">
       <Border Classes="card"
@@ -796,7 +724,7 @@
               VerticalAlignment="Center">
         <DockPanel LastChildFill="True">
           <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
-            <TextBlock Text="Clientes, vendedores y mesas"
+            <TextBlock Text="Clientes"
                        FontSize="16"
                        FontWeight="SemiBold"
                        Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -887,36 +815,6 @@
                   </StackPanel>
                 </Border>
               </StackPanel>
-
-              <!-- Seller Placeholder -->
-              <Border CornerRadius="6"
-                      Padding="12"
-                      Background="{DynamicResource SurfaceMutedBrush}"
-                      BorderBrush="{DynamicResource BorderSubtleBrush}"
-                      BorderThickness="1">
-                <StackPanel Spacing="2">
-                  <TextBlock Classes="section-title" Text="Vendedor" />
-                  <TextBlock Text="Se conectará automáticamente con el módulo de Usuarios cuando esté implementado."
-                             FontSize="12"
-                             Foreground="{DynamicResource TextMutedBrush}"
-                             TextWrapping="Wrap" />
-                </StackPanel>
-              </Border>
-
-              <!-- Table Placeholder -->
-              <Border CornerRadius="6"
-                      Padding="12"
-                      Background="{DynamicResource SurfaceMutedBrush}"
-                      BorderBrush="{DynamicResource BorderSubtleBrush}"
-                      BorderThickness="1">
-                <StackPanel Spacing="2">
-                  <TextBlock Classes="section-title" Text="Mesa" />
-                  <TextBlock Text="Placeholder — gestión de mesas no habilitada por el momento."
-                             FontSize="12"
-                             Foreground="{DynamicResource TextMutedBrush}"
-                             TextWrapping="Wrap" />
-                </StackPanel>
-              </Border>
             </StackPanel>
           </ScrollViewer>
         </DockPanel>

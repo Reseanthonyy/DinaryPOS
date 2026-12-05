@@ -98,39 +98,14 @@ public sealed partial class PosViewModel : PageViewModelBase
     [NotifyPropertyChangedFor(nameof(HasLinePriceError))]
     private string? _linePriceError;
 
-    // 3. Ticket Adjustments modal ("Descuentos, propinas y comisiones")
-    [ObservableProperty]
-    private bool _isAdjustmentsModalOpen;
-
-    [ObservableProperty]
-    private string _ticketDiscountInputText = string.Empty;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTicketDiscountFixedMode))]
-    private bool _ticketDiscountIsPercent;
-
-    [ObservableProperty]
-    private string _tipInputText = string.Empty;
-
-    [ObservableProperty]
-    private string _commissionInputText = string.Empty;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsCommissionFixedMode))]
-    private bool _commissionIsPercent;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasAdjustmentsError))]
-    private string? _adjustmentsError;
-
-    // 4. Ticket Notes modal ("Comentarios en ticket")
+    // 3. Ticket Notes modal ("Comentarios en ticket")
     [ObservableProperty]
     private bool _isNotesModalOpen;
 
     [ObservableProperty]
     private string _ticketNotesInput = string.Empty;
 
-    // 5. Customers / Sellers / Tables modal ("Clientes, vendedores y mesas")
+    // 4. Customers modal ("Clientes")
     [ObservableProperty]
     private bool _isAssignModalOpen;
 
@@ -234,12 +209,6 @@ public sealed partial class PosViewModel : PageViewModelBase
     public string BulkInputPlaceholder => IsBulkByAmountMode ? "Ej. 40" : "Ej. 0.5";
 
     public bool HasLinePriceError => !string.IsNullOrWhiteSpace(LinePriceError);
-
-    public bool IsTicketDiscountFixedMode => !TicketDiscountIsPercent;
-
-    public bool IsCommissionFixedMode => !CommissionIsPercent;
-
-    public bool HasAdjustmentsError => !string.IsNullOrWhiteSpace(AdjustmentsError);
 
     public bool HasCustomerError => !string.IsNullOrWhiteSpace(CustomerError);
 
@@ -471,93 +440,6 @@ public sealed partial class PosViewModel : PageViewModelBase
 
         IsLinePriceModalOpen = false;
         _priceEditingLine = null;
-        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
-    }
-
-    // --- Ticket Adjustments Modal ("Descuentos, propinas y comisiones") ---
-
-    [RelayCommand]
-    private void OpenAdjustmentsModal()
-    {
-        if (ActiveTicket is null)
-        {
-            return;
-        }
-
-        TicketDiscountIsPercent = ActiveTicket.IsTicketDiscountPercent;
-        TicketDiscountInputText = ActiveTicket.TicketDiscountValue > 0m
-            ? ActiveTicket.TicketDiscountValue.ToString("0.##", CultureInfo.InvariantCulture)
-            : string.Empty;
-
-        TipInputText = ActiveTicket.TipAmount > 0m
-            ? ActiveTicket.TipAmount.ToString("0.##", CultureInfo.InvariantCulture)
-            : string.Empty;
-
-        CommissionIsPercent = ActiveTicket.IsBankCommissionPercent;
-        CommissionInputText = ActiveTicket.BankCommissionValue > 0m
-            ? ActiveTicket.BankCommissionValue.ToString("0.##", CultureInfo.InvariantCulture)
-            : string.Empty;
-
-        AdjustmentsError = null;
-        IsAdjustmentsModalOpen = true;
-    }
-
-    [RelayCommand]
-    private void SetTicketDiscountMode(string mode)
-        => TicketDiscountIsPercent = string.Equals(mode, "pct", StringComparison.OrdinalIgnoreCase);
-
-    [RelayCommand]
-    private void SetCommissionMode(string mode)
-        => CommissionIsPercent = string.Equals(mode, "pct", StringComparison.OrdinalIgnoreCase);
-
-    [RelayCommand]
-    private void CancelAdjustmentsModal()
-    {
-        IsAdjustmentsModalOpen = false;
-        AdjustmentsError = null;
-        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
-    }
-
-    [RelayCommand]
-    private void ConfirmAdjustmentsModal()
-    {
-        if (ActiveTicket is null)
-        {
-            return;
-        }
-
-        AdjustmentsError = null;
-        if (!TryParseNonNegativeDecimal(TicketDiscountInputText, out var discountVal) ||
-            (TicketDiscountIsPercent && discountVal > 100m))
-        {
-            AdjustmentsError = TicketDiscountIsPercent
-                ? "El descuento porcentual del ticket debe estar entre 0 y 100."
-                : "Ingresa un monto de descuento válido.";
-            return;
-        }
-
-        if (!TryParseNonNegativeDecimal(TipInputText, out var tipVal))
-        {
-            AdjustmentsError = "Ingresa un monto de propina válido.";
-            return;
-        }
-
-        if (!TryParseNonNegativeDecimal(CommissionInputText, out var commissionVal) ||
-            (CommissionIsPercent && commissionVal > 100m))
-        {
-            AdjustmentsError = CommissionIsPercent
-                ? "La comisión porcentual debe estar entre 0 y 100."
-                : "Ingresa un monto de comisión bancaria válido.";
-            return;
-        }
-
-        ActiveTicket.IsTicketDiscountPercent = TicketDiscountIsPercent;
-        ActiveTicket.TicketDiscountValue = discountVal;
-        ActiveTicket.TipAmount = tipVal;
-        ActiveTicket.IsBankCommissionPercent = CommissionIsPercent;
-        ActiveTicket.BankCommissionValue = commissionVal;
-
-        IsAdjustmentsModalOpen = false;
         FocusSearchRequested?.Invoke(this, EventArgs.Empty);
     }
 
@@ -794,12 +676,6 @@ public sealed partial class PosViewModel : PageViewModelBase
             return true;
         }
 
-        if (IsAdjustmentsModalOpen)
-        {
-            CancelAdjustmentsModal();
-            return true;
-        }
-
         if (IsNotesModalOpen)
         {
             CancelNotesModal();
@@ -825,7 +701,6 @@ public sealed partial class PosViewModel : PageViewModelBase
         IsPaymentModalOpen ||
         IsBulkModalOpen ||
         IsLinePriceModalOpen ||
-        IsAdjustmentsModalOpen ||
         IsNotesModalOpen ||
         IsAssignModalOpen;
 
@@ -857,9 +732,6 @@ public sealed partial class PosViewModel : PageViewModelBase
                 CashAmount: cashAmount,
                 CardAmount: cardAmount,
                 TransferAmount: transferAmount,
-                TicketDiscountAmount: ActiveTicket.TicketDiscountAmount,
-                TipAmount: ActiveTicket.TipAmount,
-                BankCommissionAmount: ActiveTicket.BankCommissionAmount,
                 CustomerId: ActiveTicket.AssignedCustomer?.Id,
                 Notes: ActiveTicket.Notes,
                 IsQuickPayExact: isQuickPayExact));

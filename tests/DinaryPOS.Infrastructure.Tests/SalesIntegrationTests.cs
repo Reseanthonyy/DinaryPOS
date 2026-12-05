@@ -202,25 +202,20 @@ public sealed class SalesIntegrationTests : IAsyncLifetime
             CashAmount: 40m,
             CardAmount: 0m,
             TransferAmount: 0m,
-            TicketDiscountAmount: 2m,
-            TipAmount: 3m,
-            BankCommissionAmount: 1.50m,
             CustomerId: customer.Value.Id,
             Notes: "Cliente frecuente"));
 
         Assert.True(saleResult.IsSuccess);
-        // 2 * $18 = $36 - 10% ($3.60) = $32.40 - $2 ticket discount + $3 tip + $1.50 comm = $34.90
-        Assert.Equal(34.90m, saleResult.Value.Total);
-        Assert.Equal(5.10m, saleResult.Value.ChangeAmount);
+        // 2 * $18 = $36 - 10% ($3.60) = $32.40
+        Assert.Equal(32.40m, saleResult.Value.Total);
+        Assert.Equal(7.60m, saleResult.Value.ChangeAmount);
 
         await using var db = await dbFactory.CreateDbContextAsync();
         var saved = await db.Sales.Include(s => s.Items).SingleAsync(s => s.Id == saleResult.Value.SaleId);
         Assert.Equal(customer.Value.Id, saved.CustomerId);
         Assert.Equal("Carlos Méndez", saved.CustomerNameSnapshot);
         Assert.Equal("Cliente frecuente", saved.Notes);
-        Assert.Equal(5.60m, saved.DiscountTotal);
-        Assert.Equal(1.50m, saved.BankCommissionAmount);
-        Assert.Equal(3.00m, saved.TipAmount);
+        Assert.Equal(3.60m, saved.DiscountTotal);
 
         // Verify Sales Report query + Summary + Detail query + SQLite native UTC range filter
         var reportHandler = _services.GetRequiredService<GetSalesReportHandler>();
@@ -230,10 +225,10 @@ public sealed class SalesIntegrationTests : IAsyncLifetime
             FromUtc: nowUtc.AddMinutes(-5),
             ToUtc: nowUtc.AddMinutes(5)));
         var row = Assert.Single(report.Rows);
-        Assert.Equal(34.90m, row.Total);
+        Assert.Equal(32.40m, row.Total);
         Assert.Equal("Carlos Méndez", row.CustomerName);
         Assert.Equal(1, report.Summary.ActiveTicketsCount);
-        Assert.Equal(34.90m, report.Summary.TotalSold);
+        Assert.Equal(32.40m, report.Summary.TotalSold);
         Assert.Equal(0, report.Summary.ItemsWithoutCostCount);
 
         var outOfRange = await reportHandler.HandleAsync(new SalesReportFilter(

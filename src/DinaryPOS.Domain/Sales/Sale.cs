@@ -29,12 +29,6 @@ public sealed class Sale : Entity
 
     public decimal DiscountTotal { get; private set; }
 
-    public decimal TicketDiscountAmount { get; private set; }
-
-    public decimal TipAmount { get; private set; }
-
-    public decimal BankCommissionAmount { get; private set; }
-
     public decimal Total { get; private set; }
 
     public decimal CashAmount { get; private set; }
@@ -66,9 +60,6 @@ public sealed class Sale : Entity
         decimal cashAmount,
         decimal cardAmount,
         decimal transferAmount,
-        decimal ticketDiscountAmount = 0m,
-        decimal tipAmount = 0m,
-        decimal bankCommissionAmount = 0m,
         Guid? customerId = null,
         string? customerNameSnapshot = null,
         string? notes = null,
@@ -90,12 +81,6 @@ public sealed class Sale : Entity
         {
             return Result.Failure<Sale>(
                 DomainError.Validation("Sale.NegativePayment", "Los importes de pago no pueden ser negativos."));
-        }
-
-        if (ticketDiscountAmount < 0m || tipAmount < 0m || bankCommissionAmount < 0m)
-        {
-            return Result.Failure<Sale>(
-                DomainError.Validation("Sale.NegativeAdjustment", "Descuentos, propinas y comisiones no pueden ser negativos."));
         }
 
         var cleanNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
@@ -131,17 +116,10 @@ public sealed class Sale : Entity
         var linesDiscount = RoundCurrency(sale._items.Sum(i => i.DiscountAmount));
         var linesTotal = RoundCurrency(linesSubtotal + linesTax);
 
-        var appliedTicketDiscount = SalePricingCalculator.CalculateTicketDiscount(linesTotal, ticketDiscountAmount, isPercent: false);
-        var roundedTip = RoundCurrency(tipAmount);
-        var roundedCommission = RoundCurrency(bankCommissionAmount);
-
         sale.Subtotal = linesSubtotal;
         sale.TaxTotal = linesTax;
-        sale.TicketDiscountAmount = appliedTicketDiscount;
-        sale.DiscountTotal = RoundCurrency(linesDiscount + appliedTicketDiscount);
-        sale.TipAmount = roundedTip;
-        sale.BankCommissionAmount = roundedCommission;
-        sale.Total = SalePricingCalculator.CalculateTicketTotal(linesTotal, appliedTicketDiscount, roundedTip, roundedCommission);
+        sale.DiscountTotal = linesDiscount;
+        sale.Total = linesTotal;
 
         if (isExactCashPayment)
         {
@@ -182,7 +160,7 @@ public sealed class Sale : Entity
             sale.PaymentMethod = ResolvePaymentMethod(roundedCash, roundedCard, roundedTransfer);
         }
 
-        sale.TotalProfit = ComputeProfit(sale._items, linesSubtotal, appliedTicketDiscount);
+        sale.TotalProfit = ComputeProfit(sale._items);
 
         return Result.Success(sale);
     }
@@ -265,57 +243,34 @@ public sealed class Sale : Entity
         var linesTax = RoundCurrency(activeCalculated.Sum(x => x.Amounts.TaxAmount));
         var linesDiscount = RoundCurrency(activeCalculated.Sum(x => x.Amounts.DiscountAmount));
         var linesTotal = RoundCurrency(linesSubtotal + linesTax);
-        var appliedTicketDiscount = Math.Min(TicketDiscountAmount, linesTotal);
 
         Subtotal = linesSubtotal;
         TaxTotal = linesTax;
-        TicketDiscountAmount = appliedTicketDiscount;
-        DiscountTotal = RoundCurrency(linesDiscount + appliedTicketDiscount);
-        Total = SalePricingCalculator.CalculateTicketTotal(linesTotal, appliedTicketDiscount, TipAmount, BankCommissionAmount);
+        DiscountTotal = linesDiscount;
+        Total = linesTotal;
 
         var refundedDelta = RoundCurrency(Math.Max(0m, previousTotal - Total));
         RefundedAmount = RoundCurrency(RefundedAmount + refundedDelta);
-        TotalProfit = ComputeProfitFromActive(activeCalculated, linesSubtotal, appliedTicketDiscount);
+        TotalProfit = ComputeProfitFromActive(activeCalculated);
 
         return Result.Success((item.ProductId, restoredQty, false));
     }
 
-    private static decimal? ComputeProfit(
-        IReadOnlyCollection<SaleItem> activeItems,
-        decimal linesSubtotal,
-        decimal appliedTicketDiscount)
+    private static decimal? ComputeProfit(IReadOnlyCollection<SaleItem> activeItems)
     {
         var itemsWithCost = activeItems.Where(i => i.Profit.HasValue).ToList();
-        if (itemsWithCost.Count == 0)
-        {
-            return null;
-        }
-
-        var knownSubtotal = itemsWithCost.Sum(i => i.Subtotal);
-        var discountShare = linesSubtotal > 0m && knownSubtotal < linesSubtotal
-            ? RoundCurrency(appliedTicketDiscount * (knownSubtotal / linesSubtotal))
-            : appliedTicketDiscount;
-
-        return RoundCurrency(itemsWithCost.Sum(i => i.Profit!.Value) - discountShare);
+        return itemsWithCost.Count == 0
+            ? null
+            : RoundCurrency(itemsWithCost.Sum(i => i.Profit!.Value));
     }
 
     private static decimal? ComputeProfitFromActive(
-        IReadOnlyCollection<(SaleLineAmounts Amounts, decimal? Profit)> activeCalculated,
-        decimal linesSubtotal,
-        decimal appliedTicketDiscount)
+        IReadOnlyCollection<(SaleLineAmounts Amounts, decimal? Profit)> activeCalculated)
     {
         var itemsWithCost = activeCalculated.Where(x => x.Profit.HasValue).ToList();
-        if (itemsWithCost.Count == 0)
-        {
-            return null;
-        }
-
-        var knownSubtotal = itemsWithCost.Sum(x => x.Amounts.Subtotal);
-        var discountShare = linesSubtotal > 0m && knownSubtotal < linesSubtotal
-            ? RoundCurrency(appliedTicketDiscount * (knownSubtotal / linesSubtotal))
-            : appliedTicketDiscount;
-
-        return RoundCurrency(itemsWithCost.Sum(x => x.Profit!.Value) - discountShare);
+        return itemsWithCost.Count == 0
+            ? null
+            : RoundCurrency(itemsWithCost.Sum(x => x.Profit!.Value));
     }
 
     private static PaymentMethod ResolvePaymentMethod(decimal cash, decimal card, decimal transfer)

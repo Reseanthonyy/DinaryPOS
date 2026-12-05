@@ -14,13 +14,13 @@ Documento vivo con las decisiones de negocio confirmadas por el dueño del produ
 - **Líneas unificadas por producto:** Escanear o agregar varias veces el mismo producto siempre se suma en una sola línea del ticket. Si el cajero editó manualmente el precio o descuento de esa línea y vuelve a agregar el mismo producto, la cantidad sigue sumándose en esa misma línea conservando el ajuste manual.
 - **Mayoreo vs. precio manual:** Cuando la cantidad alcanza el mínimo de mayoreo, el precio baja automáticamente al precio de mayoreo. Si el cajero modifica el precio manualmente, el precio manual prevalece y el mayoreo deja de aplicarse automáticamente en esa línea aunque siga aumentando la cantidad.
 - **IVA:** El precio de venta se toma **sin IVA**. Si el producto tiene tasa de IVA configurada, el IVA se calcula y se suma encima del precio base.
+- **Descuentos, propinas y comisiones:** Solo existe **descuento porcentual por línea** (en el ajuste de precio del producto en el carrito). No hay descuento global al ticket, propina ni comisión bancaria, ni gestión de mesas/vendedores en POS.
 - **Producto eliminado con ticket abierto:** Si un producto se da de baja mientras ya estaba en un ticket abierto, al intentar cobrar debe rechazarse indicando que el producto fue eliminado.
 
 ## Devoluciones y Cancelaciones
 
 - **Devolución parcial por cantidad (entera o fraccionaria):** Se puede devolver una cantidad específica de una partida (por piezas, gramos, kilos, litros, etc., enteros o decimales) sin tener que devolver toda la línea ni todo el ticket.
 - **Devolución de producto con *soft delete*:** Se permite devolver un producto de un ticket pasado aunque ya haya sido dado de baja lógicamente. La devolución restaura stock internamente, mantiene el producto inactivo y no altera los precios históricos del ticket.
-- **Propina y comisión bancaria:** Al realizar devoluciones de partidas en un ticket, la propina y la comisión bancaria se mantienen íntegras.
 
 ## Dinero, Ganancias y Reportes de Ventas
 
@@ -31,7 +31,3 @@ Documento vivo con las decisiones de negocio confirmadas por el dueño del produ
   - `Hoy` respeta la medianoche en hora local (aunque en UTC ya sea el día siguiente).
   - `Últimos 7 días` incluye hoy más los 6 días calendario anteriores.
   - Un rango personalizado invertido (`Desde > Hasta`) simplemente devuelve 0 resultados y resumen en `$0.00`.
-
-## Pendientes / En evaluación
-
-- **Descuento global por ticket:** El usuario está evaluando eliminarlo por completo del POS (manteniendo únicamente el descuento porcentual por línea). Confirmar antes de construir nueva lógica que dependa de descuento global.

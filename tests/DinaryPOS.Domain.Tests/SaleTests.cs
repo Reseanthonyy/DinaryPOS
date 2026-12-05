@@ -137,7 +137,7 @@ public sealed class SaleTests
     }
 
     [Fact]
-    public void Create_WithLineDiscountTicketDiscountTipCommissionAndNotes_ShouldComputeExactTotals()
+    public void Create_WithLineDiscountCustomerAndNotes_ShouldComputeExactTotals()
     {
         var drafts = new[]
         {
@@ -151,9 +151,6 @@ public sealed class SaleTests
             cashAmount: 100m,
             cardAmount: 0m,
             transferAmount: 0m,
-            ticketDiscountAmount: 5m,
-            tipAmount: 10m,
-            bankCommissionAmount: 3.50m,
             customerId: Guid.CreateVersion7(),
             customerNameSnapshot: "Doña Rosa",
             notes: "Entregar en bolsa doble");
@@ -161,13 +158,10 @@ public sealed class SaleTests
         Assert.True(result.IsSuccess);
         var sale = result.Value;
         Assert.Equal(90.00m, sale.Subtotal);
-        Assert.Equal(15.00m, sale.DiscountTotal);
-        Assert.Equal(5.00m, sale.TicketDiscountAmount);
-        Assert.Equal(10.00m, sale.TipAmount);
-        Assert.Equal(3.50m, sale.BankCommissionAmount);
-        Assert.Equal(98.50m, sale.Total);
-        Assert.Equal(1.50m, sale.ChangeAmount);
-        Assert.Equal(25.00m, sale.TotalProfit);
+        Assert.Equal(10.00m, sale.DiscountTotal);
+        Assert.Equal(90.00m, sale.Total);
+        Assert.Equal(10.00m, sale.ChangeAmount);
+        Assert.Equal(30.00m, sale.TotalProfit);
         Assert.Equal("Doña Rosa", sale.CustomerNameSnapshot);
         Assert.Equal("Entregar en bolsa doble", sale.Notes);
     }
@@ -181,8 +175,6 @@ public sealed class SaleTests
         Assert.Equal("Sale.EmptyItems", Sale.Create(1, Now, [], 20m, 0m, 0m).Error.Code);
         Assert.Equal("Sale.NegativePayment", Sale.Create(1, Now, validDrafts, -1m, 0m, 0m).Error.Code);
         Assert.Equal("Sale.NegativePayment", Sale.Create(1, Now, validDrafts, 20m, -1m, 0m).Error.Code);
-        Assert.Equal("Sale.NegativeAdjustment", Sale.Create(1, Now, validDrafts, 20m, 0m, 0m, ticketDiscountAmount: -5m).Error.Code);
-        Assert.Equal("Sale.NegativeAdjustment", Sale.Create(1, Now, validDrafts, 20m, 0m, 0m, tipAmount: -1m).Error.Code);
         Assert.Equal("Sale.NotesTooLong", Sale.Create(1, Now, validDrafts, 20m, 0m, 0m, notes: new string('N', 501)).Error.Code);
     }
 
@@ -246,32 +238,30 @@ public sealed class SaleTests
     }
 
     [Fact]
-    public void Create_WithExactQuickPayAndTicketDiscountOverTotal_ShouldClampToZeroAndSetExactCash()
+    public void Create_WithExactQuickPayAndFullLineDiscount_ShouldSetZeroTotalAndExactCash()
     {
         var result = Sale.Create(
             folio: 8,
             soldAtUtc: Now,
-            itemDrafts: [MakeDraft(qty: 1m, unitPrice: 30m, purchasePrice: 20m)],
+            itemDrafts: [MakeDraft(qty: 1m, unitPrice: 30m, purchasePrice: 20m, discountPercent: 100m)],
             cashAmount: 0m,
             cardAmount: 0m,
             transferAmount: 0m,
-            ticketDiscountAmount: 100m,
             isExactCashPayment: true);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(0m, result.Value.Total);
-        Assert.Equal(30m, result.Value.TicketDiscountAmount);
+        Assert.Equal(30m, result.Value.DiscountTotal);
         Assert.Equal(0m, result.Value.CashAmount);
         Assert.Equal(0m, result.Value.ChangeAmount);
         Assert.Equal(PaymentMethod.Cash, result.Value.PaymentMethod);
     }
 
     [Fact]
-    public void Create_WithUncostedAndCostedItemsPlusTicketDiscount_ShouldShareDiscountProportionallyInProfit()
+    public void Create_WithUncostedAndCostedItems_ShouldComputeProfitOnlyFromKnownCosts()
     {
-        // Costed item: Subtotal $20, Cost $10 (gross profit $10)
-        // Uncosted item: Subtotal $80, Cost null
-        // Ticket discount: $20 -> Costed item's 20% share of discount = $4 -> Net known profit = $10 - $4 = $6
+        // Costed item: Subtotal $20, Cost $10 (profit $10)
+        // Uncosted item: Subtotal $80, Cost null (ignored in profit)
         var result = Sale.Create(
             folio: 9,
             soldAtUtc: Now,
@@ -280,14 +270,13 @@ public sealed class SaleTests
                 MakeDraft("Con costo", qty: 1m, unitPrice: 20m, purchasePrice: 10m),
                 MakeDraft("Sin costo", qty: 1m, unitPrice: 80m, purchasePrice: null),
             ],
-            cashAmount: 80m,
+            cashAmount: 100m,
             cardAmount: 0m,
-            transferAmount: 0m,
-            ticketDiscountAmount: 20m);
+            transferAmount: 0m);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(80m, result.Value.Total);
-        Assert.Equal(6.00m, result.Value.TotalProfit);
+        Assert.Equal(100m, result.Value.Total);
+        Assert.Equal(10.00m, result.Value.TotalProfit);
     }
 
     [Fact]

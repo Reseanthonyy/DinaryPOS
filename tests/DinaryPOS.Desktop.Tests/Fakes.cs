@@ -158,7 +158,7 @@ internal sealed class FakeSaleRepository : ISaleRepository
             total += line.LineTotal;
         }
 
-        total = SalePricingCalculator.CalculateTicketTotal(total, request.TicketDiscountAmount, request.TipAmount, request.BankCommissionAmount);
+        total = SalePricingCalculator.RoundCurrency(total);
         var cash = request.IsQuickPayExact ? total : request.CashAmount;
         var tendered = cash + request.CardAmount + request.TransferAmount;
         if (tendered < total)

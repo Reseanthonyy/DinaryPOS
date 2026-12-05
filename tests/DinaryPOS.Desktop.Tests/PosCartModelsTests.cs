@@ -89,33 +89,28 @@ public sealed class PosCartModelsTests
     }
 
     [Fact]
-    public void Ticket_AdjustmentsCustomerNotesAndClear_ShouldComputeAndResetCleanly()
+    public void Ticket_LineDiscountCustomerNotesAndClear_ShouldComputeAndResetCleanly()
     {
         var ticket = CreateTicket();
         var prod = MakeProduct("Café", "pz", salePrice: 100m, taxRate: 16m);
-        ticket.AddOrIncrement(prod, 1m); // LinesTotal = 116.00
+        ticket.AddOrIncrement(prod, 1m); // $100 + 16% = $116.00
+        ticket.Lines[0].SetPriceAdjustment(100m, 10m); // $90 + 16% ($14.40) = $104.40
 
-        ticket.IsTicketDiscountPercent = true;
-        ticket.TicketDiscountValue = 10m; // 10% of 116 = 11.60 -> remaining 104.40
-        ticket.TipAmount = 5.60m; // 110.00
-        ticket.IsBankCommissionPercent = true;
-        ticket.BankCommissionValue = 5m; // 5% of 104.40 = 5.22 -> Total 115.22
         ticket.AssignedCustomer = new CustomerLookupDto(Guid.CreateVersion7(), "María", "555", null);
         ticket.Notes = "Sin azúcar";
 
-        Assert.Equal(11.60m, ticket.TicketDiscountAmount);
-        Assert.Equal(5.22m, ticket.BankCommissionAmount);
-        Assert.Equal(115.22m, ticket.Total);
+        Assert.Equal(10.00m, ticket.DiscountTotal);
+        Assert.Equal(90.00m, ticket.Subtotal);
+        Assert.Equal(14.40m, ticket.TaxTotal);
+        Assert.Equal(104.40m, ticket.Total);
         Assert.True(ticket.HasCustomer);
         Assert.True(ticket.HasNotes);
 
         ticket.Clear();
 
         Assert.Empty(ticket.Lines);
+        Assert.Equal(0m, ticket.DiscountTotal);
         Assert.Equal(0m, ticket.Total);
-        Assert.Equal(0m, ticket.TicketDiscountAmount);
-        Assert.Equal(0m, ticket.TipAmount);
-        Assert.Equal(0m, ticket.BankCommissionAmount);
         Assert.False(ticket.HasCustomer);
         Assert.False(ticket.HasNotes);
         Assert.Equal("Vacío", ticket.TabBadgeText);
