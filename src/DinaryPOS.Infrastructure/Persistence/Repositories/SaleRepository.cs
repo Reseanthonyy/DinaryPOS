@@ -399,6 +399,7 @@ internal sealed class SaleRepository : ISaleRepository
                 i.BarcodeSnapshot,
                 i.UnitSymbol,
                 i.Quantity,
+                i.ReturnedQuantity,
                 i.UnitPrice,
                 i.DiscountPercent,
                 i.DiscountAmount,
@@ -482,6 +483,7 @@ internal sealed class SaleRepository : ISaleRepository
     public async Task<Result<bool>> ReturnSaleItemAsync(
         Guid saleId,
         Guid saleItemId,
+        decimal? quantityToReturn,
         DateTimeOffset utcNow,
         CancellationToken cancellationToken = default)
     {
@@ -497,7 +499,7 @@ internal sealed class SaleRepository : ISaleRepository
             return Result.Failure<bool>(DomainError.NotFound("Sale.NotFound", "No se encontró el ticket seleccionado."));
         }
 
-        var returnResult = sale.ReturnItem(saleItemId, utcNow);
+        var returnResult = sale.ReturnItem(saleItemId, utcNow, quantityToReturn);
         if (returnResult.IsFailure)
         {
             return Result.Failure<bool>(returnResult.Error);

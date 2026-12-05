@@ -198,15 +198,16 @@ public sealed class Sale : Entity
         var stockRestores = new Dictionary<Guid, decimal>();
         foreach (var item in _items)
         {
-            if (item.IsReturned)
+            var remainingQty = item.ActiveQuantity;
+            if (remainingQty <= 0m || item.IsReturned)
             {
                 continue;
             }
 
-            item.MarkReturned(utcNow);
+            item.ReturnQuantity(remainingQty, utcNow);
             stockRestores[item.ProductId] = stockRestores.TryGetValue(item.ProductId, out var acc)
-                ? acc + item.Quantity
-                : item.Quantity;
+                ? acc + remainingQty
+                : remainingQty;
         }
 
         RefundedAmount = RoundCurrency(RefundedAmount + Total);
@@ -218,7 +219,8 @@ public sealed class Sale : Entity
 
     public Result<(Guid ProductId, decimal QuantityRestored, bool TicketCancelled)> ReturnItem(
         Guid saleItemId,
-        DateTimeOffset utcNow)
+        DateTimeOffset utcNow,
+        decimal? quantityToReturn = null)
     {
         if (Status == SaleStatus.Cancelled)
         {
@@ -233,27 +235,35 @@ public sealed class Sale : Entity
                 DomainError.NotFound("SaleItem.NotFound", "No se encontró el producto en este ticket."));
         }
 
-        if (item.IsReturned)
+        var targetQty = quantityToReturn ?? item.ActiveQuantity;
+        var returnQtyResult = item.ReturnQuantity(targetQty, utcNow);
+        if (returnQtyResult.IsFailure)
         {
-            return Result.Failure<(Guid, decimal, bool)>(
-                DomainError.Conflict("SaleItem.AlreadyReturned", "Este producto ya fue devuelto."));
+            return Result.Failure<(Guid, decimal, bool)>(returnQtyResult.Error);
         }
 
-        item.MarkReturned(utcNow);
-
-        var activeItems = _items.Where(i => !i.IsReturned).ToList();
+        var restoredQty = returnQtyResult.Value;
+        var activeItems = _items.Where(i => i.ActiveQuantity > 0m).ToList();
         if (activeItems.Count == 0)
         {
             RefundedAmount = RoundCurrency(RefundedAmount + Total);
             Status = SaleStatus.Cancelled;
             CancelledAtUtc = utcNow;
-            return Result.Success((item.ProductId, item.Quantity, true));
+            return Result.Success((item.ProductId, restoredQty, true));
         }
 
         var previousTotal = Total;
-        var linesSubtotal = RoundCurrency(activeItems.Sum(i => i.Subtotal));
-        var linesTax = RoundCurrency(activeItems.Sum(i => i.TaxAmount));
-        var linesDiscount = RoundCurrency(activeItems.Sum(i => i.DiscountAmount));
+        var activeCalculated = activeItems
+            .Select(i =>
+            {
+                var amounts = i.GetActiveAmounts();
+                return (Amounts: amounts, Profit: i.GetActiveProfit(amounts));
+            })
+            .ToList();
+
+        var linesSubtotal = RoundCurrency(activeCalculated.Sum(x => x.Amounts.Subtotal));
+        var linesTax = RoundCurrency(activeCalculated.Sum(x => x.Amounts.TaxAmount));
+        var linesDiscount = RoundCurrency(activeCalculated.Sum(x => x.Amounts.DiscountAmount));
         var linesTotal = RoundCurrency(linesSubtotal + linesTax);
         var appliedTicketDiscount = Math.Min(TicketDiscountAmount, linesTotal);
 
@@ -265,9 +275,9 @@ public sealed class Sale : Entity
 
         var refundedDelta = RoundCurrency(Math.Max(0m, previousTotal - Total));
         RefundedAmount = RoundCurrency(RefundedAmount + refundedDelta);
-        TotalProfit = ComputeProfit(activeItems, linesSubtotal, appliedTicketDiscount);
+        TotalProfit = ComputeProfitFromActive(activeCalculated, linesSubtotal, appliedTicketDiscount);
 
-        return Result.Success((item.ProductId, item.Quantity, false));
+        return Result.Success((item.ProductId, restoredQty, false));
     }
 
     private static decimal? ComputeProfit(
@@ -287,6 +297,25 @@ public sealed class Sale : Entity
             : appliedTicketDiscount;
 
         return RoundCurrency(itemsWithCost.Sum(i => i.Profit!.Value) - discountShare);
+    }
+
+    private static decimal? ComputeProfitFromActive(
+        IReadOnlyCollection<(SaleLineAmounts Amounts, decimal? Profit)> activeCalculated,
+        decimal linesSubtotal,
+        decimal appliedTicketDiscount)
+    {
+        var itemsWithCost = activeCalculated.Where(x => x.Profit.HasValue).ToList();
+        if (itemsWithCost.Count == 0)
+        {
+            return null;
+        }
+
+        var knownSubtotal = itemsWithCost.Sum(x => x.Amounts.Subtotal);
+        var discountShare = linesSubtotal > 0m && knownSubtotal < linesSubtotal
+            ? RoundCurrency(appliedTicketDiscount * (knownSubtotal / linesSubtotal))
+            : appliedTicketDiscount;
+
+        return RoundCurrency(itemsWithCost.Sum(x => x.Profit!.Value) - discountShare);
     }
 
     private static PaymentMethod ResolvePaymentMethod(decimal cash, decimal card, decimal transfer)

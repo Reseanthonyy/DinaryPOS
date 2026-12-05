@@ -42,6 +42,7 @@ public interface ISaleRepository
     Task<Result<bool>> ReturnSaleItemAsync(
         Guid saleId,
         Guid saleItemId,
+        decimal? quantityToReturn,
         DateTimeOffset utcNow,
         CancellationToken cancellationToken = default);
 }

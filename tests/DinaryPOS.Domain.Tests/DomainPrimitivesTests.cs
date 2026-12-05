@@ -1,4 +1,5 @@
 using DinaryPOS.Domain.Common;
+using DinaryPOS.Domain.Inventory;
 using Xunit;
 
 namespace DinaryPOS.Domain.Tests;
@@ -56,5 +57,19 @@ public sealed class DomainPrimitivesTests
         Assert.True(fail.IsFailure);
         Assert.Equal(err, fail.Error);
         Assert.Throws<InvalidOperationException>(() => _ = fail.Value);
+    }
+
+    [Fact]
+    public void UnitOfMeasure_Create_ShouldValidateNameAndSymbol()
+    {
+        var now = new DateTimeOffset(2026, 12, 5, 12, 0, 0, TimeSpan.Zero);
+
+        var ok = UnitOfMeasure.Create("  Kilogramo ", " kg ", isDefault: false, now);
+        Assert.True(ok.IsSuccess);
+        Assert.Equal("Kilogramo", ok.Value.Name);
+        Assert.Equal("kg", ok.Value.Symbol);
+
+        Assert.Equal("UnitOfMeasure.EmptyName", UnitOfMeasure.Create("  ", "pz", true, now).Error.Code);
+        Assert.Equal("UnitOfMeasure.EmptySymbol", UnitOfMeasure.Create("Pieza", " ", true, now).Error.Code);
     }
 }

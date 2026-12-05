@@ -49,13 +49,55 @@ public sealed class SaleItem : Entity
 
     public bool IsReturned { get; private set; }
 
+    public decimal ReturnedQuantity { get; private set; }
+
     public DateTimeOffset? ReturnedAtUtc { get; private set; }
 
-    internal void MarkReturned(DateTimeOffset utcNow)
+    public decimal ActiveQuantity => Math.Max(0m, Quantity - ReturnedQuantity);
+
+    internal Result<decimal> ReturnQuantity(decimal quantityToReturn, DateTimeOffset utcNow)
     {
-        IsReturned = true;
+        var available = ActiveQuantity;
+        if (available <= 0m || IsReturned)
+        {
+            return Result.Failure<decimal>(
+                DomainError.Conflict("SaleItem.AlreadyReturned", "Este producto ya fue devuelto por completo."));
+        }
+
+        var normalized = SalePricingCalculator.RoundQuantity(quantityToReturn);
+        if (normalized <= 0m)
+        {
+            return Result.Failure<decimal>(
+                DomainError.Validation("SaleItem.InvalidReturnQuantity", "La cantidad a devolver debe ser mayor a cero."));
+        }
+
+        if (normalized > available)
+        {
+            return Result.Failure<decimal>(
+                DomainError.Validation(
+                    "SaleItem.ReturnExceedsQuantity",
+                    $"Solo quedan {available:0.####} {UnitSymbol} disponibles para devolver."));
+        }
+
+        ReturnedQuantity = SalePricingCalculator.RoundQuantity(ReturnedQuantity + normalized);
         ReturnedAtUtc = utcNow;
+        if (ActiveQuantity <= 0m)
+        {
+            ReturnedQuantity = Quantity;
+            IsReturned = true;
+        }
+
+        return Result.Success(normalized);
     }
+
+    internal SaleLineAmounts GetActiveAmounts()
+        => SalePricingCalculator.CalculateLine(ActiveQuantity, UnitPrice, DiscountPercent, TaxRate);
+
+    internal decimal? GetActiveProfit(SaleLineAmounts activeAmounts)
+        => PurchasePriceSnapshot.HasValue
+            ? SalePricingCalculator.RoundCurrency(
+                activeAmounts.Subtotal - SalePricingCalculator.RoundCurrency(PurchasePriceSnapshot.Value * ActiveQuantity))
+            : null;
 
     internal static Result<SaleItem> Create(Guid saleId, SaleItemDraft draft)
     {

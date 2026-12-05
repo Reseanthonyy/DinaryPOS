@@ -19,6 +19,8 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     private int _loadVersion;
     private Guid? _pendingActionSaleId;
     private Guid? _pendingReturnItemId;
+    private decimal _pendingReturnMaxQuantity;
+    private string _pendingReturnUnitSymbol = "pz";
     private string _pendingActionLabel = string.Empty;
 
     [ObservableProperty]
@@ -110,6 +112,19 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     [ObservableProperty]
     private string _confirmActionButtonText = "Confirmar";
 
+    [ObservableProperty]
+    private bool _isReturnQuantityVisible;
+
+    [ObservableProperty]
+    private string _returnQuantityLabel = "Cantidad a devolver";
+
+    [ObservableProperty]
+    private string _returnQuantityText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasConfirmActionError))]
+    private string? _confirmActionError;
+
     public SalesReportViewModel(
         GetSalesReportHandler handler,
         CancelSaleHandler cancelSale,
@@ -149,6 +164,8 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     public bool HasItemsWithoutCost => !string.IsNullOrWhiteSpace(ItemsWithoutCostNote);
 
     public bool IsDetailOpen => SelectedDetail is not null;
+
+    public bool HasConfirmActionError => !string.IsNullOrWhiteSpace(ConfirmActionError);
 
     public string FolioHeader => FormatHeader("FOLIO", "folio");
 
@@ -231,10 +248,14 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
 
         _pendingActionSaleId = SelectedDetail.Dto.Id;
         _pendingReturnItemId = null;
+        _pendingReturnMaxQuantity = 0m;
         _pendingActionLabel = SelectedDetail.Dto.FolioDisplay;
         ConfirmActionTitle = $"¿Cancelar ticket {SelectedDetail.Dto.FolioDisplay}?";
         ConfirmActionMessage = "Se marcará el ticket como cancelado y las existencias de todos los productos aún activos volverán al inventario.";
         ConfirmActionButtonText = "Cancelar ticket";
+        IsReturnQuantityVisible = false;
+        ReturnQuantityText = string.Empty;
+        ConfirmActionError = null;
         IsConfirmActionOpen = true;
     }
 
@@ -247,10 +268,16 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
 
         _pendingActionSaleId = SelectedDetail.Dto.Id;
         _pendingReturnItemId = line.Id;
+        _pendingReturnMaxQuantity = line.ActiveQuantity;
+        _pendingReturnUnitSymbol = line.UnitSymbol;
         _pendingActionLabel = line.ProductName;
-        ConfirmActionTitle = $"¿Devolver \"{line.ProductName}\"?";
-        ConfirmActionMessage = $"Se devolverá {line.QuantityText} al inventario y se recalcularán los totales del ticket. Si es el último producto activo, el ticket quedará cancelado.";
+        ConfirmActionTitle = $"Devolver \"{line.ProductName}\"";
+        ConfirmActionMessage = $"Disponibles en este ticket: {line.ActiveQuantityText}. Puedes devolver la cantidad completa o una parte (entera o fraccionaria).";
         ConfirmActionButtonText = "Devolver producto";
+        ReturnQuantityLabel = $"Cantidad a devolver ({line.UnitSymbol})";
+        ReturnQuantityText = line.ActiveQuantity.ToString("0.####", CultureInfo.InvariantCulture);
+        ConfirmActionError = null;
+        IsReturnQuantityVisible = true;
         IsConfirmActionOpen = true;
     }
 
@@ -258,8 +285,12 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     private void CancelConfirmAction()
     {
         IsConfirmActionOpen = false;
+        IsReturnQuantityVisible = false;
+        ConfirmActionError = null;
+        ReturnQuantityText = string.Empty;
         _pendingActionSaleId = null;
         _pendingReturnItemId = null;
+        _pendingReturnMaxQuantity = 0m;
         _pendingActionLabel = string.Empty;
     }
 
@@ -273,12 +304,34 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
 
         var saleId = _pendingActionSaleId.Value;
         var itemId = _pendingReturnItemId;
+        var maxQty = _pendingReturnMaxQuantity;
+        var unitSymbol = _pendingReturnUnitSymbol;
         var label = _pendingActionLabel;
+
+        decimal? parsedReturnQty = null;
+        if (itemId.HasValue)
+        {
+            var normalized = (ReturnQuantityText ?? string.Empty).Trim().Replace(',', '.');
+            if (!decimal.TryParse(normalized, NumberStyles.Number, CultureInfo.InvariantCulture, out var qty) || qty <= 0m)
+            {
+                ConfirmActionError = "Ingresa una cantidad válida mayor a cero.";
+                return;
+            }
+
+            if (qty > maxQty)
+            {
+                ConfirmActionError = $"No puedes devolver más de {maxQty.ToString("0.####", CultureInfo.InvariantCulture)} {unitSymbol}.";
+                return;
+            }
+
+            parsedReturnQty = qty;
+        }
+
         CancelConfirmAction();
 
         if (itemId.HasValue)
         {
-            var result = await _cancelSale.ReturnItemAsync(saleId, itemId.Value);
+            var result = await _cancelSale.ReturnItemAsync(saleId, itemId.Value, parsedReturnQty);
             if (result.IsFailure)
             {
                 _toast.ShowError(result.Error.Message);
@@ -287,9 +340,10 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
 
             await LoadAsync();
             await OpenDetailAsync(saleId);
+            var qtyNote = $"{parsedReturnQty!.Value.ToString("0.####", CultureInfo.InvariantCulture)} {unitSymbol}";
             _toast.ShowSuccess(result.Value
-                ? $"Producto \"{label}\" devuelto. El ticket quedó cancelado y el stock fue restaurado."
-                : $"Producto \"{label}\" devuelto y stock restaurado.");
+                ? $"Se devolvió {qtyNote} de \"{label}\". El ticket quedó cancelado y el stock fue restaurado."
+                : $"Se devolvió {qtyNote} de \"{label}\" y se restauró el stock.");
         }
         else
         {
@@ -566,7 +620,14 @@ public sealed class SaleDetailLineViewModel
     {
         Id = dto.Id;
         ProductName = dto.ProductName;
+        UnitSymbol = dto.UnitSymbol;
+        ActiveQuantity = dto.ActiveQuantity;
+        ReturnedQuantity = dto.ReturnedQuantity;
         QuantityText = $"{dto.Quantity.ToString("0.####", CultureInfo.InvariantCulture)} {dto.UnitSymbol}";
+        ActiveQuantityText = $"{dto.ActiveQuantity.ToString("0.####", CultureInfo.InvariantCulture)} {dto.UnitSymbol}";
+        PartialReturnBadgeText = dto.ReturnedQuantity > 0m && !dto.IsReturned
+            ? $"Dev: {dto.ReturnedQuantity.ToString("0.####", CultureInfo.InvariantCulture)} {dto.UnitSymbol}"
+            : null;
         UnitPriceText = $"${dto.UnitPrice.ToString("N2", CultureInfo.InvariantCulture)}";
         DiscountText = dto.DiscountAmount > 0m
             ? $"-${dto.DiscountAmount.ToString("N2", CultureInfo.InvariantCulture)}"
@@ -576,7 +637,8 @@ public sealed class SaleDetailLineViewModel
             : "—";
         LineTotalText = $"${dto.LineTotal.ToString("N2", CultureInfo.InvariantCulture)}";
         IsReturned = dto.IsReturned;
-        CanReturn = !dto.IsReturned && !isTicketCancelled;
+        HasPartialReturn = dto.ReturnedQuantity > 0m && !dto.IsReturned;
+        CanReturn = !dto.IsReturned && dto.ActiveQuantity > 0m && !isTicketCancelled;
         ReturnCommand = new RelayCommand(() => onReturnItem(this));
     }
 
@@ -584,7 +646,19 @@ public sealed class SaleDetailLineViewModel
 
     public string ProductName { get; }
 
+    public string UnitSymbol { get; }
+
+    public decimal ActiveQuantity { get; }
+
+    public decimal ReturnedQuantity { get; }
+
     public string QuantityText { get; }
+
+    public string ActiveQuantityText { get; }
+
+    public bool HasPartialReturn { get; }
+
+    public string? PartialReturnBadgeText { get; }
 
     public string UnitPriceText { get; }
 

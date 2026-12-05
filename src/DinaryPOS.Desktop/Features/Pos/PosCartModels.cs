@@ -308,7 +308,7 @@ public sealed partial class PosTicketTab : ObservableObject
 
     public void AddOrIncrement(PosProductDto product, decimal quantity)
     {
-        var existing = Lines.FirstOrDefault(l => l.ProductId == product.Id && !l.HasCustomPrice && !l.HasLineDiscount);
+        var existing = Lines.FirstOrDefault(l => l.ProductId == product.Id);
         if (existing is not null)
         {
             existing.SetQuantity(existing.Quantity + quantity);

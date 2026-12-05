@@ -64,6 +64,12 @@ public sealed class SalesGroup : AuditableEntity
                 DomainError.Validation("SalesGroup.EmptyName", "El nombre del grupo de venta es obligatorio."));
         }
 
+        if (cleanName.Length > 80)
+        {
+            return Result.Failure(
+                DomainError.Validation("SalesGroup.NameTooLong", "El nombre del grupo de venta no puede exceder 80 caracteres."));
+        }
+
         Name = cleanName;
         ColorHex = string.IsNullOrWhiteSpace(colorHex) ? null : colorHex.Trim();
         DisplayOrder = displayOrder;

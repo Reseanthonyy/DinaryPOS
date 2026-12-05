@@ -23,6 +23,7 @@ internal sealed class SaleItemConfiguration : IEntityTypeConfiguration<SaleItem>
             .HasMaxLength(20);
 
         builder.Property(i => i.Quantity).HasPrecision(18, 4);
+        builder.Property(i => i.ReturnedQuantity).HasPrecision(18, 4);
         builder.Property(i => i.UnitPrice).HasPrecision(18, 2);
         builder.Property(i => i.DiscountPercent).HasPrecision(5, 2);
         builder.Property(i => i.DiscountAmount).HasPrecision(18, 2);

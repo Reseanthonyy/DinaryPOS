@@ -50,6 +50,7 @@ public sealed record SaleDetailItemDto(
     string? BarcodeSnapshot,
     string UnitSymbol,
     decimal Quantity,
+    decimal ReturnedQuantity,
     decimal UnitPrice,
     decimal? DiscountPercent,
     decimal DiscountAmount,
@@ -58,7 +59,10 @@ public sealed record SaleDetailItemDto(
     decimal TaxAmount,
     decimal LineTotal,
     decimal? Profit,
-    bool IsReturned);
+    bool IsReturned)
+{
+    public decimal ActiveQuantity => Math.Max(0m, Quantity - ReturnedQuantity);
+}
 
 public sealed record SaleDetailDto(
     Guid Id,

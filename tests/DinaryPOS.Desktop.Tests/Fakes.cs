@@ -1,0 +1,328 @@
+using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Abstractions.Storage;
+using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
+using DinaryPOS.Application.Features.Inventory.GetProducts;
+using DinaryPOS.Application.Features.Reports.GetSalesReport;
+using DinaryPOS.Application.Features.Sales.CompleteSale;
+using DinaryPOS.Application.Features.Sales.GetPosCatalog;
+using DinaryPOS.Application.Features.Sales.PosCustomers;
+using DinaryPOS.Application.Features.SalesGroups.GetSalesGroups;
+using DinaryPOS.Desktop.Services;
+using DinaryPOS.Domain.Common;
+using DinaryPOS.Domain.Inventory;
+using DinaryPOS.Domain.Sales;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace DinaryPOS.Desktop.Tests;
+
+internal sealed class FakeToastService : ObservableObject, IToastService
+{
+    public string? Message { get; private set; }
+
+    public bool IsError { get; private set; }
+
+    public bool IsVisible => !string.IsNullOrWhiteSpace(Message);
+
+    public List<(string Message, bool IsError)> History { get; } = [];
+
+    public void ShowSuccess(string message)
+    {
+        Message = message;
+        IsError = false;
+        History.Add((message, false));
+    }
+
+    public void ShowError(string message)
+    {
+        Message = message;
+        IsError = true;
+        History.Add((message, true));
+    }
+
+    public void Dismiss()
+    {
+        Message = null;
+        IsError = false;
+    }
+}
+
+internal sealed class FakeProductImageStorage : IProductImageStorage
+{
+    public List<string> SavedPaths { get; } = [];
+
+    public List<string> DeletedPaths { get; } = [];
+
+    public Task<string> SaveImageAsync(Guid productId, string sourceFilePath, CancellationToken cancellationToken = default)
+    {
+        var path = $"images/{productId:N}_{SavedPaths.Count + 1}.png";
+        SavedPaths.Add(path);
+        return Task.FromResult(path);
+    }
+
+    public string? ResolveAbsolutePath(string? relativePath)
+        => string.IsNullOrWhiteSpace(relativePath) ? null : $"/fake/{relativePath}";
+
+    public void DeleteImage(string? relativePath)
+    {
+        if (!string.IsNullOrWhiteSpace(relativePath))
+        {
+            DeletedPaths.Add(relativePath);
+        }
+    }
+}
+
+internal sealed class FakeSaleRepository : ISaleRepository
+{
+    private long _nextFolio = 1;
+
+    public List<SalesGroupLookupDto> Groups { get; } = [];
+
+    public List<(PosProductDto Product, IReadOnlySet<Guid> GroupIds)> Catalog { get; } = [];
+
+    public List<CompleteSaleRequest> CompletedRequests { get; } = [];
+
+    public Result<CompletedSaleDto>? ForcedCompleteSaleFailure { get; set; }
+
+    public Task<PosCatalogDto> GetPosCatalogAsync(
+        string? searchText = null,
+        Guid? salesGroupId = null,
+        CancellationToken cancellationToken = default)
+    {
+        IEnumerable<(PosProductDto Product, IReadOnlySet<Guid> GroupIds)> query = Catalog;
+        if (salesGroupId.HasValue)
+        {
+            query = query.Where(x => x.GroupIds.Contains(salesGroupId.Value));
+        }
+
+        if (!string.IsNullOrWhiteSpace(searchText))
+        {
+            query = query.Where(x =>
+                x.Product.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                (x.Product.Barcode?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false));
+        }
+
+        return Task.FromResult(new PosCatalogDto(Groups.ToList(), query.Select(x => x.Product).ToList()));
+    }
+
+    public Task<IReadOnlyList<PosProductDto>> SearchPosProductsAsync(
+        string searchText,
+        int limit = 12,
+        CancellationToken cancellationToken = default)
+    {
+        var matches = Catalog
+            .Select(x => x.Product)
+            .Where(p =>
+                p.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                (p.Barcode?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false))
+            .Take(limit)
+            .ToList();
+
+        return Task.FromResult<IReadOnlyList<PosProductDto>>(matches);
+    }
+
+    public Task<PosProductDto?> FindActiveProductByBarcodeAsync(
+        string barcode,
+        CancellationToken cancellationToken = default)
+    {
+        var product = Catalog.Select(x => x.Product).FirstOrDefault(p => p.Barcode == barcode);
+        return Task.FromResult(product);
+    }
+
+    public Task<Result<CompletedSaleDto>> CompleteSaleAsync(
+        CompleteSaleRequest request,
+        DateTimeOffset utcNow,
+        CancellationToken cancellationToken = default)
+    {
+        CompletedRequests.Add(request);
+        if (ForcedCompleteSaleFailure is not null)
+        {
+            return Task.FromResult(ForcedCompleteSaleFailure);
+        }
+
+        decimal total = 0m;
+        foreach (var item in request.Items)
+        {
+            var prod = Catalog.FirstOrDefault(x => x.Product.Id == item.ProductId).Product;
+            if (prod is null)
+            {
+                return Task.FromResult(Result.Failure<CompletedSaleDto>(
+                    DomainError.NotFound("Sale.ProductNotFound", "Producto no encontrado.")));
+            }
+
+            var unitPrice = item.CustomUnitPrice ??
+                (prod.WholesaleMinQuantity is > 0m && prod.WholesalePrice.HasValue && item.Quantity >= prod.WholesaleMinQuantity.Value
+                    ? prod.WholesalePrice.Value
+                    : prod.SalePrice);
+
+            var line = SalePricingCalculator.CalculateLine(item.Quantity, unitPrice, item.DiscountPercent, prod.TaxRate);
+            total += line.LineTotal;
+        }
+
+        total = SalePricingCalculator.CalculateTicketTotal(total, request.TicketDiscountAmount, request.TipAmount, request.BankCommissionAmount);
+        var cash = request.IsQuickPayExact ? total : request.CashAmount;
+        var tendered = cash + request.CardAmount + request.TransferAmount;
+        if (tendered < total)
+        {
+            return Task.FromResult(Result.Failure<CompletedSaleDto>(
+                DomainError.Validation("Sale.InsufficientPayment", "Pago insuficiente.")));
+        }
+
+        var folio = _nextFolio++;
+        var method = request.CardAmount > 0m && cash == 0m && request.TransferAmount == 0m
+            ? PaymentMethod.Card
+            : (request.CardAmount > 0m || request.TransferAmount > 0m) && cash > 0m
+                ? PaymentMethod.Mixed
+                : PaymentMethod.Cash;
+
+        return Task.FromResult(Result.Success(new CompletedSaleDto(
+            SaleId: Guid.CreateVersion7(),
+            Folio: folio,
+            FolioDisplay: $"#{folio:D6}",
+            Total: total,
+            ChangeAmount: SalePricingCalculator.RoundCurrency(tendered - total),
+            PaymentMethod: method)));
+    }
+
+    public Task<SalesReportResultDto> GetSalesReportAsync(SalesReportFilter filter, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+
+    public Task<SaleDetailDto?> GetSaleDetailAsync(Guid saleId, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+
+    public Task<Result> CancelSaleAsync(Guid saleId, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+
+    public Task<Result<bool>> ReturnSaleItemAsync(Guid saleId, Guid saleItemId, decimal? quantityToReturn, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+}
+
+internal sealed class FakeCustomerRepository : ICustomerRepository
+{
+    public List<Customer> Customers { get; } = [];
+
+    public Task<IReadOnlyList<CustomerLookupDto>> SearchActiveAsync(
+        string? searchText = null,
+        CancellationToken cancellationToken = default)
+    {
+        IEnumerable<Customer> query = Customers.Where(c => c.IsActive);
+        if (!string.IsNullOrWhiteSpace(searchText))
+        {
+            query = query.Where(c => c.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase));
+        }
+
+        IReadOnlyList<CustomerLookupDto> list = query
+            .Select(c => new CustomerLookupDto(c.Id, c.Name, c.Phone, c.Email))
+            .ToList();
+        return Task.FromResult(list);
+    }
+
+    public Task<Customer?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+        => Task.FromResult(Customers.FirstOrDefault(c => c.Id == id));
+
+    public Task<bool> NameExistsAsync(string name, CancellationToken cancellationToken = default)
+        => Task.FromResult(Customers.Any(c => string.Equals(c.Name, name.Trim(), StringComparison.OrdinalIgnoreCase)));
+
+    public Task AddAsync(Customer customer, CancellationToken cancellationToken = default)
+    {
+        Customers.Add(customer);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class FakeInventoryRepository : IInventoryRepository
+{
+    public static readonly Guid DefaultUnitId = new("01900000-0000-7000-8000-000000000001");
+
+    public List<Product> Products { get; } = [];
+
+    public bool ThrowOnUpdate { get; set; }
+
+    public Task<IReadOnlyList<Product>> GetProductsAsync(ProductFilter filter, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<Product>>(Products.ToList());
+
+    public Task<Product?> GetProductByIdAsync(Guid id, CancellationToken cancellationToken = default)
+        => Task.FromResult(Products.FirstOrDefault(p => p.Id == id));
+
+    public Task<bool> ActiveBarcodeExistsAsync(string barcode, Guid? excludeProductId = null, CancellationToken cancellationToken = default)
+        => Task.FromResult(Products.Any(p => p.IsActive && p.Barcode == barcode && p.Id != excludeProductId));
+
+    public Task AddProductAsync(Product product, CancellationToken cancellationToken = default)
+    {
+        Products.Add(product);
+        return Task.CompletedTask;
+    }
+
+    public Task UpdateProductAsync(Product product, CancellationToken cancellationToken = default)
+    {
+        if (ThrowOnUpdate)
+        {
+            throw new InvalidOperationException("Simulated DB write failure");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<InventoryLookupsDto> GetLookupsAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult(new InventoryLookupsDto([], [], [], []));
+
+    public Task<Guid> GetDefaultUnitIdAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult(DefaultUnitId);
+
+    public Task<bool> CategoryNameExistsAsync(string name, CancellationToken cancellationToken = default)
+        => Task.FromResult(false);
+
+    public Task AddCategoryAsync(Category category, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task<bool> SupplierNameExistsAsync(string name, CancellationToken cancellationToken = default)
+        => Task.FromResult(false);
+
+    public Task AddSupplierAsync(Supplier supplier, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task<bool> SalesGroupNameExistsAsync(string name, CancellationToken cancellationToken = default)
+        => Task.FromResult(false);
+
+    public Task<int> GetNextSalesGroupDisplayOrderAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult(1);
+
+    public Task AddSalesGroupAsync(SalesGroup salesGroup, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+}
+
+internal sealed class FakeSalesGroupRepository : ISalesGroupRepository
+{
+    public List<SalesGroup> Groups { get; } = [];
+
+    public List<Guid> DeletedIds { get; } = [];
+
+    public Task<IReadOnlyList<SalesGroupListItemDto>> GetListAsync(SalesGroupFilter filter, CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<SalesGroupListItemDto> result = Groups
+            .Select(g => new SalesGroupListItemDto(g.Id, g.Name, g.ColorHex, g.DisplayOrder, g.IsSystem, 0))
+            .ToList();
+        return Task.FromResult(result);
+    }
+
+    public Task<SalesGroup?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+        => Task.FromResult(Groups.FirstOrDefault(g => g.Id == id));
+
+    public Task<bool> NameExistsAsync(string name, Guid? excludeSalesGroupId = null, CancellationToken cancellationToken = default)
+        => Task.FromResult(Groups.Any(g => string.Equals(g.Name, name.Trim(), StringComparison.OrdinalIgnoreCase) && g.Id != excludeSalesGroupId));
+
+    public Task AddAsync(SalesGroup salesGroup, CancellationToken cancellationToken = default)
+    {
+        Groups.Add(salesGroup);
+        return Task.CompletedTask;
+    }
+
+    public Task UpdateAsync(SalesGroup salesGroup, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        DeletedIds.Add(id);
+        Groups.RemoveAll(g => g.Id == id);
+        return Task.CompletedTask;
+    }
+}

@@ -6,6 +6,7 @@
     <Project Path="src/DinaryPOS.Desktop/DinaryPOS.Desktop.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/DinaryPOS.Desktop.Tests/DinaryPOS.Desktop.Tests.csproj" />
     <Project Path="tests/DinaryPOS.Domain.Tests/DinaryPOS.Domain.Tests.csproj" />
     <Project Path="tests/DinaryPOS.Infrastructure.Tests/DinaryPOS.Infrastructure.Tests.csproj" />
   </Folder>

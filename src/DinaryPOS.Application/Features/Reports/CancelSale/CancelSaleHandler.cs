@@ -20,6 +20,7 @@ public sealed class CancelSaleHandler
     public Task<Result<bool>> ReturnItemAsync(
         Guid saleId,
         Guid saleItemId,
+        decimal? quantityToReturn = null,
         CancellationToken cancellationToken = default)
-        => _repository.ReturnSaleItemAsync(saleId, saleItemId, _timeProvider.GetUtcNow(), cancellationToken);
+        => _repository.ReturnSaleItemAsync(saleId, saleItemId, quantityToReturn, _timeProvider.GetUtcNow(), cancellationToken);
 }

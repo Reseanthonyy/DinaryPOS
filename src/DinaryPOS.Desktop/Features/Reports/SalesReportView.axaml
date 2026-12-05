@@ -301,7 +301,14 @@
                         <Border Classes="table-row" Padding="10,7">
                           <Grid ColumnDefinitions="66,*,68,62,62,74,80">
                             <TextBlock Grid.Column="0" Text="{Binding QuantityText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Text="{Binding ProductName}" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,6,0" Spacing="1">
+                              <TextBlock Text="{Binding ProductName}" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                              <TextBlock IsVisible="{Binding HasPartialReturn}"
+                                         Text="{Binding PartialReturnBadgeText}"
+                                         FontSize="10.5"
+                                         FontWeight="SemiBold"
+                                         Foreground="{DynamicResource WarningTextBrush}" />
+                            </StackPanel>
                             <TextBlock Grid.Column="2" Text="{Binding UnitPriceText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="3" Text="{Binding DiscountText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="4" Text="{Binding TaxText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" />
@@ -379,6 +386,21 @@
                      FontSize="13"
                      Foreground="{DynamicResource TextSecondaryBrush}"
                      TextWrapping="Wrap" />
+          <StackPanel IsVisible="{Binding IsReturnQuantityVisible}" Spacing="6">
+            <TextBlock Classes="field-label" Text="{Binding ReturnQuantityLabel}" />
+            <TextBox Classes="fluent-input"
+                     Text="{Binding ReturnQuantityText}"
+                     PlaceholderText="Ej. 1 o 0.5" />
+          </StackPanel>
+          <Border IsVisible="{Binding HasConfirmActionError}"
+                  CornerRadius="4"
+                  Padding="10,7"
+                  Background="{DynamicResource DangerSoftBrush}">
+            <TextBlock Text="{Binding ConfirmActionError}"
+                       FontSize="12"
+                       Foreground="{DynamicResource DangerTextBrush}"
+                       TextWrapping="Wrap" />
+          </Border>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,6,0,0">
             <Button Classes="secondary" Content="Cancelar" Command="{Binding CancelConfirmActionCommand}" />
             <Button Classes="danger" Content="{Binding ConfirmActionButtonText}" Command="{Binding ConfirmReturnOrCancelCommand}" />
