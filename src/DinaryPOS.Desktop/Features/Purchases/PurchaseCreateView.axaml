@@ -66,9 +66,10 @@
         <!-- Unified Table Search & Filter Chips -->
         <Grid ColumnDefinitions="*,Auto,Auto">
           <TextBox Grid.Column="0"
+                   x:Name="PurchaseSearchBox"
                    Classes="fluent-input"
                    Text="{Binding SearchText}"
-                   PlaceholderText="Buscar producto por nombre, código o categoría..."
+                   PlaceholderText="Buscar producto o escanear código de barras (Enter suma +1)..."
                    Height="34"
                    Margin="0,0,8,0">
             <TextBox.InnerLeftContent>
@@ -354,6 +355,57 @@
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
             <Button Classes="secondary" Content="Cancelar" Command="{Binding CloseRowHelperCommand}" />
             <Button Classes="primary" Content="Aplicar" Command="{Binding ConfirmRowHelperCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Unsaved Changes Confirmation Modal (Regresar) -->
+    <Grid IsVisible="{Binding IsUnsavedBackConfirmOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Classes="card"
+              Width="440"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <TextBlock Text="Tienes cambios sin guardar"
+                     FontSize="16"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Text="¿Qué deseas hacer con esta compra antes de volver a la lista? (Si solo vas a cobrar en Punto de Venta o crear un producto, puedes cambiar directo en el menú lateral sin perder nada)."
+                     FontSize="13"
+                     Foreground="{DynamicResource TextSecondaryBrush}"
+                     TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+            <Button Classes="secondary" Content="Seguir editando" Command="{Binding CancelLeaveCommand}" />
+            <Button Classes="danger" Content="Descartar" Command="{Binding DiscardAndLeaveCommand}" />
+            <Button Classes="primary" Content="Guardar borrador" Command="{Binding SaveDraftAndLeaveCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Price Warning Confirmation Modal (Guardar y agregar stock) -->
+    <Grid IsVisible="{Binding IsCompleteWarningOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Classes="card"
+              Width="480"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <TextBlock Text="Revisa estos precios antes de ingresar stock"
+                     FontSize="16"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Text="{Binding CompleteWarningMessage}"
+                     FontSize="13"
+                     Foreground="{DynamicResource TextSecondaryBrush}"
+                     TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+            <Button Classes="secondary" Content="Revisar" Command="{Binding CancelCompleteWarningCommand}" />
+            <Button Classes="primary" Content="Concluir de todos modos" Command="{Binding ConfirmCompleteDespiteWarningCommand}" />
           </StackPanel>
         </StackPanel>
       </Border>

@@ -18,6 +18,7 @@ namespace DinaryPOS.Desktop.Shell;
 public sealed partial class MainWindowViewModel : ViewModelBase
 {
     private readonly INavigationService _navigationService;
+    private readonly PurchasesHubViewModel _purchasesHub;
     private readonly IReadOnlyList<NavigationItem> _allNodes;
 
     [ObservableProperty]
@@ -36,9 +37,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(ThemeButtonLabel))]
     private bool _isDarkTheme = true;
 
-    public MainWindowViewModel(INavigationService navigationService, IToastService toastService)
+    public MainWindowViewModel(
+        INavigationService navigationService,
+        IToastService toastService,
+        PurchasesHubViewModel purchasesHub)
     {
         _navigationService = navigationService;
+        _purchasesHub = purchasesHub;
         Toast = toastService;
         _navigationService.CurrentPageChanged += OnCurrentPageChanged;
 
@@ -196,6 +201,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public IReadOnlyList<NavigationItem> NavigationItems { get; }
 
     public IToastService Toast { get; }
+
+    public bool HasPendingPurchaseAutoSave => _purchasesHub.HasPendingAutoSaveDraft;
+
+    public Task AutoSavePendingPurchaseDraftAsync() => _purchasesHub.AutoSavePendingDraftAsync();
 
     [RelayCommand]
     private void DismissToast() => Toast.Dismiss();

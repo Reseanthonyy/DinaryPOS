@@ -27,6 +27,7 @@ public sealed partial class PurchaseCreateViewModel : PageViewModelBase
 
     private List<PurchaseProductRowViewModel> _allRows = [];
     private int _loadVersion;
+    private bool _suppressDirtyTracking;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HeaderTitle))]
@@ -61,9 +62,24 @@ public sealed partial class PurchaseCreateViewModel : PageViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSave))]
+    [NotifyPropertyChangedFor(nameof(CanAutoSaveDraft))]
     private bool _isSaving;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAutoSaveDraft))]
+    private bool _hasUnsavedChanges;
+
+    [ObservableProperty]
+    private bool _isUnsavedBackConfirmOpen;
+
+    [ObservableProperty]
+    private bool _isCompleteWarningOpen;
+
+    [ObservableProperty]
+    private string _completeWarningMessage = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAutoSaveDraft))]
     private int _capturedItemsCount;
 
     [ObservableProperty]
@@ -141,6 +157,8 @@ public sealed partial class PurchaseCreateViewModel : PageViewModelBase
 
     public bool CanSave => !IsSaving;
 
+    public bool CanAutoSaveDraft => HasUnsavedChanges && CapturedItemsCount > 0 && !IsSaving;
+
     public bool HasHelperError => !string.IsNullOrWhiteSpace(HelperError);
 
     public string SupplierFilterChipText => SelectedSupplier?.Id.HasValue == true
@@ -173,7 +191,13 @@ public sealed partial class PurchaseCreateViewModel : PageViewModelBase
         {
             ApplyFilter();
         }
+
+        MarkDirty();
     }
+
+    partial void OnNotesChanged(string value) => MarkDirty();
+
+    partial void OnAveragePurchasePriceChanged(bool value) => MarkDirty();
 
     partial void OnHelperCostTextChanged(string value) => RefreshHelperPreview();
 
@@ -198,6 +222,8 @@ public sealed partial class PurchaseCreateViewModel : PageViewModelBase
         var version = ++_loadVersion;
         IsLoading = true;
         CloseRowHelper();
+        IsUnsavedBackConfirmOpen = false;
+        IsCompleteWarningOpen = false;
 
         try
         {
@@ -225,56 +251,65 @@ public sealed partial class PurchaseCreateViewModel : PageViewModelBase
                 return;
             }
 
-            SupplierOptions.Clear();
-            var noneOption = new PurchaseSupplierOption(null, "Sin proveedor");
-            SupplierOptions.Add(noneOption);
-            foreach (var supplier in suppliers)
+            _suppressDirtyTracking = true;
+            try
             {
-                SupplierOptions.Add(new PurchaseSupplierOption(supplier.Id, supplier.Name));
-            }
-
-            EditingPurchaseId = draft?.Id;
-            EditingFolioDisplay = draft?.FolioDisplay;
-            Notes = draft?.Notes ?? string.Empty;
-            AveragePurchasePrice = draft?.AveragePurchasePrice ?? true;
-            FilterBySelectedSupplier = false;
-            ShowOnlyCaptured = draft is not null;
-            SearchText = string.Empty;
-
-            SelectedSupplier = draft?.SupplierId is Guid sid
-                ? SupplierOptions.FirstOrDefault(s => s.Id == sid) ?? noneOption
-                : noneOption;
-
-            var draftItemsByProduct = draft?.Items.ToDictionary(i => i.ProductId) ?? [];
-
-            _allRows = new List<PurchaseProductRowViewModel>(products.Count);
-            foreach (var product in products)
-            {
-                draftItemsByProduct.TryGetValue(product.Id, out var existingItem);
-                _allRows.Add(PurchaseProductRowViewModel.FromCatalogProduct(
-                    product,
-                    existingItem,
-                    onChanged: UpdateSummary,
-                    onOpenHelper: OpenRowHelper));
-            }
-
-            // Include soft-deleted products that still exist in a saved draft so the user can see and remove them
-            if (draft is not null)
-            {
-                foreach (var item in draft.Items)
+                SupplierOptions.Clear();
+                var noneOption = new PurchaseSupplierOption(null, "Sin proveedor");
+                SupplierOptions.Add(noneOption);
+                foreach (var supplier in suppliers)
                 {
-                    if (_allRows.All(r => r.ProductId != item.ProductId))
+                    SupplierOptions.Add(new PurchaseSupplierOption(supplier.Id, supplier.Name));
+                }
+
+                EditingPurchaseId = draft?.Id;
+                EditingFolioDisplay = draft?.FolioDisplay;
+                Notes = draft?.Notes ?? string.Empty;
+                AveragePurchasePrice = draft?.AveragePurchasePrice ?? true;
+                FilterBySelectedSupplier = false;
+                ShowOnlyCaptured = draft is not null;
+                SearchText = string.Empty;
+
+                SelectedSupplier = draft?.SupplierId is Guid sid
+                    ? SupplierOptions.FirstOrDefault(s => s.Id == sid) ?? noneOption
+                    : noneOption;
+
+                var draftItemsByProduct = draft?.Items.ToDictionary(i => i.ProductId) ?? [];
+
+                _allRows = new List<PurchaseProductRowViewModel>(products.Count);
+                foreach (var product in products)
+                {
+                    draftItemsByProduct.TryGetValue(product.Id, out var existingItem);
+                    _allRows.Add(PurchaseProductRowViewModel.FromCatalogProduct(
+                        product,
+                        existingItem,
+                        onChanged: OnRowEdited,
+                        onOpenHelper: OpenRowHelper));
+                }
+
+                // Include soft-deleted products that still exist in a saved draft so the user can see and remove them
+                if (draft is not null)
+                {
+                    foreach (var item in draft.Items)
                     {
-                        _allRows.Add(PurchaseProductRowViewModel.FromDeletedDraftItem(
-                            item,
-                            onChanged: UpdateSummary,
-                            onOpenHelper: OpenRowHelper));
+                        if (_allRows.All(r => r.ProductId != item.ProductId))
+                        {
+                            _allRows.Add(PurchaseProductRowViewModel.FromDeletedDraftItem(
+                                item,
+                                onChanged: OnRowEdited,
+                                onOpenHelper: OpenRowHelper));
+                        }
                     }
                 }
-            }
 
-            ApplyFilter();
-            UpdateSummary();
+                ApplyFilter();
+                UpdateSummary();
+                HasUnsavedChanges = false;
+            }
+            finally
+            {
+                _suppressDirtyTracking = false;
+            }
         }
         finally
         {
@@ -285,8 +320,191 @@ public sealed partial class PurchaseCreateViewModel : PageViewModelBase
         }
     }
 
+    /// <summary>
+    /// Refreshes live stock, new products, deleted products, and suppliers when returning
+    /// from POS or Catalog without wiping out captured quantities or edited prices.
+    /// </summary>
+    public async Task RefreshCatalogPreservingEditsAsync()
+    {
+        if (IsLoading || IsSaving)
+        {
+            return;
+        }
+
+        var version = ++_loadVersion;
+        var productsTask = _getProducts.HandleAsync(new ProductFilter(Status: ProductStatusFilter.ActiveOnly));
+        var suppliersTask = _getSuppliers.HandleAsync(new SupplierFilter());
+        await Task.WhenAll(productsTask, suppliersTask);
+
+        if (version != _loadVersion)
+        {
+            return;
+        }
+
+        var products = await productsTask;
+        var suppliers = await suppliersTask;
+
+        _suppressDirtyTracking = true;
+        try
+        {
+            var selectedSupplierId = SelectedSupplier?.Id;
+            SupplierOptions.Clear();
+            var noneOption = new PurchaseSupplierOption(null, "Sin proveedor");
+            SupplierOptions.Add(noneOption);
+            foreach (var supplier in suppliers)
+            {
+                SupplierOptions.Add(new PurchaseSupplierOption(supplier.Id, supplier.Name));
+            }
+
+            SelectedSupplier = selectedSupplierId is Guid sid
+                ? SupplierOptions.FirstOrDefault(s => s.Id == sid) ?? noneOption
+                : noneOption;
+
+            var activeById = products.ToDictionary(p => p.Id);
+            var existingById = _allRows.ToDictionary(r => r.ProductId);
+
+            foreach (var product in products)
+            {
+                if (existingById.TryGetValue(product.Id, out var row))
+                {
+                    row.RefreshFromCatalog(product);
+                }
+                else
+                {
+                    _allRows.Add(PurchaseProductRowViewModel.FromCatalogProduct(
+                        product,
+                        existingDraftItem: null,
+                        onChanged: OnRowEdited,
+                        onOpenHelper: OpenRowHelper));
+                }
+            }
+
+            for (var i = _allRows.Count - 1; i >= 0; i--)
+            {
+                var row = _allRows[i];
+                if (activeById.ContainsKey(row.ProductId))
+                {
+                    continue;
+                }
+
+                if (row.IsCaptured)
+                {
+                    row.MarkDeletedFromCatalog();
+                }
+                else
+                {
+                    _allRows.RemoveAt(i);
+                }
+            }
+
+            ApplyFilter();
+            UpdateSummary();
+        }
+        finally
+        {
+            _suppressDirtyTracking = false;
+        }
+    }
+
+    public async Task AutoSaveDraftSilentlyAsync()
+    {
+        if (!CanAutoSaveDraft)
+        {
+            return;
+        }
+
+        var itemsToSave = new List<SavePurchaseItemRequest>();
+        foreach (var row in _allRows)
+        {
+            if (row.TryBuildSaveRequest(out var itemRequest, out _) && itemRequest is not null)
+            {
+                itemsToSave.Add(itemRequest);
+            }
+        }
+
+        if (itemsToSave.Count == 0)
+        {
+            return;
+        }
+
+        IsSaving = true;
+        try
+        {
+            var result = await _savePurchase.HandleAsync(new SavePurchaseRequest(
+                PurchaseId: EditingPurchaseId,
+                SupplierId: SelectedSupplier?.Id,
+                Notes: Notes,
+                AveragePurchasePrice: AveragePurchasePrice,
+                CompleteNow: false,
+                Items: itemsToSave));
+
+            if (result.IsSuccess)
+            {
+                EditingPurchaseId = result.Value.PurchaseId;
+                EditingFolioDisplay = result.Value.FolioDisplay;
+                HasUnsavedChanges = false;
+            }
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    public bool TryProcessBarcodeScan()
+    {
+        var code = SearchText.Trim();
+        if (string.IsNullOrEmpty(code))
+        {
+            return false;
+        }
+
+        var match = _allRows.FirstOrDefault(r =>
+            !r.IsDeletedProduct &&
+            !string.IsNullOrWhiteSpace(r.RawBarcode) &&
+            string.Equals(r.RawBarcode, code, StringComparison.OrdinalIgnoreCase));
+
+        if (match is null)
+        {
+            return false;
+        }
+
+        match.IncrementQuantityByOne();
+        SearchText = string.Empty;
+        _toast.ShowSuccess($"+1 a {match.Name} (compra: {match.ParsedQuantityOrZero.ToString("0.####", CultureInfo.InvariantCulture)} {match.UnitSymbol})");
+        return true;
+    }
+
     [RelayCommand]
-    private void GoBack() => BackRequested?.Invoke(this, EventArgs.Empty);
+    private void GoBack()
+    {
+        if (HasUnsavedChanges && CapturedItemsCount > 0)
+        {
+            IsUnsavedBackConfirmOpen = true;
+            return;
+        }
+
+        HasUnsavedChanges = false;
+        BackRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void CancelLeave() => IsUnsavedBackConfirmOpen = false;
+
+    [RelayCommand]
+    private void DiscardAndLeave()
+    {
+        IsUnsavedBackConfirmOpen = false;
+        HasUnsavedChanges = false;
+        BackRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private Task SaveDraftAndLeaveAsync()
+    {
+        IsUnsavedBackConfirmOpen = false;
+        return SaveAsync(completeNow: false);
+    }
 
     [RelayCommand]
     private void ToggleFilterBySupplier()
@@ -398,22 +616,49 @@ public sealed partial class PurchaseCreateViewModel : PageViewModelBase
     private Task SaveDraftAsync() => SaveAsync(completeNow: false);
 
     [RelayCommand]
-    private Task SaveAndAddStockAsync() => SaveAsync(completeNow: true);
-
-    private async Task SaveAsync(bool completeNow)
+    private Task SaveAndAddStockAsync()
     {
         if (IsSaving)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        var itemsToSave = new List<SavePurchaseItemRequest>();
+        if (!TryCollectValidatedItems(out var itemsToSave))
+        {
+            return Task.CompletedTask;
+        }
+
+        var warnings = BuildPriceWarnings(itemsToSave);
+        if (warnings.Count > 0)
+        {
+            CompleteWarningMessage = string.Join(Environment.NewLine, warnings) +
+                $"{Environment.NewLine}{Environment.NewLine}¿Deseas ingresar el stock y guardar la compra de todos modos?";
+            IsCompleteWarningOpen = true;
+            return Task.CompletedTask;
+        }
+
+        return SaveAsync(completeNow: true);
+    }
+
+    [RelayCommand]
+    private void CancelCompleteWarning() => IsCompleteWarningOpen = false;
+
+    [RelayCommand]
+    private Task ConfirmCompleteDespiteWarningAsync()
+    {
+        IsCompleteWarningOpen = false;
+        return SaveAsync(completeNow: true);
+    }
+
+    private bool TryCollectValidatedItems(out List<SavePurchaseItemRequest> itemsToSave)
+    {
+        itemsToSave = [];
         foreach (var row in _allRows)
         {
             if (!row.TryBuildSaveRequest(out var itemRequest, out var errorMessage))
             {
                 _toast.ShowError($"{row.Name}: {errorMessage}");
-                return;
+                return false;
             }
 
             if (itemRequest is not null)
@@ -425,6 +670,56 @@ public sealed partial class PurchaseCreateViewModel : PageViewModelBase
         if (itemsToSave.Count == 0)
         {
             _toast.ShowError("Captura al menos un producto con cantidad o regalo mayor a cero.");
+            return false;
+        }
+
+        return true;
+    }
+
+    private List<string> BuildPriceWarnings(IReadOnlyList<SavePurchaseItemRequest> items)
+    {
+        var namesById = _allRows.ToDictionary(r => r.ProductId, r => r.Name);
+        var alerts = new List<string>();
+
+        foreach (var item in items)
+        {
+            if (item.Quantity <= 0m)
+            {
+                continue;
+            }
+
+            var name = namesById.GetValueOrDefault(item.ProductId, "Producto");
+            if (item.UnitCost == 0m)
+            {
+                alerts.Add($"• {name}: Precio de compra en $0.00");
+            }
+            else if (item.UnitCost > item.SalePrice)
+            {
+                alerts.Add($"• {name}: Precio de compra (${item.UnitCost.ToString("N2", CultureInfo.InvariantCulture)}) mayor al precio de venta (${item.SalePrice.ToString("N2", CultureInfo.InvariantCulture)})");
+            }
+        }
+
+        const int maxLines = 6;
+        if (alerts.Count <= maxLines)
+        {
+            return alerts;
+        }
+
+        var extra = alerts.Count - maxLines;
+        var trimmed = alerts.Take(maxLines).ToList();
+        trimmed.Add($"• … y {extra} {(extra == 1 ? "producto más" : "productos más")}");
+        return trimmed;
+    }
+
+    private async Task SaveAsync(bool completeNow)
+    {
+        if (IsSaving)
+        {
+            return;
+        }
+
+        if (!TryCollectValidatedItems(out var itemsToSave))
+        {
             return;
         }
 
@@ -445,6 +740,7 @@ public sealed partial class PurchaseCreateViewModel : PageViewModelBase
                 return;
             }
 
+            HasUnsavedChanges = false;
             if (completeNow)
             {
                 _toast.ShowSuccess($"Compra {result.Value.FolioDisplay} concluida. Se actualizó el inventario.");
@@ -459,6 +755,20 @@ public sealed partial class PurchaseCreateViewModel : PageViewModelBase
         finally
         {
             IsSaving = false;
+        }
+    }
+
+    private void OnRowEdited()
+    {
+        UpdateSummary();
+        MarkDirty();
+    }
+
+    private void MarkDirty()
+    {
+        if (!_suppressDirtyTracking)
+        {
+            HasUnsavedChanges = true;
         }
     }
 
@@ -573,8 +883,26 @@ public sealed partial class PurchaseProductRowViewModel : ObservableObject
 {
     private readonly Action _onChanged;
     private readonly Action<PurchaseProductRowViewModel> _onOpenHelper;
-    private readonly decimal _catalogPurchasePrice;
-    private readonly decimal _catalogSalePrice;
+    private decimal _catalogPurchasePrice;
+    private decimal _catalogSalePrice;
+
+    [ObservableProperty]
+    private string _name = string.Empty;
+
+    [ObservableProperty]
+    private string _barcodeDisplay = "—";
+
+    [ObservableProperty]
+    private string _unitSymbol = "pz";
+
+    [ObservableProperty]
+    private string _stockDisplay = "0 pz";
+
+    [ObservableProperty]
+    private string _minStockDisplay = "—";
+
+    [ObservableProperty]
+    private bool _isDeletedProduct;
 
     [ObservableProperty]
     private string _quantityText = string.Empty;
@@ -613,17 +941,18 @@ public sealed partial class PurchaseProductRowViewModel : ObservableObject
         Action<PurchaseProductRowViewModel> onOpenHelper)
     {
         ProductId = productId;
-        Name = name;
-        BarcodeDisplay = string.IsNullOrWhiteSpace(barcode) ? "—" : barcode;
-        UnitSymbol = unitSymbol;
-        StockDisplay = $"{currentStock.ToString("0.####", CultureInfo.InvariantCulture)} {unitSymbol}";
-        MinStockDisplay = minStock.HasValue
+        _name = name;
+        RawBarcode = string.IsNullOrWhiteSpace(barcode) ? null : barcode.Trim();
+        _barcodeDisplay = RawBarcode ?? "—";
+        _unitSymbol = unitSymbol;
+        _stockDisplay = $"{currentStock.ToString("0.####", CultureInfo.InvariantCulture)} {unitSymbol}";
+        _minStockDisplay = minStock.HasValue
             ? $"{minStock.Value.ToString("0.####", CultureInfo.InvariantCulture)} {unitSymbol}"
             : "—";
         SupplierId = supplierId;
         CategoryName = categoryName;
         SupplierName = supplierName;
-        IsDeletedProduct = isDeletedProduct;
+        _isDeletedProduct = isDeletedProduct;
         _catalogPurchasePrice = PurchasePricingCalculator.RoundCurrency(catalogPurchasePrice);
         _catalogSalePrice = PurchasePricingCalculator.RoundCurrency(catalogSalePrice);
         _onChanged = onChanged;
@@ -693,23 +1022,13 @@ public sealed partial class PurchaseProductRowViewModel : ObservableObject
 
     public Guid ProductId { get; }
 
-    public string Name { get; }
+    public string? RawBarcode { get; private set; }
 
-    public string BarcodeDisplay { get; }
+    public Guid? SupplierId { get; private set; }
 
-    public string UnitSymbol { get; }
+    public string? CategoryName { get; private set; }
 
-    public string StockDisplay { get; }
-
-    public string MinStockDisplay { get; }
-
-    public Guid? SupplierId { get; }
-
-    public string? CategoryName { get; }
-
-    public string? SupplierName { get; }
-
-    public bool IsDeletedProduct { get; }
+    public string? SupplierName { get; private set; }
 
     public IRelayCommand OpenHelperCommand { get; }
 
@@ -758,6 +1077,54 @@ public sealed partial class PurchaseProductRowViewModel : ObservableObject
         BonusQuantity = PurchasePricingCalculator.RoundQuantity(bonusQuantity);
         ProrateBonusIntoCost = prorateBonusIntoCost;
     }
+
+    public void IncrementQuantityByOne()
+    {
+        var next = PurchasePricingCalculator.RoundQuantity(ParsedQuantityOrZero + 1m);
+        QuantityText = next.ToString("0.####", CultureInfo.InvariantCulture);
+    }
+
+    public void RefreshFromCatalog(ProductListItemDto product)
+    {
+        var wasCostModified = IsUnitCostModified;
+        var wasSaleModified = IsSalePriceModified;
+
+        Name = product.Name;
+        RawBarcode = string.IsNullOrWhiteSpace(product.Barcode) ? null : product.Barcode.Trim();
+        BarcodeDisplay = RawBarcode ?? "—";
+        UnitSymbol = product.UnitSymbol;
+        StockDisplay = $"{product.CurrentStock.ToString("0.####", CultureInfo.InvariantCulture)} {product.UnitSymbol}";
+        MinStockDisplay = product.MinStock.HasValue
+            ? $"{product.MinStock.Value.ToString("0.####", CultureInfo.InvariantCulture)} {product.UnitSymbol}"
+            : "—";
+        SupplierId = product.SupplierId;
+        CategoryName = product.CategoryName;
+        SupplierName = product.SupplierName;
+        IsDeletedProduct = false;
+
+        _catalogPurchasePrice = PurchasePricingCalculator.RoundCurrency(product.PurchasePrice ?? 0m);
+        _catalogSalePrice = PurchasePricingCalculator.RoundCurrency(product.SalePrice);
+
+        if (!wasCostModified)
+        {
+            UnitCostText = _catalogPurchasePrice.ToString("0.00", CultureInfo.InvariantCulture);
+        }
+        else
+        {
+            OnPropertyChanged(nameof(IsUnitCostModified));
+        }
+
+        if (!wasSaleModified)
+        {
+            SalePriceText = _catalogSalePrice.ToString("0.00", CultureInfo.InvariantCulture);
+        }
+        else
+        {
+            OnPropertyChanged(nameof(IsSalePriceModified));
+        }
+    }
+
+    public void MarkDeletedFromCatalog() => IsDeletedProduct = true;
 
     public bool TryBuildSaveRequest(out SavePurchaseItemRequest? request, out string? errorMessage)
     {

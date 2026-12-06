@@ -42,10 +42,10 @@ public static class DependencyInjection
         services.AddTransient<SalesByCustomerReportViewModel>();
         services.AddTransient<ProfitByProductReportViewModel>();
         services.AddTransient<ProfitByCustomerReportViewModel>();
-        services.AddTransient<PurchasesHubViewModel>();
-        services.AddTransient<PurchaseDraftsViewModel>();
-        services.AddTransient<PurchaseCreateViewModel>();
-        services.AddTransient<CompletedPurchasesViewModel>();
+        services.AddSingleton<PurchasesHubViewModel>();
+        services.AddSingleton<PurchaseDraftsViewModel>();
+        services.AddSingleton<PurchaseCreateViewModel>();
+        services.AddSingleton<CompletedPurchasesViewModel>();
         services.AddTransient<SettingsViewModel>();
 
         return services;

@@ -53,6 +53,11 @@ public sealed partial class PurchasesHubViewModel : PageViewModelBase
 
     public bool IsCompletedTab => !IsCreatingPurchase && ActiveTab == "completed";
 
+    public bool HasPendingAutoSaveDraft => IsCreatingPurchase && _createViewModel.CanAutoSaveDraft;
+
+    public Task AutoSavePendingDraftAsync()
+        => IsCreatingPurchase ? _createViewModel.AutoSaveDraftSilentlyAsync() : Task.CompletedTask;
+
     public PageViewModelBase ActiveContentViewModel => IsCreatingPurchase
         ? _createViewModel
         : ActiveTab switch
@@ -63,7 +68,11 @@ public sealed partial class PurchasesHubViewModel : PageViewModelBase
 
     public override void OnNavigatedTo()
     {
-        if (!IsCreatingPurchase)
+        if (IsCreatingPurchase)
+        {
+            _ = _createViewModel.RefreshCatalogPreservingEditsAsync();
+        }
+        else
         {
             ActiveContentViewModel.OnNavigatedTo();
         }

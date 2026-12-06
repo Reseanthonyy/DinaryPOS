@@ -6,6 +6,7 @@ using DinaryPOS.Application.Features.Inventory.SetProductActive;
 using DinaryPOS.Application.Features.Purchases.DeletePurchaseDraft;
 using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
+using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Suppliers.SaveSupplier;
 using DinaryPOS.Domain.Purchases;
 using Microsoft.Extensions.DependencyInjection;
@@ -247,5 +248,46 @@ public sealed class PurchasesIntegrationTests : IAsyncLifetime
         var deleteCompleted = await deleteDraft.HandleAsync(completed.Value.PurchaseId);
         Assert.True(deleteCompleted.IsFailure);
         Assert.Equal("Purchase.CannotDeleteCompleted", deleteCompleted.Error.Code);
+    }
+
+    [Fact]
+    public async Task InterleavedPosSaleDuringDraftPurchase_ShouldComputeFinalStockAndWeightedAverageFromLiveStock()
+    {
+        // Stock 10 @ $10.00 -> open draft purchase +10 @ $14.00 -> sell 4 in POS (live stock 6) -> complete purchase
+        // Final stock must be 6 + 10 = 16; weighted avg cost = ((6 * 10) + (10 * 14)) / 16 = $12.50
+        var prod = await CreateProductAsync("Refresco 3L", initialStock: 10m, purchasePrice: 10m, salePrice: 20m);
+        var savePurchase = _services.GetRequiredService<SavePurchaseHandler>();
+        var completeSale = _services.GetRequiredService<CompleteSaleHandler>();
+        var getProductById = _services.GetRequiredService<GetProductByIdHandler>();
+
+        var draft = await savePurchase.HandleAsync(new SavePurchaseRequest(
+            PurchaseId: null,
+            SupplierId: null,
+            Notes: "Mientras atiendo caja",
+            AveragePurchasePrice: true,
+            CompleteNow: false,
+            Items: [new SavePurchaseItemRequest(prod, 10m, 0m, true, 14m, 20m)]));
+        Assert.True(draft.IsSuccess);
+
+        var posSale = await completeSale.HandleAsync(new CompleteSaleRequest(
+            Items: [new CompleteSaleItemRequest(prod, 4m)],
+            CashAmount: 80m,
+            CardAmount: 0m,
+            TransferAmount: 0m));
+        Assert.True(posSale.IsSuccess);
+        Assert.Equal(6m, (await getProductById.HandleAsync(prod))!.CurrentStock);
+
+        var completed = await savePurchase.HandleAsync(new SavePurchaseRequest(
+            PurchaseId: draft.Value.PurchaseId,
+            SupplierId: null,
+            Notes: "Mientras atiendo caja",
+            AveragePurchasePrice: true,
+            CompleteNow: true,
+            Items: [new SavePurchaseItemRequest(prod, 10m, 0m, true, 14m, 20m)]));
+        Assert.True(completed.IsSuccess);
+
+        var finalProduct = await getProductById.HandleAsync(prod);
+        Assert.Equal(16m, finalProduct!.CurrentStock);
+        Assert.Equal(12.50m, finalProduct.PurchasePrice);
     }
 }

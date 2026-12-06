@@ -195,4 +195,145 @@ public sealed class PurchasesHubViewModelTests
         Assert.Same(completed, hub.ActiveContentViewModel);
         Assert.True(purchaseRepo.LastSaveRequest!.CompleteNow);
     }
+
+    [Fact]
+    public async Task ReturnFromPosOrProducts_ShouldKeepCapturedQuantitiesSyncStockAddNewProductsAndFlagDeleted()
+    {
+        var (hub, drafts, create, _, inventoryRepo, _, _) = CreateHarness();
+
+        var coca = MakeProduct("Coca 3L", "75010002", 15m, 25m);
+        var galletas = MakeProduct("Galletas", "75010004", 10m, 18m);
+        var agua = MakeProduct("Agua 1L", "75010005", 8m, 14m);
+        inventoryRepo.Products.AddRange([coca, galletas, agua]);
+
+        drafts.NewPurchaseCommand.Execute(null);
+        await create.LoadNewAsync();
+
+        var cocaRow = create.VisibleRows.Single(r => r.ProductId == coca.Id);
+        var galletasRow = create.VisibleRows.Single(r => r.ProductId == galletas.Id);
+        cocaRow.QuantityText = "5";
+        cocaRow.UnitCostText = "16.50";
+        galletasRow.QuantityText = "2";
+
+        // Simulate user attending POS (Coca sold 3: 12 -> 9, Agua salePrice edited 14 -> 15) and Catalog (Jugo created, Galletas deleted)
+        coca.AdjustStockBy(-3m, Now.AddMinutes(2));
+        agua.ApplyPurchaseReceipt(0.1m, 8m, 15m, Now.AddMinutes(2)); // updates SalePrice on Agua while untouched in purchase
+        galletas.Deactivate(Now.AddMinutes(2));
+        var jugo = MakeProduct("Jugo 1L", "75010006", 12m, 20m);
+        inventoryRepo.Products.Add(jugo);
+
+        hub.OnNavigatedTo();
+        await create.RefreshCatalogPreservingEditsAsync();
+
+        // Captured edits on Coca were preserved, while live stock updated
+        Assert.Equal("5", cocaRow.QuantityText);
+        Assert.Equal("16.50", cocaRow.UnitCostText);
+        Assert.True(cocaRow.IsUnitCostModified);
+        Assert.Equal("9 pz", cocaRow.StockDisplay);
+
+        // Untouched row (Agua) synced new catalog SalePrice cleanly
+        var aguaRow = create.VisibleRows.Single(r => r.ProductId == agua.Id);
+        Assert.Equal("15.00", aguaRow.SalePriceText);
+        Assert.False(aguaRow.IsSalePriceModified);
+
+        // Newly added product (Jugo) appeared automatically and deleted captured product (Galletas) is flagged
+        Assert.Contains(create.VisibleRows, r => r.ProductId == jugo.Id);
+        Assert.True(galletasRow.IsDeletedProduct);
+    }
+
+    [Fact]
+    public async Task BarcodeScan_WithExactMatch_ShouldIncrementQuantityAndClearSearch()
+    {
+        var (_, drafts, create, _, inventoryRepo, _, _) = CreateHarness();
+
+        var coca = MakeProduct("Coca 3L", "75010002", 15m, 25m);
+        inventoryRepo.Products.Add(coca);
+
+        drafts.NewPurchaseCommand.Execute(null);
+        await create.LoadNewAsync();
+
+        create.SearchText = "Coca"; // partial name -> not exact barcode match
+        Assert.False(create.TryProcessBarcodeScan());
+        Assert.Equal("Coca", create.SearchText);
+
+        create.SearchText = "75010002";
+        Assert.True(create.TryProcessBarcodeScan());
+        Assert.Equal(string.Empty, create.SearchText);
+
+        var row = Assert.Single(create.VisibleRows);
+        Assert.Equal("1", row.QuantityText);
+
+        create.SearchText = "75010002";
+        Assert.True(create.TryProcessBarcodeScan());
+        Assert.Equal("2", row.QuantityText);
+    }
+
+    [Fact]
+    public async Task SaveAndAddStock_WithZeroCostOrCostAboveSalePrice_ShouldPromptWarningAndAllowConfirm()
+    {
+        var (hub, drafts, create, _, inventoryRepo, _, purchaseRepo) = CreateHarness();
+
+        var promo = MakeProduct("Regalado", "75010010", 0m, 10m);
+        var caro = MakeProduct("Subió costo", "75010011", 10m, 15m);
+        inventoryRepo.Products.AddRange([promo, caro]);
+
+        drafts.NewPurchaseCommand.Execute(null);
+        await create.LoadNewAsync();
+
+        create.VisibleRows.Single(r => r.ProductId == promo.Id).QuantityText = "3"; // $0.00 cost
+        var caroRow = create.VisibleRows.Single(r => r.ProductId == caro.Id);
+        caroRow.QuantityText = "2";
+        caroRow.UnitCostText = "18.00"; // > $15.00 sale price
+
+        await create.SaveAndAddStockCommand.ExecuteAsync(null);
+
+        Assert.True(create.IsCompleteWarningOpen);
+        Assert.Contains("Regalado", create.CompleteWarningMessage);
+        Assert.Contains("Subió costo", create.CompleteWarningMessage);
+        Assert.Null(purchaseRepo.LastSaveRequest);
+
+        await create.ConfirmCompleteDespiteWarningCommand.ExecuteAsync(null);
+
+        Assert.False(create.IsCompleteWarningOpen);
+        Assert.True(hub.IsCompletedTab);
+        Assert.True(purchaseRepo.LastSaveRequest!.CompleteNow);
+    }
+
+    [Fact]
+    public async Task UnsavedChanges_GoBackPromptAndWindowCloseAutoSave_ShouldProtectDraft()
+    {
+        var (hub, drafts, create, _, inventoryRepo, _, purchaseRepo) = CreateHarness();
+
+        var coca = MakeProduct("Coca 3L", "75010002", 15m, 25m);
+        inventoryRepo.Products.Add(coca);
+
+        drafts.NewPurchaseCommand.Execute(null);
+        await create.LoadNewAsync();
+
+        Assert.False(create.HasUnsavedChanges);
+        Assert.False(hub.HasPendingAutoSaveDraft);
+
+        create.VisibleRows.Single().QuantityText = "4";
+
+        Assert.True(create.HasUnsavedChanges);
+        Assert.True(hub.HasPendingAutoSaveDraft);
+
+        // Clicking Regresar opens confirmation instead of losing changes
+        create.GoBackCommand.Execute(null);
+        Assert.True(create.IsUnsavedBackConfirmOpen);
+        Assert.True(hub.IsCreatingPurchase);
+
+        // Cancel leave stays on form
+        create.CancelLeaveCommand.Execute(null);
+        Assert.False(create.IsUnsavedBackConfirmOpen);
+        Assert.True(hub.HasPendingAutoSaveDraft);
+
+        // Window closing auto-saves draft silently
+        await hub.AutoSavePendingDraftAsync();
+        Assert.False(create.HasUnsavedChanges);
+        Assert.False(hub.HasPendingAutoSaveDraft);
+        var saved = Assert.Single(purchaseRepo.Stored);
+        Assert.Equal(PurchaseStatus.Draft, saved.Status);
+        Assert.Equal(4m, Assert.Single(saved.Items).Quantity);
+    }
 }
