@@ -3,11 +3,11 @@ using DinaryPOS.Desktop.Features.Categories;
 using DinaryPOS.Desktop.Features.Dashboard;
 using DinaryPOS.Desktop.Features.Inventory;
 using DinaryPOS.Desktop.Features.Pos;
+using DinaryPOS.Desktop.Features.Purchases;
 using DinaryPOS.Desktop.Features.Reports;
 using DinaryPOS.Desktop.Features.SalesGroups;
 using DinaryPOS.Desktop.Features.Settings;
 using DinaryPOS.Desktop.Features.Suppliers;
-using DinaryPOS.Desktop.Features.Tools;
 using DinaryPOS.Desktop.Navigation;
 using DinaryPOS.Desktop.Services;
 using DinaryPOS.Desktop.Shell;
@@ -42,7 +42,10 @@ public static class DependencyInjection
         services.AddTransient<SalesByCustomerReportViewModel>();
         services.AddTransient<ProfitByProductReportViewModel>();
         services.AddTransient<ProfitByCustomerReportViewModel>();
-        services.AddTransient<ToolsViewModel>();
+        services.AddTransient<PurchasesHubViewModel>();
+        services.AddTransient<PurchaseDraftsViewModel>();
+        services.AddTransient<PurchaseCreateViewModel>();
+        services.AddTransient<CompletedPurchasesViewModel>();
         services.AddTransient<SettingsViewModel>();
 
         return services;

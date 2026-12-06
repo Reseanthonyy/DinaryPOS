@@ -1,0 +1,251 @@
+using DinaryPOS.Application;
+using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Features.Inventory.GetProductById;
+using DinaryPOS.Application.Features.Inventory.SaveProduct;
+using DinaryPOS.Application.Features.Inventory.SetProductActive;
+using DinaryPOS.Application.Features.Purchases.DeletePurchaseDraft;
+using DinaryPOS.Application.Features.Purchases.GetPurchases;
+using DinaryPOS.Application.Features.Purchases.SavePurchase;
+using DinaryPOS.Application.Features.Suppliers.SaveSupplier;
+using DinaryPOS.Domain.Purchases;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace DinaryPOS.Infrastructure.Tests;
+
+public sealed class PurchasesIntegrationTests : IAsyncLifetime
+{
+    private readonly string _tempDir;
+    private readonly ServiceProvider _services;
+
+    public PurchasesIntegrationTests()
+    {
+        _tempDir = Path.Combine(Path.GetTempPath(), $"dinarypos-purchases-tests-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(_tempDir);
+        var dbPath = Path.Combine(_tempDir, "test.db");
+
+        var collection = new ServiceCollection();
+        collection
+            .AddApplication()
+            .AddInfrastructure(
+                sqliteConnectionString: $"Data Source={dbPath}",
+                dataDirectory: _tempDir);
+
+        _services = collection.BuildServiceProvider();
+    }
+
+    public async Task InitializeAsync()
+    {
+        var initializer = _services.GetRequiredService<IDatabaseInitializer>();
+        await initializer.InitializeAsync();
+    }
+
+    public async Task DisposeAsync()
+    {
+        await _services.DisposeAsync();
+        if (Directory.Exists(_tempDir))
+        {
+            Directory.Delete(_tempDir, recursive: true);
+        }
+    }
+
+    private async Task<Guid> CreateProductAsync(
+        string name,
+        decimal initialStock,
+        decimal? purchasePrice,
+        decimal salePrice,
+        Guid? supplierId = null)
+    {
+        var save = _services.GetRequiredService<SaveProductHandler>();
+        var result = await save.CreateAsync(new SaveProductRequest(
+            Name: name,
+            Description: null,
+            LocationReference: null,
+            Barcode: null,
+            CurrentStock: initialStock,
+            MinStock: null,
+            MaxStock: null,
+            UnitOfMeasureId: Guid.Empty,
+            CategoryId: null,
+            SupplierId: supplierId,
+            PurchasePrice: purchasePrice,
+            SalePrice: salePrice,
+            WholesaleMinQuantity: null,
+            WholesalePrice: null,
+            TaxRate: null,
+            SourceImageFilePath: null,
+            RemoveExistingImage: false,
+            SalesGroupIds: []));
+
+        Assert.True(result.IsSuccess);
+        return result.Value;
+    }
+
+    [Fact]
+    public async Task DraftLifecycle_SaveEditAndCompleteWithAveragingBonusAndEdgeCases_ShouldUpdateSqliteAtomically()
+    {
+        var saveSupplier = _services.GetRequiredService<SaveSupplierHandler>();
+        var supplier = await saveSupplier.CreateAsync(new SaveSupplierRequest("Barcel", "Juan", "555", null, null));
+        Assert.True(supplier.IsSuccess);
+
+        // Product A: positive stock 10 @ $10.00 -> incoming 10 @ $14.00 => weighted avg $12.00, stock 20
+        var prodA = await CreateProductAsync("Papas 45g", initialStock: 10m, purchasePrice: 10m, salePrice: 18m, supplierId: supplier.Value);
+        // Product B: negative stock -2 @ $20.00 -> incoming 5 @ $26.00 => direct $26.00, stock 3
+        var prodB = await CreateProductAsync("Refresco 3L", initialStock: -2m, purchasePrice: 20m, salePrice: 35m);
+        // Product C: zero stock, no cost -> buy 4 @ $15.00 + 1 bonus (prorated) => effective $12.00, stock 5, new SalePrice $24.00
+        var prodC = await CreateProductAsync("Galletas", initialStock: 0m, purchasePrice: null, salePrice: 22m);
+
+        var savePurchase = _services.GetRequiredService<SavePurchaseHandler>();
+        var getPurchases = _services.GetRequiredService<GetPurchasesHandler>();
+        var getProductById = _services.GetRequiredService<GetProductByIdHandler>();
+
+        // 1. Save as draft -> catalog stock & prices must stay untouched
+        var draftResult = await savePurchase.HandleAsync(new SavePurchaseRequest(
+            PurchaseId: null,
+            SupplierId: supplier.Value,
+            Notes: "Factura 501",
+            AveragePurchasePrice: true,
+            CompleteNow: false,
+            Items:
+            [
+                new SavePurchaseItemRequest(prodA, Quantity: 5m, BonusQuantity: 0m, ProrateBonusIntoCost: true, UnitCost: 14m, SalePrice: 18m),
+                new SavePurchaseItemRequest(prodB, Quantity: 5m, BonusQuantity: 0m, ProrateBonusIntoCost: true, UnitCost: 26m, SalePrice: 35m),
+            ]));
+
+        Assert.True(draftResult.IsSuccess);
+        Assert.Equal("#C00001", draftResult.Value.FolioDisplay);
+        Assert.Equal(PurchaseStatus.Draft, draftResult.Value.Status);
+        Assert.Equal(10m, (await getProductById.HandleAsync(prodA))!.CurrentStock);
+
+        // 2. Edit existing draft (change prodA qty to 10, replace/add prodC with 4 + 1 bonus prorated)
+        var editResult = await savePurchase.HandleAsync(new SavePurchaseRequest(
+            PurchaseId: draftResult.Value.PurchaseId,
+            SupplierId: supplier.Value,
+            Notes: "Factura 501-B",
+            AveragePurchasePrice: true,
+            CompleteNow: false,
+            Items:
+            [
+                new SavePurchaseItemRequest(prodA, Quantity: 10m, BonusQuantity: 0m, ProrateBonusIntoCost: true, UnitCost: 14m, SalePrice: 18m),
+                new SavePurchaseItemRequest(prodB, Quantity: 5m, BonusQuantity: 0m, ProrateBonusIntoCost: true, UnitCost: 26m, SalePrice: 35m),
+                new SavePurchaseItemRequest(prodC, Quantity: 4m, BonusQuantity: 1m, ProrateBonusIntoCost: true, UnitCost: 15m, SalePrice: 24m),
+            ]));
+
+        Assert.True(editResult.IsSuccess);
+        Assert.Equal("#C00001", editResult.Value.FolioDisplay);
+        // 10*14 + 5*26 + 4*15 = 140 + 130 + 60 = 330
+        Assert.Equal(330.00m, editResult.Value.Total);
+        Assert.Single(await getPurchases.GetDraftsAsync());
+        Assert.Empty(await getPurchases.GetCompletedAsync());
+
+        // 3. Complete draft ("Guardar y agregar stock")
+        var completeResult = await savePurchase.HandleAsync(new SavePurchaseRequest(
+            PurchaseId: draftResult.Value.PurchaseId,
+            SupplierId: supplier.Value,
+            Notes: "Factura 501-B",
+            AveragePurchasePrice: true,
+            CompleteNow: true,
+            Items:
+            [
+                new SavePurchaseItemRequest(prodA, Quantity: 10m, BonusQuantity: 0m, ProrateBonusIntoCost: true, UnitCost: 14m, SalePrice: 18m),
+                new SavePurchaseItemRequest(prodB, Quantity: 5m, BonusQuantity: 0m, ProrateBonusIntoCost: true, UnitCost: 26m, SalePrice: 35m),
+                new SavePurchaseItemRequest(prodC, Quantity: 4m, BonusQuantity: 1m, ProrateBonusIntoCost: true, UnitCost: 15m, SalePrice: 24m),
+            ]));
+
+        Assert.True(completeResult.IsSuccess);
+        Assert.Equal(PurchaseStatus.Completed, completeResult.Value.Status);
+        Assert.Empty(await getPurchases.GetDraftsAsync());
+        var completedSummary = Assert.Single(await getPurchases.GetCompletedAsync("501-B"));
+        Assert.Equal(3, completedSummary.ItemsCount);
+        Assert.Equal(20m, completedSummary.TotalUnitsReceived); // 10 + 5 + (4 + 1)
+        Assert.Equal(330.00m, completedSummary.Total);
+
+        var updatedA = await getProductById.HandleAsync(prodA);
+        var updatedB = await getProductById.HandleAsync(prodB);
+        var updatedC = await getProductById.HandleAsync(prodC);
+        Assert.Equal(20m, updatedA!.CurrentStock);
+        Assert.Equal(12.00m, updatedA.PurchasePrice);
+        Assert.Equal(3m, updatedB!.CurrentStock);
+        Assert.Equal(26.00m, updatedB.PurchasePrice);
+        Assert.Equal(5m, updatedC!.CurrentStock);
+        Assert.Equal(12.00m, updatedC.PurchasePrice);
+        Assert.Equal(24.00m, updatedC.SalePrice);
+
+        var detail = await getPurchases.GetDetailAsync(completeResult.Value.PurchaseId);
+        Assert.NotNull(detail);
+        Assert.Equal(12.00m, detail.Items.Single(i => i.ProductId == prodC).EffectiveUnitCost);
+        Assert.Equal(12.00m, detail.Items.Single(i => i.ProductId == prodA).AppliedPurchasePrice);
+    }
+
+    [Fact]
+    public async Task CompletePurchase_WhenDraftContainsSoftDeletedProduct_ShouldBlockAndKeepStockUntouched()
+    {
+        var activeProd = await CreateProductAsync("Producto Vivo", initialStock: 5m, purchasePrice: 10m, salePrice: 15m);
+        var deletedProd = await CreateProductAsync("Producto Eliminado", initialStock: 2m, purchasePrice: 10m, salePrice: 15m);
+
+        var savePurchase = _services.GetRequiredService<SavePurchaseHandler>();
+        var setActive = _services.GetRequiredService<SetProductActiveHandler>();
+        var getProductById = _services.GetRequiredService<GetProductByIdHandler>();
+
+        var draft = await savePurchase.HandleAsync(new SavePurchaseRequest(
+            PurchaseId: null,
+            SupplierId: null,
+            Notes: null,
+            AveragePurchasePrice: true,
+            CompleteNow: false,
+            Items:
+            [
+                new SavePurchaseItemRequest(activeProd, 5m, 0m, true, 10m, 15m),
+                new SavePurchaseItemRequest(deletedProd, 3m, 0m, true, 10m, 15m),
+            ]));
+        Assert.True(draft.IsSuccess);
+
+        // Soft-delete one product before completing
+        Assert.True((await setActive.HandleAsync(deletedProd, false)).IsSuccess);
+
+        var completeAttempt = await savePurchase.HandleAsync(new SavePurchaseRequest(
+            PurchaseId: draft.Value.PurchaseId,
+            SupplierId: null,
+            Notes: null,
+            AveragePurchasePrice: true,
+            CompleteNow: true,
+            Items:
+            [
+                new SavePurchaseItemRequest(activeProd, 5m, 0m, true, 10m, 15m),
+                new SavePurchaseItemRequest(deletedProd, 3m, 0m, true, 10m, 15m),
+            ]));
+
+        Assert.True(completeAttempt.IsFailure);
+        Assert.Equal("Purchase.InactiveProduct", completeAttempt.Error.Code);
+
+        // Neither product received stock
+        Assert.Equal(5m, (await getProductById.HandleAsync(activeProd))!.CurrentStock);
+        Assert.Equal(2m, (await getProductById.HandleAsync(deletedProd))!.CurrentStock);
+    }
+
+    [Fact]
+    public async Task DeleteDraft_ShouldRemoveDraftOnlyAndRejectCompletedPurchase()
+    {
+        var prod = await CreateProductAsync("Café", initialStock: 0m, purchasePrice: 50m, salePrice: 80m);
+        var savePurchase = _services.GetRequiredService<SavePurchaseHandler>();
+        var deleteDraft = _services.GetRequiredService<DeletePurchaseDraftHandler>();
+        var getPurchases = _services.GetRequiredService<GetPurchasesHandler>();
+
+        var draft = await savePurchase.HandleAsync(new SavePurchaseRequest(
+            null, null, null, true, CompleteNow: false,
+            [new SavePurchaseItemRequest(prod, 2m, 0m, true, 50m, 80m)]));
+        Assert.True(draft.IsSuccess);
+
+        Assert.True((await deleteDraft.HandleAsync(draft.Value.PurchaseId)).IsSuccess);
+        Assert.Empty(await getPurchases.GetDraftsAsync());
+
+        var completed = await savePurchase.HandleAsync(new SavePurchaseRequest(
+            null, null, null, true, CompleteNow: true,
+            [new SavePurchaseItemRequest(prod, 2m, 0m, true, 50m, 80m)]));
+        Assert.True(completed.IsSuccess);
+
+        var deleteCompleted = await deleteDraft.HandleAsync(completed.Value.PurchaseId);
+        Assert.True(deleteCompleted.IsFailure);
+        Assert.Equal("Purchase.CannotDeleteCompleted", deleteCompleted.Error.Code);
+    }
+}

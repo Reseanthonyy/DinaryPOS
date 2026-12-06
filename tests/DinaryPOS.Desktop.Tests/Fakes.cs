@@ -7,9 +7,13 @@ using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
 using DinaryPOS.Application.Features.Sales.PosCustomers;
 using DinaryPOS.Application.Features.SalesGroups.GetSalesGroups;
+using DinaryPOS.Application.Features.Purchases.GetPurchases;
+using DinaryPOS.Application.Features.Purchases.SavePurchase;
+using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
 using DinaryPOS.Desktop.Services;
 using DinaryPOS.Domain.Common;
 using DinaryPOS.Domain.Inventory;
+using DinaryPOS.Domain.Purchases;
 using DinaryPOS.Domain.Sales;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -238,7 +242,19 @@ internal sealed class FakeInventoryRepository : IInventoryRepository
     public bool ThrowOnUpdate { get; set; }
 
     public Task<IReadOnlyList<Product>> GetProductsAsync(ProductFilter filter, CancellationToken cancellationToken = default)
-        => Task.FromResult<IReadOnlyList<Product>>(Products.ToList());
+    {
+        IEnumerable<Product> query = Products;
+        if (filter.Status == ProductStatusFilter.ActiveOnly)
+        {
+            query = query.Where(p => p.IsActive);
+        }
+        else if (filter.Status == ProductStatusFilter.InactiveOnly)
+        {
+            query = query.Where(p => !p.IsActive);
+        }
+
+        return Task.FromResult<IReadOnlyList<Product>>(query.ToList());
+    }
 
     public Task<Product?> GetProductByIdAsync(Guid id, CancellationToken cancellationToken = default)
         => Task.FromResult(Products.FirstOrDefault(p => p.Id == id));
@@ -324,5 +340,126 @@ internal sealed class FakeSalesGroupRepository : ISalesGroupRepository
         DeletedIds.Add(id);
         Groups.RemoveAll(g => g.Id == id);
         return Task.CompletedTask;
+    }
+}
+
+internal sealed class FakeSupplierRepository : ISupplierRepository
+{
+    public List<SupplierListItemDto> Suppliers { get; } = [];
+
+    public Task<IReadOnlyList<SupplierListItemDto>> GetListAsync(SupplierFilter filter, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<SupplierListItemDto>>(Suppliers.ToList());
+
+    public Task<Supplier?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+        => Task.FromResult<Supplier?>(null);
+
+    public Task<bool> NameExistsAsync(string name, Guid? excludeSupplierId = null, CancellationToken cancellationToken = default)
+        => Task.FromResult(false);
+
+    public Task AddAsync(Supplier supplier, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task UpdateAsync(Supplier supplier, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+}
+
+internal sealed class FakePurchaseRepository : IPurchaseRepository
+{
+    private long _nextFolio = 1;
+
+    public List<PurchaseDetailDto> Stored { get; } = [];
+
+    public SavePurchaseRequest? LastSaveRequest { get; private set; }
+
+    public Task<IReadOnlyList<PurchaseSummaryDto>> GetPurchasesAsync(
+        PurchaseStatus status,
+        string? searchText = null,
+        CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<PurchaseSummaryDto> list = Stored
+            .Where(p => p.Status == status)
+            .Select(p => new PurchaseSummaryDto(
+                p.Id,
+                p.Folio,
+                p.FolioDisplay,
+                p.Status,
+                p.CreatedAtUtc,
+                p.UpdatedAtUtc,
+                p.CompletedAtUtc,
+                p.SupplierId,
+                p.SupplierName,
+                p.Notes,
+                p.AveragePurchasePrice,
+                p.Items.Count,
+                p.Items.Sum(i => i.TotalReceivedQuantity),
+                p.Total))
+            .ToList();
+        return Task.FromResult(list);
+    }
+
+    public Task<PurchaseDetailDto?> GetPurchaseDetailAsync(Guid purchaseId, CancellationToken cancellationToken = default)
+        => Task.FromResult(Stored.FirstOrDefault(p => p.Id == purchaseId));
+
+    public Task<Result<SavedPurchaseDto>> SavePurchaseAsync(
+        SavePurchaseRequest request,
+        DateTimeOffset utcNow,
+        CancellationToken cancellationToken = default)
+    {
+        LastSaveRequest = request;
+        var folio = _nextFolio++;
+        var folioDisplay = $"#C{folio:D5}";
+        var status = request.CompleteNow ? PurchaseStatus.Completed : PurchaseStatus.Draft;
+        var items = request.Items.Select(i =>
+        {
+            var amounts = PurchasePricingCalculator.CalculateLine(
+                i.Quantity, i.BonusQuantity, i.UnitCost, i.ProrateBonusIntoCost, i.SalePrice);
+            return new PurchaseDetailItemDto(
+                Guid.CreateVersion7(),
+                i.ProductId,
+                "Producto",
+                null,
+                "pz",
+                amounts.NormalizedQuantity,
+                amounts.NormalizedBonusQuantity,
+                amounts.TotalReceivedQuantity,
+                i.ProrateBonusIntoCost,
+                amounts.NormalizedUnitCost,
+                amounts.EffectiveUnitCost,
+                amounts.NormalizedSalePrice,
+                amounts.Subtotal,
+                null,
+                null,
+                amounts.EffectiveUnitCost,
+                true);
+        }).ToList();
+
+        var total = PurchasePricingCalculator.RoundCurrency(items.Sum(i => i.Subtotal));
+        var id = request.PurchaseId ?? Guid.CreateVersion7();
+        Stored.RemoveAll(p => p.Id == id);
+        Stored.Add(new PurchaseDetailDto(
+            id,
+            folio,
+            folioDisplay,
+            status,
+            utcNow,
+            utcNow,
+            request.CompleteNow ? utcNow : null,
+            request.SupplierId,
+            null,
+            request.Notes,
+            request.AveragePurchasePrice,
+            total,
+            items));
+
+        return Task.FromResult(Result.Success(new SavedPurchaseDto(id, folio, folioDisplay, status, total)));
+    }
+
+    public Task<Result> DeleteDraftAsync(Guid purchaseId, CancellationToken cancellationToken = default)
+    {
+        Stored.RemoveAll(p => p.Id == purchaseId && p.Status == PurchaseStatus.Draft);
+        return Task.FromResult(Result.Success());
     }
 }

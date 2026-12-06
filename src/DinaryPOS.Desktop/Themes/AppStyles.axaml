@@ -337,6 +337,12 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
 
+    <Style Selector="TextBox.fluent-input.modified">
+        <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentForegroundBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
     <Style Selector="ComboBox.fluent-input">
         <Setter Property="CornerRadius" Value="4" />
         <Setter Property="MinHeight" Value="34" />

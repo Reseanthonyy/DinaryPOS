@@ -1,0 +1,215 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using DinaryPOS.Application.Features.Purchases.GetPurchases;
+using DinaryPOS.Desktop.Common;
+using DinaryPOS.Domain.Purchases;
+
+namespace DinaryPOS.Desktop.Features.Purchases;
+
+public sealed partial class CompletedPurchasesViewModel : PageViewModelBase
+{
+    private readonly GetPurchasesHandler _getPurchases;
+    private int _loadVersion;
+
+    [ObservableProperty]
+    private string _searchText = string.Empty;
+
+    [ObservableProperty]
+    private bool _isLoading;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDetailOpen))]
+    private PurchaseDetailModalViewModel? _selectedDetail;
+
+    public CompletedPurchasesViewModel(GetPurchasesHandler getPurchases)
+    {
+        _getPurchases = getPurchases;
+    }
+
+    public override string ModuleKey => "purchases-completed";
+
+    public override string Title => "Compras realizadas";
+
+    public override string Subtitle => "Historial de compras concluidas e ingresadas al inventario.";
+
+    public override string IconData => AppIcons.CheckCircle;
+
+    public override string StatusLabel => "Activo";
+
+    public ObservableCollection<CompletedPurchaseRowViewModel> Purchases { get; } = [];
+
+    public bool HasPurchases => Purchases.Count > 0;
+
+    public bool IsEmpty => !IsLoading && Purchases.Count == 0;
+
+    public bool IsDetailOpen => SelectedDetail is not null;
+
+    public override void OnNavigatedTo()
+    {
+        _ = LoadAsync();
+    }
+
+    partial void OnSearchTextChanged(string value) => _ = DebouncedLoadAsync();
+
+    partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(IsEmpty));
+
+    public async Task LoadAsync()
+    {
+        var version = ++_loadVersion;
+        IsLoading = true;
+        try
+        {
+            var items = await _getPurchases.GetCompletedAsync(SearchText);
+            if (version != _loadVersion)
+            {
+                return;
+            }
+
+            Purchases.Clear();
+            foreach (var item in items)
+            {
+                Purchases.Add(new CompletedPurchaseRowViewModel(item, OpenDetailAsync));
+            }
+
+            OnPropertyChanged(nameof(HasPurchases));
+            OnPropertyChanged(nameof(IsEmpty));
+        }
+        finally
+        {
+            if (version == _loadVersion)
+            {
+                IsLoading = false;
+            }
+        }
+    }
+
+    private async Task DebouncedLoadAsync()
+    {
+        var version = ++_loadVersion;
+        await Task.Delay(200);
+        if (version != _loadVersion)
+        {
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task OpenDetailAsync(Guid purchaseId)
+    {
+        var detail = await _getPurchases.GetDetailAsync(purchaseId);
+        if (detail is not null)
+        {
+            SelectedDetail = new PurchaseDetailModalViewModel(detail);
+        }
+    }
+
+    [RelayCommand]
+    private void CloseDetail() => SelectedDetail = null;
+}
+
+public sealed class CompletedPurchaseRowViewModel
+{
+    public CompletedPurchaseRowViewModel(PurchaseSummaryDto dto, Func<Guid, Task> onViewDetail)
+    {
+        Dto = dto;
+        ViewDetailCommand = new AsyncRelayCommand(() => onViewDetail(Dto.Id));
+    }
+
+    public PurchaseSummaryDto Dto { get; }
+
+    public string FolioDisplay => Dto.FolioDisplay;
+
+    public string DateDisplay => (Dto.CompletedAtUtc ?? Dto.UpdatedAtUtc)
+        .ToLocalTime()
+        .ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+
+    public string SupplierDisplay => string.IsNullOrWhiteSpace(Dto.SupplierName)
+        ? "Sin proveedor"
+        : Dto.SupplierName;
+
+    public string ItemsDisplay => Dto.ItemsCount == 1
+        ? $"1 prod. ({Dto.TotalUnitsReceived.ToString("0.####", CultureInfo.InvariantCulture)} u.)"
+        : $"{Dto.ItemsCount} prod. ({Dto.TotalUnitsReceived.ToString("0.####", CultureInfo.InvariantCulture)} u.)";
+
+    public string TotalText => $"${Dto.Total.ToString("N2", CultureInfo.InvariantCulture)}";
+
+    public IRelayCommand ViewDetailCommand { get; }
+}
+
+public sealed class PurchaseDetailModalViewModel
+{
+    public PurchaseDetailModalViewModel(PurchaseDetailDto dto)
+    {
+        Dto = dto;
+        Items = dto.Items.Select(i => new PurchaseDetailLineViewModel(i)).ToList();
+    }
+
+    public PurchaseDetailDto Dto { get; }
+
+    public bool IsDraft => Dto.Status == PurchaseStatus.Draft;
+
+    public string Title => IsDraft ? $"Borrador {Dto.FolioDisplay}" : $"Compra {Dto.FolioDisplay}";
+
+    public string DateTimeDisplay => (Dto.CompletedAtUtc ?? Dto.UpdatedAtUtc)
+        .ToLocalTime()
+        .ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
+
+    public string SupplierDisplay => string.IsNullOrWhiteSpace(Dto.SupplierName)
+        ? "Sin proveedor"
+        : Dto.SupplierName;
+
+    public bool HasNotes => !string.IsNullOrWhiteSpace(Dto.Notes);
+
+    public string? Notes => Dto.Notes;
+
+    public bool AveragePurchasePrice => Dto.AveragePurchasePrice;
+
+    public string AverageBadgeText => Dto.AveragePurchasePrice
+        ? "Precio de compra promediado"
+        : "Costo directo aplicado";
+
+    public string TotalText => $"${Dto.Total.ToString("N2", CultureInfo.InvariantCulture)}";
+
+    public IReadOnlyList<PurchaseDetailLineViewModel> Items { get; }
+}
+
+public sealed class PurchaseDetailLineViewModel
+{
+    public PurchaseDetailLineViewModel(PurchaseDetailItemDto dto)
+    {
+        ProductName = dto.ProductName;
+        QuantityText = $"{dto.Quantity.ToString("0.####", CultureInfo.InvariantCulture)} {dto.UnitSymbol}";
+        HasBonus = dto.BonusQuantity > 0m;
+        BonusText = dto.BonusQuantity > 0m
+            ? $"+{dto.BonusQuantity.ToString("0.####", CultureInfo.InvariantCulture)} reg.{(dto.ProrateBonusIntoCost ? " (prorr.)" : string.Empty)}"
+            : null;
+        UnitCostText = $"${dto.UnitCost.ToString("N2", CultureInfo.InvariantCulture)}";
+        EffectiveCostText = $"${dto.EffectiveUnitCost.ToString("N2", CultureInfo.InvariantCulture)}";
+        AppliedCostText = dto.AppliedPurchasePrice.HasValue
+            ? $"${dto.AppliedPurchasePrice.Value.ToString("N2", CultureInfo.InvariantCulture)}"
+            : EffectiveCostText;
+        SalePriceText = $"${dto.SalePrice.ToString("N2", CultureInfo.InvariantCulture)}";
+        SubtotalText = $"${dto.Subtotal.ToString("N2", CultureInfo.InvariantCulture)}";
+    }
+
+    public string ProductName { get; }
+
+    public string QuantityText { get; }
+
+    public bool HasBonus { get; }
+
+    public string? BonusText { get; }
+
+    public string UnitCostText { get; }
+
+    public string EffectiveCostText { get; }
+
+    public string AppliedCostText { get; }
+
+    public string SalePriceText { get; }
+
+    public string SubtotalText { get; }
+}

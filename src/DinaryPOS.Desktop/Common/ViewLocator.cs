@@ -5,11 +5,11 @@ using DinaryPOS.Desktop.Features.Categories;
 using DinaryPOS.Desktop.Features.Dashboard;
 using DinaryPOS.Desktop.Features.Inventory;
 using DinaryPOS.Desktop.Features.Pos;
+using DinaryPOS.Desktop.Features.Purchases;
 using DinaryPOS.Desktop.Features.Reports;
 using DinaryPOS.Desktop.Features.SalesGroups;
 using DinaryPOS.Desktop.Features.Settings;
 using DinaryPOS.Desktop.Features.Suppliers;
-using DinaryPOS.Desktop.Features.Tools;
 
 namespace DinaryPOS.Desktop.Common;
 
@@ -34,7 +34,10 @@ public sealed class ViewLocator : IDataTemplate
         [typeof(SalesByCustomerReportViewModel)] = () => new ReportsView(),
         [typeof(ProfitByProductReportViewModel)] = () => new ReportsView(),
         [typeof(ProfitByCustomerReportViewModel)] = () => new ReportsView(),
-        [typeof(ToolsViewModel)] = () => new ToolsView(),
+        [typeof(PurchasesHubViewModel)] = () => new PurchasesHubView(),
+        [typeof(PurchaseDraftsViewModel)] = () => new PurchaseDraftsView(),
+        [typeof(PurchaseCreateViewModel)] = () => new PurchaseCreateView(),
+        [typeof(CompletedPurchasesViewModel)] = () => new CompletedPurchasesView(),
         [typeof(SettingsViewModel)] = () => new SettingsView(),
     };
 

@@ -31,3 +31,13 @@ Documento vivo con las decisiones de negocio confirmadas por el dueño del produ
   - `Hoy` respeta la medianoche en hora local (aunque en UTC ya sea el día siguiente).
   - `Últimos 7 días` incluye hoy más los 6 días calendario anteriores.
   - Un rango personalizado invertido (`Desde > Hasta`) simplemente devuelve 0 resultados y resumen en `$0.00`.
+
+## Compras y Abastecimiento
+
+- **Borradores vs. compras concluidas:**
+  - `Guardar compra` guarda o actualiza un borrador (`Draft`) sin modificar stock ni precios del catálogo; los borradores se pueden editar o eliminar en cualquier momento.
+  - `Guardar y agregar stock` concluye la compra (`Completed`), suma inventario, actualiza costos/precios de venta y la mueve a **Compras realizadas** (solo historial de consulta, sin cancelación).
+- **Proveedor opcional y filtro independiente:** Cada compra puede asociarse opcionalmente a un proveedor (cabecera `#C00001` + nota/referencia opcional). El checkbox *"Solo productos de este proveedor"* filtra la tabla de captura sin borrar cantidades ya capturadas de otros productos.
+- **Regalos / bonificaciones y costo efectivo:** En cada partida se pueden registrar piezas de regalo (`BonusQuantity >= 0`). Al stock entra `Cantidad + Regalo`, el subtotal cobra solo `Cantidad × P. Compra`, y si *"Prorratear costo con piezas de regalo"* está activo, el costo unitario efectivo se calcula como `Subtotal / (Cantidad + Regalo)` (permite `P. Compra = $0.00`).
+- **Promediar precio compra (activado por defecto):** Si el stock previo es `> 0` y el producto ya tenía costo registrado, calcula el promedio ponderado `((stock_previo × costo_anterior) + (cant_recibida × costo_efectivo)) / (stock_previo + cant_recibida)`. Si el stock previo es `<= 0`, no tenía costo previo o la opción está desactivada, aplica directo el costo efectivo de la compra.
+- **Productos eliminados (*soft delete*):** Si un producto guardado en un borrador fue eliminado del catálogo, al intentar dar clic en `Guardar y agregar stock` debe bloquearse e indicar qué producto quitar antes de concluir.

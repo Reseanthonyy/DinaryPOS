@@ -134,6 +134,43 @@ public sealed class Product : AuditableEntity
         MarkUpdated(utcNow);
     }
 
+    public Result ApplyPurchaseReceipt(
+        decimal receivedQuantity,
+        decimal newPurchasePrice,
+        decimal newSalePrice,
+        DateTimeOffset utcNow)
+    {
+        if (receivedQuantity <= 0m)
+        {
+            return Result.Failure(
+                DomainError.Validation(
+                    "Product.InvalidPurchaseQuantity",
+                    "La cantidad recibida en la compra debe ser mayor a cero."));
+        }
+
+        if (newPurchasePrice < 0m)
+        {
+            return Result.Failure(
+                DomainError.Validation(
+                    "Product.InvalidPurchasePrice",
+                    "El precio de compra no puede ser negativo."));
+        }
+
+        if (newSalePrice < 0m)
+        {
+            return Result.Failure(
+                DomainError.Validation(
+                    "Product.InvalidSalePrice",
+                    "El precio de venta no puede ser negativo."));
+        }
+
+        CurrentStock = Math.Round(CurrentStock + receivedQuantity, 4, MidpointRounding.AwayFromZero);
+        PurchasePrice = RoundCurrency(newPurchasePrice);
+        SalePrice = RoundCurrency(newSalePrice);
+        MarkUpdated(utcNow);
+        return Result.Success();
+    }
+
     public void SetImagePath(string? relativeImagePath, DateTimeOffset utcNow)
     {
         ImagePath = NormalizeOptional(relativeImagePath);

@@ -1,4 +1,5 @@
 using DinaryPOS.Domain.Inventory;
+using DinaryPOS.Domain.Purchases;
 using DinaryPOS.Domain.Sales;
 using Microsoft.EntityFrameworkCore;
 
@@ -28,6 +29,10 @@ public sealed class DinaryPosDbContext : DbContext
     public DbSet<SaleItem> SaleItems => Set<SaleItem>();
 
     public DbSet<Customer> Customers => Set<Customer>();
+
+    public DbSet<Purchase> Purchases => Set<Purchase>();
+
+    public DbSet<PurchaseItem> PurchaseItems => Set<PurchaseItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

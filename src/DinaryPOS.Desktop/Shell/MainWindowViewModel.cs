@@ -6,10 +6,10 @@ using DinaryPOS.Desktop.Features.CashRegister;
 using DinaryPOS.Desktop.Features.Dashboard;
 using DinaryPOS.Desktop.Features.Inventory;
 using DinaryPOS.Desktop.Features.Pos;
+using DinaryPOS.Desktop.Features.Purchases;
 using DinaryPOS.Desktop.Features.Reports;
 using DinaryPOS.Desktop.Features.Settings;
 using DinaryPOS.Desktop.Features.Suppliers;
-using DinaryPOS.Desktop.Features.Tools;
 using DinaryPOS.Desktop.Navigation;
 using DinaryPOS.Desktop.Services;
 
@@ -102,9 +102,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 [
                     new NavigationItem
                     {
-                        ModuleKey = "tools",
-                        Label = "Respaldos y Utilidades",
-                        TargetViewModelType = typeof(ToolsViewModel),
+                        ModuleKey = "purchases",
+                        Label = "Compras",
+                        TargetViewModelType = typeof(PurchasesHubViewModel),
                         OnSelected = HandleNavigationItemClick,
                     },
                 ],
