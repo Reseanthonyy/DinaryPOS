@@ -11,6 +11,7 @@
         Height="800"
         MinWidth="960"
         MinHeight="640"
+        WindowState="Maximized"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource AppBackgroundBrush}">
 

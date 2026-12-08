@@ -1,6 +1,7 @@
 using DinaryPOS.Application.Features.Categories.DeleteCategory;
 using DinaryPOS.Application.Features.Categories.GetCategories;
 using DinaryPOS.Application.Features.Categories.SaveCategory;
+using DinaryPOS.Application.Features.Dashboard.GetDashboardSummary;
 using DinaryPOS.Application.Features.Expenses.DeleteExpense;
 using DinaryPOS.Application.Features.Expenses.DeleteExpenseCategory;
 using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
@@ -101,6 +102,9 @@ public static class DependencyInjection
         services.AddTransient<GetShrinkagesHandler>();
         services.AddTransient<SaveShrinkageHandler>();
         services.AddTransient<DeleteShrinkageDraftHandler>();
+
+        // Dashboard
+        services.AddTransient<GetDashboardSummaryHandler>();
 
         return services;
     }

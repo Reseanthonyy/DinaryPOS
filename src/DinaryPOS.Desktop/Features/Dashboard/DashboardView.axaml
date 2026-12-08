@@ -1,8 +1,552 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:controls="using:DinaryPOS.Desktop.Controls"
+             xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
              xmlns:vm="using:DinaryPOS.Desktop.Features.Dashboard"
              x:Class="DinaryPOS.Desktop.Features.Dashboard.DashboardView"
              x:DataType="vm:DashboardViewModel">
-  <controls:ModulePlaceholderView />
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto"
+                HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="24,18" Spacing="14">
+
+      <!-- Period Selector & Refresh Bar -->
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Button Classes="filter-chip"
+                  Classes.active="{Binding IsTodaySelected}"
+                  Command="{Binding SelectPeriodCommand}"
+                  CommandParameter="today"
+                  Content="Hoy" />
+          <Button Classes="filter-chip"
+                  Classes.active="{Binding IsWeekSelected}"
+                  Command="{Binding SelectPeriodCommand}"
+                  CommandParameter="week"
+                  Content="7 días" />
+          <Button Classes="filter-chip"
+                  Classes.active="{Binding IsMonthSelected}"
+                  Command="{Binding SelectPeriodCommand}"
+                  CommandParameter="month"
+                  Content="Este mes" />
+        </StackPanel>
+
+        <TextBlock Grid.Column="1"
+                   Text="{Binding PeriodRangeLabel}"
+                   FontSize="12.5"
+                   Foreground="{DynamicResource TextMutedBrush}"
+                   VerticalAlignment="Center"
+                   Margin="14,0,0,0" />
+
+        <Button Grid.Column="2"
+                Classes="secondary"
+                Height="34"
+                Command="{Binding RefreshCommand}"
+                IsEnabled="{Binding !IsLoading}"
+                Content="Actualizar" />
+      </Grid>
+
+      <!-- Error Banner -->
+      <Border IsVisible="{Binding HasError}"
+              CornerRadius="6"
+              Padding="12,10"
+              Background="{DynamicResource DangerSoftBrush}"
+              BorderBrush="{DynamicResource DangerTextBrush}"
+              BorderThickness="1">
+        <TextBlock Text="{Binding ErrorMessage}"
+                   FontSize="12.5"
+                   Foreground="{DynamicResource DangerTextBrush}"
+                   TextWrapping="Wrap" />
+      </Border>
+
+      <!-- Top 4 KPI Cards -->
+      <Grid ColumnDefinitions="*,12,*,12,*,12,*">
+        <!-- KPI 1: Sales -->
+        <Border Grid.Column="0" Classes="card" Padding="16,14">
+          <StackPanel Spacing="6">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Grid.Column="0"
+                         Text="Ventas del periodo"
+                         FontSize="12"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextMutedBrush}"
+                         VerticalAlignment="Center" />
+              <Button Grid.Column="1"
+                      Classes="subtle-btn"
+                      Padding="6,2"
+                      MinHeight="24"
+                      FontSize="12"
+                      Content="Ver ventas"
+                      Command="{Binding NavigateToSalesReportCommand}" />
+            </Grid>
+
+            <TextBlock Classes="numeric"
+                       Text="{Binding SalesTotalText}"
+                       FontSize="22"
+                       FontWeight="Bold"
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
+
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Border IsVisible="{Binding HasSalesTrend}"
+                      CornerRadius="4"
+                      Padding="6,2"
+                      Background="{DynamicResource SurfaceMutedBrush}">
+                <Panel>
+                  <TextBlock IsVisible="{Binding IsSalesTrendPositive}"
+                             Classes="numeric"
+                             Text="{Binding SalesTrendText}"
+                             FontSize="11.5"
+                             FontWeight="SemiBold"
+                             Foreground="{DynamicResource StatusOkForegroundBrush}" />
+                  <TextBlock IsVisible="{Binding IsSalesTrendNegative}"
+                             Classes="numeric"
+                             Text="{Binding SalesTrendText}"
+                             FontSize="11.5"
+                             FontWeight="SemiBold"
+                             Foreground="{DynamicResource DangerTextBrush}" />
+                </Panel>
+              </Border>
+              <TextBlock Classes="numeric"
+                         Text="{Binding SalesSubtext}"
+                         FontSize="12"
+                         Foreground="{DynamicResource TextSecondaryBrush}"
+                         TextTrimming="CharacterEllipsis"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- KPI 2: Gross Margin % -->
+        <Border Grid.Column="2" Classes="card" Padding="16,14">
+          <StackPanel Spacing="6">
+            <TextBlock Text="Rentabilidad bruta"
+                       FontSize="12"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextMutedBrush}" />
+
+            <TextBlock Classes="numeric"
+                       Text="{Binding GrossMarginPercentText}"
+                       FontSize="22"
+                       FontWeight="Bold"
+                       Foreground="{DynamicResource AccentForegroundBrush}" />
+
+            <StackPanel Spacing="2">
+              <TextBlock Classes="numeric"
+                         Text="{Binding GrossProfitSubtext}"
+                         FontSize="12"
+                         Foreground="{DynamicResource TextSecondaryBrush}"
+                         TextTrimming="CharacterEllipsis" />
+              <TextBlock IsVisible="{Binding HasMarginWarning}"
+                         Text="{Binding MarginCostWarningText}"
+                         FontSize="11.5"
+                         Foreground="{DynamicResource WarningTextBrush}"
+                         TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- KPI 3: Expenses -->
+        <Border Grid.Column="4" Classes="card" Padding="16,14">
+          <StackPanel Spacing="6">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Grid.Column="0"
+                         Text="Gastos del periodo"
+                         FontSize="12"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextMutedBrush}"
+                         VerticalAlignment="Center" />
+              <Button Grid.Column="1"
+                      Classes="subtle-btn"
+                      Padding="6,2"
+                      MinHeight="24"
+                      FontSize="12"
+                      Content="Ver gastos"
+                      Command="{Binding NavigateToExpensesCommand}" />
+            </Grid>
+
+            <TextBlock Classes="numeric"
+                       Text="{Binding ExpensesTotalText}"
+                       FontSize="22"
+                       FontWeight="Bold"
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
+
+            <TextBlock Classes="numeric"
+                       Text="{Binding ExpensesSubtext}"
+                       FontSize="12"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
+                       TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Border>
+
+        <!-- KPI 4: Inventory Value -->
+        <Border Grid.Column="6" Classes="card" Padding="16,14">
+          <StackPanel Spacing="6">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Grid.Column="0"
+                         Text="Valor del inventario"
+                         FontSize="12"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextMutedBrush}"
+                         VerticalAlignment="Center" />
+              <Button Grid.Column="1"
+                      Classes="subtle-btn"
+                      Padding="6,2"
+                      MinHeight="24"
+                      FontSize="12"
+                      Content="Ver catálogo"
+                      Command="{Binding NavigateToInventoryCommand}" />
+            </Grid>
+
+            <TextBlock Classes="numeric"
+                       Text="{Binding InventoryValueText}"
+                       FontSize="22"
+                       FontWeight="Bold"
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
+
+            <TextBlock Classes="numeric"
+                       Text="{Binding InventorySubtext}"
+                       FontSize="12"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
+                       TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- Main Cash Flow Line Chart: Ventas vs. Compras -->
+      <Border Classes="card" Padding="18,16">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="0" Spacing="2">
+              <TextBlock Classes="subtitle" Text="Ventas vs. Compras" />
+              <TextBlock Classes="numeric"
+                         Text="{Binding PeriodPurchasesText}"
+                         FontSize="12"
+                         Foreground="{DynamicResource TextMutedBrush}" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="16"
+                        VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Border Width="10"
+                        Height="10"
+                        CornerRadius="4"
+                        Background="{DynamicResource AccentForegroundBrush}" />
+                <TextBlock Text="Ventas"
+                           FontSize="12"
+                           FontWeight="Medium"
+                           Foreground="{DynamicResource TextSecondaryBrush}" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Border Width="10"
+                        Height="10"
+                        CornerRadius="4"
+                        Background="{DynamicResource WarningTextBrush}" />
+                <TextBlock Text="Compras"
+                           FontSize="12"
+                           FontWeight="Medium"
+                           Foreground="{DynamicResource TextSecondaryBrush}" />
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+
+          <Grid Height="245">
+            <lvc:CartesianChart Series="{Binding CashFlowSeries}"
+                                XAxes="{Binding XAxes}"
+                                YAxes="{Binding YAxes}"
+                                LegendPosition="Hidden"
+                                TooltipPosition="Top"
+                                TooltipBackgroundPaint="{Binding ChartTooltipBackgroundPaint}"
+                                TooltipTextPaint="{Binding ChartTooltipTextPaint}" />
+
+            <Border IsVisible="{Binding !HasChartActivity}"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    CornerRadius="6"
+                    Padding="14,8"
+                    Background="{DynamicResource SurfaceMutedBrush}"
+                    IsHitTestVisible="False">
+              <TextBlock Text="Sin ventas ni compras registradas en este periodo."
+                         FontSize="12.5"
+                         Foreground="{DynamicResource TextMutedBrush}" />
+            </Border>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Bottom Row: 2 Actionable BI Panels -->
+      <Grid ColumnDefinitions="1.1*,12,0.9*">
+
+        <!-- Left Panel: Low Stock Prioritized by Rotation -->
+        <Border Grid.Column="0" Classes="card" ClipToBounds="True">
+          <DockPanel LastChildFill="True">
+            <Border DockPanel.Dock="Top"
+                    Padding="16,12"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                    BorderThickness="0,0,0,1">
+              <Grid ColumnDefinitions="*,Auto,Auto">
+                <StackPanel Grid.Column="0" Spacing="1">
+                  <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock Classes="subtitle" Text="Productos en desabasto" />
+                    <Border CornerRadius="4"
+                            Padding="7,2"
+                            Background="{DynamicResource SurfaceMutedBrush}">
+                      <TextBlock Classes="numeric"
+                                 Text="{Binding LowStockBadgeText}"
+                                 FontSize="11.5"
+                                 FontWeight="SemiBold"
+                                 Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </Border>
+                  </StackPanel>
+                  <TextBlock Text="Priorizados por unidades vendidas en los últimos 30 días"
+                             FontSize="12"
+                             Foreground="{DynamicResource TextMutedBrush}" />
+                </StackPanel>
+
+                <Button Grid.Column="1"
+                        Classes="subtle-btn"
+                        MinHeight="30"
+                        Padding="8,4"
+                        Margin="8,0,4,0"
+                        FontSize="12"
+                        Content="Ver catálogo"
+                        Command="{Binding NavigateToInventoryCommand}" />
+
+                <Button Grid.Column="2"
+                        Classes="primary"
+                        Height="30"
+                        Padding="10,4"
+                        FontSize="12"
+                        Content="Ir a compras"
+                        Command="{Binding NavigateToPurchasesCommand}" />
+              </Grid>
+            </Border>
+
+            <Grid>
+              <!-- Empty State -->
+              <StackPanel IsVisible="{Binding !HasLowStockItems}"
+                          Margin="24,36"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"
+                          Spacing="4">
+                <TextBlock Text="Sin alertas de desabasto"
+                           FontSize="14"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource StatusOkForegroundBrush}"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           HorizontalAlignment="Center" />
+                <TextBlock Text="Todos tus productos activos están por encima de su stock mínimo."
+                           FontSize="12"
+                           Foreground="{DynamicResource TextMutedBrush}"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           HorizontalAlignment="Center" />
+              </StackPanel>
+
+              <!-- Low Stock List -->
+              <DockPanel LastChildFill="True" IsVisible="{Binding HasLowStockItems}">
+              <Border DockPanel.Dock="Top"
+                      Background="{DynamicResource SurfaceMutedBrush}"
+                      BorderBrush="{DynamicResource BorderSubtleBrush}"
+                      BorderThickness="0,0,0,1"
+                      Padding="14,9">
+                <Grid ColumnDefinitions="*,78,70,76,84">
+                  <TextBlock Grid.Column="0" Classes="table-header" Text="Producto" />
+                  <TextBlock Grid.Column="1" Classes="table-header" Text="Exist." TextAlignment="Right" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="2" Classes="table-header" Text="Mín." TextAlignment="Right" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="3" Classes="table-header" Text="30 días" TextAlignment="Right" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="4" Classes="table-header" Text="Estado" TextAlignment="Right" />
+                </Grid>
+              </Border>
+
+              <ItemsControl ItemsSource="{Binding LowStockItems}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:DashboardLowStockRowViewModel">
+                    <Border Classes="table-row" Padding="14,8">
+                      <Grid ColumnDefinitions="*,78,70,76,84">
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0" Spacing="1">
+                          <TextBlock Text="{Binding Name}"
+                                     FontSize="12.5"
+                                     FontWeight="Medium"
+                                     Foreground="{DynamicResource TextPrimaryBrush}"
+                                     TextTrimming="CharacterEllipsis" />
+                          <TextBlock Text="{Binding SupplierDisplay}"
+                                     FontSize="11.5"
+                                     Foreground="{DynamicResource TextMutedBrush}"
+                                     TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+
+                        <TextBlock Grid.Column="1"
+                                   Classes="numeric"
+                                   Text="{Binding StockDisplay}"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   TextAlignment="Right"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0" />
+
+                        <TextBlock Grid.Column="2"
+                                   Classes="numeric"
+                                   Text="{Binding MinStockDisplay}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   TextAlignment="Right"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0" />
+
+                        <TextBlock Grid.Column="3"
+                                   Classes="numeric"
+                                   Text="{Binding RotationDisplay}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   TextAlignment="Right"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0" />
+
+                        <Panel Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Center">
+                          <Border IsVisible="{Binding IsOutOfStock}"
+                                  CornerRadius="4"
+                                  Padding="6,2"
+                                  Background="{DynamicResource DangerSoftBrush}">
+                            <TextBlock Text="{Binding StatusBadgeText}"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource DangerTextBrush}" />
+                          </Border>
+                          <Border IsVisible="{Binding !IsOutOfStock}"
+                                  CornerRadius="4"
+                                  Padding="6,2"
+                                  Background="{DynamicResource WarningSoftBrush}">
+                            <TextBlock Text="{Binding StatusBadgeText}"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource WarningTextBrush}" />
+                          </Border>
+                        </Panel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              </DockPanel>
+            </Grid>
+          </DockPanel>
+        </Border>
+
+        <!-- Right Panel: Top Products of Selected Period -->
+        <Border Grid.Column="2" Classes="card" ClipToBounds="True">
+          <DockPanel LastChildFill="True">
+            <Border DockPanel.Dock="Top"
+                    Padding="16,12"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                    BorderThickness="0,0,0,1">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Grid.Column="0" Spacing="1">
+                  <TextBlock Classes="subtitle" Text="Top productos del periodo" />
+                  <TextBlock Text="Ordenados por importe vendido neto"
+                             FontSize="12"
+                             Foreground="{DynamicResource TextMutedBrush}" />
+                </StackPanel>
+
+                <Button Grid.Column="1"
+                        Classes="subtle-btn"
+                        MinHeight="30"
+                        Padding="8,4"
+                        FontSize="12"
+                        Content="Ver reporte"
+                        Command="{Binding NavigateToSalesReportCommand}" />
+              </Grid>
+            </Border>
+
+            <Grid>
+              <!-- Empty State -->
+              <StackPanel IsVisible="{Binding !HasTopProducts}"
+                          Margin="24,36"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"
+                          Spacing="4">
+                <TextBlock Text="Aún no hay ventas en este periodo"
+                           FontSize="14"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextPrimaryBrush}"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           HorizontalAlignment="Center" />
+                <TextBlock Text="Los productos más vendidos aparecerán aquí conforme registres cobros."
+                           FontSize="12"
+                           Foreground="{DynamicResource TextMutedBrush}"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           HorizontalAlignment="Center" />
+              </StackPanel>
+
+              <!-- Top Products Table -->
+              <DockPanel LastChildFill="True" IsVisible="{Binding HasTopProducts}">
+              <Border DockPanel.Dock="Top"
+                      Background="{DynamicResource SurfaceMutedBrush}"
+                      BorderBrush="{DynamicResource BorderSubtleBrush}"
+                      BorderThickness="0,0,0,1"
+                      Padding="14,9">
+                <Grid ColumnDefinitions="*,74,88,88">
+                  <TextBlock Grid.Column="0" Classes="table-header" Text="Producto" />
+                  <TextBlock Grid.Column="1" Classes="table-header" Text="Cant." TextAlignment="Right" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="2" Classes="table-header" Text="Ventas" TextAlignment="Right" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="3" Classes="table-header" Text="Utilidad" TextAlignment="Right" />
+                </Grid>
+              </Border>
+
+              <ItemsControl ItemsSource="{Binding TopProducts}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:DashboardTopProductRowViewModel">
+                    <Border Classes="table-row" Padding="14,8">
+                      <Grid ColumnDefinitions="*,74,88,88">
+                        <TextBlock Grid.Column="0"
+                                   Text="{Binding Name}"
+                                   FontSize="12.5"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0" />
+
+                        <TextBlock Grid.Column="1"
+                                   Classes="numeric"
+                                   Text="{Binding QuantityDisplay}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   TextAlignment="Right"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0" />
+
+                        <TextBlock Grid.Column="2"
+                                   Classes="numeric"
+                                   Text="{Binding RevenueText}"
+                                   FontSize="12.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   TextAlignment="Right"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0" />
+
+                        <TextBlock Grid.Column="3"
+                                   Classes="numeric"
+                                   Text="{Binding ProfitText}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource StatusOkForegroundBrush}"
+                                   TextAlignment="Right"
+                                   VerticalAlignment="Center" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              </DockPanel>
+            </Grid>
+          </DockPanel>
+        </Border>
+      </Grid>
+
+    </StackPanel>
+  </ScrollViewer>
 </UserControl>

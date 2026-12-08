@@ -378,6 +378,38 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _navigationService.NavigateTo(item.TargetViewModelType);
     }
 
+    private void SyncSidebarSelection(Type targetViewModelType)
+    {
+        var matchingNode = _allNodes.FirstOrDefault(n => n.TargetViewModelType == targetViewModelType);
+        if (matchingNode is null)
+        {
+            return;
+        }
+
+        foreach (var node in _allNodes)
+        {
+            node.IsSelected = ReferenceEquals(node, matchingNode);
+            node.HasSelectedDescendant = false;
+        }
+
+        if (matchingNode.Parent is null)
+        {
+            CollapseSiblings(matchingNode);
+        }
+        else
+        {
+            for (var parent = matchingNode.Parent; parent is not null; parent = parent.Parent)
+            {
+                CollapseSiblings(parent);
+                parent.HasSelectedDescendant = true;
+                parent.IsExpanded = true;
+            }
+        }
+
+        RefreshSiblingIndicatorSuppression();
+        CurrentBreadcrumb = matchingNode.Level > 0 ? matchingNode.BreadcrumbPath : null;
+    }
+
     private void RefreshSiblingIndicatorSuppression()
     {
         var hasExpandedTopLevel = NavigationItems.Any(n => n.HasChildren && n.IsExpanded);
@@ -390,5 +422,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private void OnCurrentPageChanged(object? sender, PageViewModelBase page)
     {
         CurrentPage = page;
+        SyncSidebarSelection(page.GetType());
     }
 }
