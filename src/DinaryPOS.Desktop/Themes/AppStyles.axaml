@@ -27,7 +27,7 @@
 
                     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#1A1A1A" />
                     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#5C5C5C" />
-                    <SolidColorBrush x:Key="TextMutedBrush" Color="#737373" />
+                    <SolidColorBrush x:Key="TextMutedBrush" Color="#616161" />
 
                     <SolidColorBrush x:Key="TagBackgroundBrush" Color="#EFEFEF" />
                     <SolidColorBrush x:Key="TagForegroundBrush" Color="#3D3D3D" />
@@ -56,9 +56,9 @@
                     <SolidColorBrush x:Key="NavSelectedBrush" Color="#2E2E2E" />
                     <SolidColorBrush x:Key="RowHoverBrush" Color="#2C2C2C" />
 
-                    <SolidColorBrush x:Key="AccentPrimaryBrush" Color="#0D9488" />
-                    <SolidColorBrush x:Key="AccentHoverBrush" Color="#0F766E" />
-                    <SolidColorBrush x:Key="AccentPressedBrush" Color="#115E59" />
+                    <SolidColorBrush x:Key="AccentPrimaryBrush" Color="#0F766E" />
+                    <SolidColorBrush x:Key="AccentHoverBrush" Color="#115E59" />
+                    <SolidColorBrush x:Key="AccentPressedBrush" Color="#134E4A" />
                     <SolidColorBrush x:Key="AccentForegroundBrush" Color="#2DD4BF" />
                     <SolidColorBrush x:Key="AccentSoftBrush" Color="#173230" />
 
@@ -67,7 +67,7 @@
 
                     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F3F3F3" />
                     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#B8B8B8" />
-                    <SolidColorBrush x:Key="TextMutedBrush" Color="#8A8A8A" />
+                    <SolidColorBrush x:Key="TextMutedBrush" Color="#9E9E9E" />
 
                     <SolidColorBrush x:Key="TagBackgroundBrush" Color="#333333" />
                     <SolidColorBrush x:Key="TagForegroundBrush" Color="#D4D4D4" />
@@ -364,11 +364,55 @@
         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     </Style>
 
-    <!-- Compact table column header -->
+    <!-- Compact table column header (minimum 12px for readability) -->
     <Style Selector="TextBlock.table-header">
-        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+    </Style>
+
+    <!-- Official Windows 11 / Fluent 2 Type Ramp -->
+    <Style Selector="TextBlock.caption">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+    </Style>
+
+    <Style Selector="TextBlock.body">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+
+    <Style Selector="TextBlock.body-strong">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+
+    <Style Selector="TextBlock.subtitle">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+
+    <Style Selector="TextBlock.title">
+        <Setter Property="FontSize" Value="18" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+
+    <Style Selector="TextBlock.display">
+        <Setter Property="FontSize" Value="24" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+
+    <!-- Fixed-width tabular numerals for currency, stock, quantities, and numeric codes -->
+    <Style Selector="TextBlock.numeric">
+        <Setter Property="FontFeatures" Value="+tnum" />
+    </Style>
+
+    <Style Selector="TextBox.numeric">
+        <Setter Property="TextElement.FontFeatures" Value="+tnum" />
     </Style>
 
     <!-- Virtualized table ListBox (uses VirtualizingStackPanel cleanly without selection chrome) -->
@@ -450,7 +494,7 @@
         <Setter Property="CornerRadius" Value="4" />
         <Setter Property="Padding" Value="4,2" />
         <Setter Property="MinHeight" Value="22" />
-        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />

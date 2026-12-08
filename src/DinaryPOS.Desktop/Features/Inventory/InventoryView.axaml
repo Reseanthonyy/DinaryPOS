@@ -92,11 +92,11 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="5">
                         <TextBlock Text="Total:" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
-                        <TextBlock Text="{Binding TotalCount, StringFormat='{}{0:N0}'}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Classes="numeric" Text="{Binding TotalCount, StringFormat='{}{0:N0}'}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="5">
                         <TextBlock Text="Stock bajo:" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
-                        <TextBlock Text="{Binding LowStockCount, StringFormat='{}{0:N0}'}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource WarningTextBrush}" />
+                        <TextBlock Classes="numeric" Text="{Binding LowStockCount, StringFormat='{}{0:N0}'}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource WarningTextBrush}" />
                     </StackPanel>
                 </StackPanel>
             </Grid>
@@ -343,8 +343,9 @@
                                                 <Grid ColumnDefinitions="44,36,115,2.1*,1.1*,90,108,80,104,1.05*,100">
                                                     <!-- Row Number -->
                                                     <TextBlock Grid.Column="0"
+                                                               Classes="numeric"
                                                                Text="{Binding RowNumberText}"
-                                                               FontSize="11.5"
+                                                               FontSize="12"
                                                                Foreground="{DynamicResource TextMutedBrush}"
                                                                TextAlignment="Right"
                                                                VerticalAlignment="Center"
@@ -360,6 +361,7 @@
 
                                                     <!-- Barcode -->
                                                     <TextBlock Grid.Column="2"
+                                                               Classes="numeric"
                                                                Text="{Binding BarcodeDisplay}"
                                                                FontSize="12"
                                                                Foreground="{DynamicResource TextSecondaryBrush}"
@@ -413,6 +415,7 @@
 
                                                     <!-- Purchase Price -->
                                                     <TextBlock Grid.Column="5"
+                                                               Classes="numeric"
                                                                Text="{Binding PurchasePriceText}"
                                                                FontSize="12.5"
                                                                Foreground="{DynamicResource TextSecondaryBrush}"
@@ -422,18 +425,21 @@
 
                                                     <!-- Sale Price -->
                                                     <StackPanel Grid.Column="6" VerticalAlignment="Center" Spacing="1" Margin="0,0,10,0">
-                                                        <TextBlock Text="{Binding SalePriceText}"
+                                                        <TextBlock Classes="numeric"
+                                                                   Text="{Binding SalePriceText}"
                                                                    FontSize="13"
                                                                    FontWeight="SemiBold"
                                                                    TextAlignment="Right"
                                                                    Foreground="{DynamicResource TextPrimaryBrush}" />
-                                                        <TextBlock IsVisible="{Binding HasTax}"
+                                                        <TextBlock Classes="numeric"
+                                                                   IsVisible="{Binding HasTax}"
                                                                    Text="{Binding TaxBadgeText}"
                                                                    FontSize="10.5"
                                                                    TextAlignment="Right"
                                                                    TextTrimming="CharacterEllipsis"
                                                                    Foreground="{DynamicResource AccentForegroundBrush}" />
-                                                        <TextBlock IsVisible="{Binding HasWholesale}"
+                                                        <TextBlock Classes="numeric"
+                                                                   IsVisible="{Binding HasWholesale}"
                                                                    Text="{Binding WholesaleBadgeText}"
                                                                    FontSize="10.5"
                                                                    TextAlignment="Right"
@@ -443,6 +449,7 @@
 
                                                     <!-- Min Stock -->
                                                     <TextBlock Grid.Column="7"
+                                                               Classes="numeric"
                                                                Text="{Binding MinStockDisplay}"
                                                                FontSize="12.5"
                                                                Foreground="{DynamicResource TextSecondaryBrush}"
@@ -459,7 +466,8 @@
                                                                 CornerRadius="4"
                                                                 Padding="7,2"
                                                                 Background="{DynamicResource StatusOkBackgroundBrush}">
-                                                            <TextBlock Text="{Binding StockText}"
+                                                            <TextBlock Classes="numeric"
+                                                                       Text="{Binding StockText}"
                                                                        FontSize="12"
                                                                        FontWeight="SemiBold"
                                                                        Foreground="{DynamicResource StatusOkForegroundBrush}" />
@@ -468,7 +476,8 @@
                                                                 CornerRadius="4"
                                                                 Padding="7,2"
                                                                 Background="{DynamicResource WarningSoftBrush}">
-                                                            <TextBlock Text="{Binding StockText}"
+                                                            <TextBlock Classes="numeric"
+                                                                       Text="{Binding StockText}"
                                                                        FontSize="12"
                                                                        FontWeight="SemiBold"
                                                                        Foreground="{DynamicResource WarningTextBrush}" />
@@ -477,7 +486,8 @@
                                                                 CornerRadius="4"
                                                                 Padding="7,2"
                                                                 Background="{DynamicResource DangerSoftBrush}">
-                                                            <TextBlock Text="{Binding StockText}"
+                                                            <TextBlock Classes="numeric"
+                                                                       Text="{Binding StockText}"
                                                                        FontSize="12"
                                                                        FontWeight="SemiBold"
                                                                        Foreground="{DynamicResource DangerTextBrush}" />

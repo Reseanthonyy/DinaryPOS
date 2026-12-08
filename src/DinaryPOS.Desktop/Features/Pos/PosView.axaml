@@ -191,15 +191,15 @@
                 <StackPanel Spacing="3">
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Text="Subtotal" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
-                    <TextBlock Grid.Column="1" Text="{Binding SubtotalText}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Grid.Column="1" Classes="numeric" Text="{Binding SubtotalText}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
                   </Grid>
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Text="IVA" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
-                    <TextBlock Grid.Column="1" Text="{Binding TaxTotalText}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Grid.Column="1" Classes="numeric" Text="{Binding TaxTotalText}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
                   </Grid>
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Text="Descuento" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
-                    <TextBlock Grid.Column="1" Text="{Binding DiscountTotalText}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Grid.Column="1" Classes="numeric" Text="{Binding DiscountTotalText}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
                   </Grid>
                   <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
                     <TextBlock Text="TOTAL"
@@ -208,9 +208,8 @@
                                Foreground="{DynamicResource TextPrimaryBrush}"
                                VerticalAlignment="Center" />
                     <TextBlock Grid.Column="1"
+                               Classes="numeric display"
                                Text="{Binding TotalText}"
-                               FontSize="24"
-                               FontWeight="Bold"
                                Foreground="{DynamicResource AccentForegroundBrush}" />
                   </Grid>
                 </StackPanel>
@@ -267,7 +266,8 @@
                                   Padding="4,2"
                                   Command="{Binding EditQuantityCommand}"
                                   ToolTip.Tip="Editar cantidad o calcular por importe">
-                            <TextBlock Text="{Binding QuantityText}"
+                            <TextBlock Classes="numeric"
+                                       Text="{Binding QuantityText}"
                                        FontSize="12"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -318,7 +318,8 @@
                           <StackPanel Orientation="Horizontal"
                                       Spacing="5"
                                       VerticalAlignment="Center">
-                            <TextBlock Text="{Binding UnitPriceText}"
+                            <TextBlock Classes="numeric"
+                                       Text="{Binding UnitPriceText}"
                                        FontSize="12.5"
                                        Foreground="{DynamicResource TextSecondaryBrush}"
                                        VerticalAlignment="Center" />
@@ -332,12 +333,14 @@
 
                         <!-- Price with IVA (Line Total) -->
                         <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,4,0">
-                          <TextBlock Text="{Binding LineTotalText}"
+                          <TextBlock Classes="numeric"
+                                     Text="{Binding LineTotalText}"
                                      FontSize="13"
                                      FontWeight="SemiBold"
                                      Foreground="{DynamicResource TextPrimaryBrush}"
                                      TextAlignment="Right" />
-                          <TextBlock IsVisible="{Binding HasTax}"
+                          <TextBlock Classes="numeric"
+                                     IsVisible="{Binding HasTax}"
                                      Text="{Binding TaxDetailText}"
                                      FontSize="10"
                                      Foreground="{DynamicResource TextMutedBrush}"
@@ -541,7 +544,8 @@
                                        Foreground="{DynamicResource TextMutedBrush}" />
                           </StackPanel>
                           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding PriceText}"
+                            <TextBlock Classes="numeric"
+                                       Text="{Binding PriceText}"
                                        FontSize="13.5"
                                        FontWeight="Bold"
                                        Foreground="{DynamicResource AccentForegroundBrush}" />

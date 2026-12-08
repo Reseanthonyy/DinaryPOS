@@ -29,7 +29,7 @@ DinaryPOS is a cross-platform desktop Point of Sale (POS) application built with
 
 - **Language:** Write code, types, and identifiers in **English**; write UI copy, user-facing messages, and commit messages in **Spanish**.
 - **Stack & Tooling:** `net10.0`, `Nullable=enable`, `AnalysisLevel=latest-recommended` (`Directory.Build.props`), formatting per `.editorconfig`.
-- **UI & MVVM:** Use Avalonia UI 12 idioms (compiled bindings where applicable) and `CommunityToolkit.Mvvm` source generators (`[ObservableProperty]`, `[RelayCommand]`).
+- **UI & MVVM:** Use Avalonia UI 12 idioms (compiled bindings where applicable) and `CommunityToolkit.Mvvm` source generators (`[ObservableProperty]`, `[RelayCommand]`). Follow the visual tokens, WCAG 2.2 AA contrast, type ramp (`+tnum` for numbers), and layout conventions in [docs/design-system.md](docs/design-system.md).
 - **Tests:** Use xUnit with `Method_Scenario_Expected` naming (`CA1707` is disabled under `tests/`).
 - **Simplicity (YAGNI):** Build only what is needed for the active requirement; avoid speculative abstractions, wrappers, or unused layers.
 - **Documentation MCPs:** Before guessing APIs or breaking changes for **.NET 10 / EF Core 10**, **Avalonia UI 12**, or **NuGet packages**, query the configured MCP servers (`microsoft-learn`, `avalonia-docs`, `nuget`).

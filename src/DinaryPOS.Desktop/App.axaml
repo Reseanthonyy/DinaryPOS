@@ -15,7 +15,7 @@
                                        Accent="#0F766E"
                                        RegionColor="#F3F3F3" />
                 <ColorPaletteResources x:Key="Dark"
-                                       Accent="#0D9488"
+                                       Accent="#0F766E"
                                        RegionColor="#202020" />
             </FluentTheme.Palettes>
         </FluentTheme>
