@@ -81,7 +81,7 @@
                        VerticalAlignment="Center" />
             <Button Grid.Column="1"
                     Classes="primary"
-                    Height="36"
+                    Height="34"
                     Content="Continuar a columnas"
                     IsEnabled="{Binding !IsBusy}"
                     Command="{Binding ContinueToMappingCommand}" />
@@ -210,13 +210,13 @@
                        VerticalAlignment="Center" />
             <Button Grid.Column="1"
                     Classes="secondary"
-                    Height="36"
+                    Height="34"
                     Margin="12,0,8,0"
                     Content="Atrás"
                     Command="{Binding BackToStep1Command}" />
             <Button Grid.Column="2"
                     Classes="primary"
-                    Height="36"
+                    Height="34"
                     Content="Generar vista previa"
                     IsEnabled="{Binding !IsBusy}"
                     Command="{Binding BuildPreviewCommand}" />
@@ -231,10 +231,10 @@
                     BorderThickness="0,0,0,1"
                     Padding="14,10">
               <Grid ColumnDefinitions="72,220,*,240">
-                <TextBlock Grid.Column="0" Classes="table-header" Text="COL." />
-                <TextBlock Grid.Column="1" Classes="table-header" Text="ENCABEZADO EN ARCHIVO" />
-                <TextBlock Grid.Column="2" Classes="table-header" Text="EJEMPLOS EN EL ARCHIVO" />
-                <TextBlock Grid.Column="3" Classes="table-header" Text="CAMPO EN DINARYPOS" />
+                <TextBlock Grid.Column="0" Classes="table-header" Text="Col." />
+                <TextBlock Grid.Column="1" Classes="table-header" Text="Encabezado en archivo" />
+                <TextBlock Grid.Column="2" Classes="table-header" Text="Ejemplos en el archivo" />
+                <TextBlock Grid.Column="3" Classes="table-header" Text="Campo en DinaryPOS" />
               </Grid>
             </Border>
 
@@ -351,19 +351,19 @@
           <WrapPanel Orientation="Horizontal">
             <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
               <TextBlock Text="Listos:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
-              <TextBlock Text="{Binding ReadyToImportCount}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource StatusOkForegroundBrush}" />
+              <TextBlock Classes="numeric" Text="{Binding ReadyToImportCount}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource StatusOkForegroundBrush}" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
               <TextBlock Text="Advertencias:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
-              <TextBlock Text="{Binding WarningsCount}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource WarningTextBrush}" />
+              <TextBlock Classes="numeric" Text="{Binding WarningsCount}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource WarningTextBrush}" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
               <TextBlock Text="Errores (se omitirán):" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
-              <TextBlock Text="{Binding ErrorsCount}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource DangerTextBrush}" />
+              <TextBlock Classes="numeric" Text="{Binding ErrorsCount}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource DangerTextBrush}" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
               <TextBlock Text="Ya existentes omitidos:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
-              <TextBlock Text="{Binding ExistingSkippedCount}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+              <TextBlock Classes="numeric" Text="{Binding ExistingSkippedCount}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
             </StackPanel>
             <TextBlock IsVisible="{Binding HasNewLookupsHint}"
                        Text="{Binding NewLookupsHint}"
@@ -387,14 +387,14 @@
                        VerticalAlignment="Center" />
             <Button Grid.Column="1"
                     Classes="secondary"
-                    Height="36"
+                    Height="34"
                     Margin="12,0,8,0"
                     Content="Atrás a columnas"
                     IsEnabled="{Binding !IsBusy}"
                     Command="{Binding BackToStep2Command}" />
             <Button Grid.Column="2"
                     Classes="primary"
-                    Height="36"
+                    Height="34"
                     Content="{Binding ImportButtonText}"
                     IsEnabled="{Binding CanImport}"
                     Command="{Binding ConfirmImportCommand}" />
@@ -420,15 +420,15 @@
                         BorderThickness="0,0,0,1"
                         Padding="12,10">
                   <Grid ColumnDefinitions="36,52,150,2*,130,90,90,80,220,42">
-                    <TextBlock Grid.Column="0" Classes="table-header" Text="INC." />
-                    <TextBlock Grid.Column="1" Classes="table-header" Text="FILA" />
-                    <TextBlock Grid.Column="2" Classes="table-header" Text="CÓDIGO" />
-                    <TextBlock Grid.Column="3" Classes="table-header" Text="NOMBRE" />
-                    <TextBlock Grid.Column="4" Classes="table-header" Text="PROVEEDOR" />
-                    <TextBlock Grid.Column="5" Classes="table-header" Text="COMPRA" TextAlignment="Right" Margin="0,0,8,0" />
-                    <TextBlock Grid.Column="6" Classes="table-header" Text="VENTA" TextAlignment="Right" Margin="0,0,8,0" />
-                    <TextBlock Grid.Column="7" Classes="table-header" Text="STOCK" TextAlignment="Right" Margin="0,0,8,0" />
-                    <TextBlock Grid.Column="8" Classes="table-header" Text="ESTADO / AVISO" />
+                    <TextBlock Grid.Column="0" Classes="table-header" Text="Inc." />
+                    <TextBlock Grid.Column="1" Classes="table-header" Text="Fila" />
+                    <TextBlock Grid.Column="2" Classes="table-header" Text="Código" />
+                    <TextBlock Grid.Column="3" Classes="table-header" Text="Nombre" />
+                    <TextBlock Grid.Column="4" Classes="table-header" Text="Proveedor" />
+                    <TextBlock Grid.Column="5" Classes="table-header" Text="Compra" TextAlignment="Right" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="6" Classes="table-header" Text="Venta" TextAlignment="Right" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="7" Classes="table-header" Text="Stock" TextAlignment="Right" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="8" Classes="table-header" Text="Estado / aviso" />
                     <TextBlock Grid.Column="9" Classes="table-header" Text="" />
                   </Grid>
                 </Border>
@@ -441,13 +441,13 @@
                         <Border Classes="table-row" Padding="12,6">
                           <Grid ColumnDefinitions="36,52,150,2*,130,90,90,80,220,42">
                             <CheckBox Grid.Column="0" IsChecked="{Binding IsIncluded}" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Text="{Binding RowNumberDisplay}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
-                            <TextBox Grid.Column="2" Classes="fluent-input" Text="{Binding BarcodeText}" Height="30" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Classes="numeric" Text="{Binding RowNumberDisplay}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="2" Classes="fluent-input numeric" Text="{Binding BarcodeText}" Height="30" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBox Grid.Column="3" Classes="fluent-input" Text="{Binding NameText}" Height="30" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="4" Text="{Binding SupplierDisplay}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,6,0" />
-                            <TextBox Grid.Column="5" Classes="fluent-input" Text="{Binding PurchasePriceText}" Height="30" TextAlignment="Right" Margin="0,0,6,0" VerticalAlignment="Center" />
-                            <TextBox Grid.Column="6" Classes="fluent-input" Text="{Binding SalePriceText}" Height="30" TextAlignment="Right" Margin="0,0,6,0" VerticalAlignment="Center" />
-                            <TextBox Grid.Column="7" Classes="fluent-input" Text="{Binding StockText}" Height="30" TextAlignment="Right" Margin="0,0,8,0" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="5" Classes="fluent-input numeric" Text="{Binding PurchasePriceText}" Height="30" TextAlignment="Right" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="6" Classes="fluent-input numeric" Text="{Binding SalePriceText}" Height="30" TextAlignment="Right" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="7" Classes="fluent-input numeric" Text="{Binding StockText}" Height="30" TextAlignment="Right" Margin="0,0,8,0" VerticalAlignment="Center" />
 
                             <StackPanel Grid.Column="8" VerticalAlignment="Center" Margin="0,0,6,0">
                               <Border CornerRadius="4" Padding="6,2" Background="{DynamicResource StatusOkBackgroundBrush}" IsVisible="{Binding IsValidRow}">
@@ -516,16 +516,16 @@
                      Foreground="{DynamicResource StatusOkForegroundBrush}" />
 
           <StackPanel Spacing="6">
-            <TextBlock Text="{Binding FinalSummary.CreatedCount, StringFormat='Productos creados: {0}'}" FontSize="13.5" Foreground="{DynamicResource TextPrimaryBrush}" />
-            <TextBlock Text="{Binding FinalSummary.UpdatedCount, StringFormat='Productos actualizados: {0}'}" FontSize="13.5" Foreground="{DynamicResource TextPrimaryBrush}" />
-            <TextBlock Text="{Binding FinalSummary.SkippedExistingCount, StringFormat='Omitidos por código existente: {0}'}" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
-            <TextBlock Text="{Binding FinalTotalSkippedCount, StringFormat='Omitidos por error o exclusión: {0}'}" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
-            <TextBlock Text="{Binding FinalSummary.CreatedSuppliersCount, StringFormat='Proveedores nuevos creados: {0}'}" FontSize="13" Foreground="{DynamicResource AccentForegroundBrush}" />
-            <TextBlock Text="{Binding FinalSummary.CreatedCategoriesCount, StringFormat='Categorías nuevas creadas: {0}'}" FontSize="13" Foreground="{DynamicResource AccentForegroundBrush}" />
+            <TextBlock Classes="numeric" Text="{Binding FinalSummary.CreatedCount, StringFormat='Productos creados: {0}'}" FontSize="13.5" Foreground="{DynamicResource TextPrimaryBrush}" />
+            <TextBlock Classes="numeric" Text="{Binding FinalSummary.UpdatedCount, StringFormat='Productos actualizados: {0}'}" FontSize="13.5" Foreground="{DynamicResource TextPrimaryBrush}" />
+            <TextBlock Classes="numeric" Text="{Binding FinalSummary.SkippedExistingCount, StringFormat='Omitidos por código existente: {0}'}" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Classes="numeric" Text="{Binding FinalTotalSkippedCount, StringFormat='Omitidos por error o exclusión: {0}'}" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Classes="numeric" Text="{Binding FinalSummary.CreatedSuppliersCount, StringFormat='Proveedores nuevos creados: {0}'}" FontSize="13" Foreground="{DynamicResource AccentForegroundBrush}" />
+            <TextBlock Classes="numeric" Text="{Binding FinalSummary.CreatedCategoriesCount, StringFormat='Categorías nuevas creadas: {0}'}" FontSize="13" Foreground="{DynamicResource AccentForegroundBrush}" />
           </StackPanel>
 
           <Button Classes="primary"
-                  Height="36"
+                  Height="34"
                   HorizontalAlignment="Right"
                   Content="Volver a Productos"
                   Command="{Binding FinishAndReturnCommand}" />

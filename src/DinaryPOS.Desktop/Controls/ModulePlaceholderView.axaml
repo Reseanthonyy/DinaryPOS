@@ -46,7 +46,7 @@
                                 <Grid ColumnDefinitions="Auto,*" Margin="0,3">
                                     <Border Width="5"
                                             Height="5"
-                                            CornerRadius="3"
+                                            CornerRadius="4"
                                             Margin="0,7,10,0"
                                             VerticalAlignment="Top"
                                             Background="{DynamicResource AccentForegroundBrush}" />

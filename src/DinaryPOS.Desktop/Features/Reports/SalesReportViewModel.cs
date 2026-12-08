@@ -156,19 +156,19 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
 
     public bool HasConfirmActionError => !string.IsNullOrWhiteSpace(ConfirmActionError);
 
-    public string FolioHeader => FormatHeader("FOLIO", "folio");
+    public string FolioHeader => FormatHeader("Folio", "folio");
 
-    public string DateHeader => FormatHeader("FECHA Y HORA", "date");
+    public string DateHeader => FormatHeader("Fecha y hora", "date");
 
-    public string CustomerHeader => FormatHeader("CLIENTE", "customer");
+    public string CustomerHeader => FormatHeader("Cliente", "customer");
 
-    public string SubtotalHeader => FormatHeader("SUBTOTAL", "subtotal");
+    public string SubtotalHeader => FormatHeader("Subtotal", "subtotal");
 
     public string TaxHeader => FormatHeader("IVA", "tax");
 
-    public string DiscountHeader => FormatHeader("DESCUENTO", "discount");
+    public string DiscountHeader => FormatHeader("Descuento", "discount");
 
-    public string TotalHeader => FormatHeader("TOTAL", "total");
+    public string TotalHeader => FormatHeader("Total", "total");
 
     public override void OnNavigatedTo()
     {

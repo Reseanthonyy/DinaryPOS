@@ -2,6 +2,7 @@ using System.Data.Common;
 using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DinaryPOS.Application.Abstractions.Storage;
 using DinaryPOS.Application.Features.Expenses.Recurring;
 using DinaryPOS.Desktop.Common;
 using DinaryPOS.Desktop.Features.CashRegister;
@@ -22,6 +23,7 @@ namespace DinaryPOS.Desktop.Shell;
 public sealed partial class MainWindowViewModel : ViewModelBase
 {
     private readonly INavigationService _navigationService;
+    private readonly IUserPreferencesStorage _preferencesStorage;
     private readonly PurchasesHubViewModel _purchasesHub;
     private readonly ShrinkageHubViewModel _shrinkageHub;
     private readonly ProcessDueRecurringExpensesHandler _processRecurringExpenses;
@@ -41,20 +43,23 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ThemeButtonLabel))]
-    private bool _isDarkTheme = true;
+    private bool _isDarkTheme;
 
     public MainWindowViewModel(
         INavigationService navigationService,
         IToastService toastService,
+        IUserPreferencesStorage preferencesStorage,
         PurchasesHubViewModel purchasesHub,
         ShrinkageHubViewModel shrinkageHub,
         ProcessDueRecurringExpensesHandler processRecurringExpenses)
     {
         _navigationService = navigationService;
+        _preferencesStorage = preferencesStorage;
         _purchasesHub = purchasesHub;
         _shrinkageHub = shrinkageHub;
         _processRecurringExpenses = processRecurringExpenses;
         Toast = toastService;
+        _isDarkTheme = _preferencesStorage.Load().Theme == AppThemePreference.Dark;
         _navigationService.CurrentPageChanged += OnCurrentPageChanged;
 
         NavigationItems =
@@ -295,6 +300,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 ? ThemeVariant.Dark
                 : ThemeVariant.Light;
         }
+
+        _preferencesStorage.Save(new UserPreferences(
+            IsDarkTheme ? AppThemePreference.Dark : AppThemePreference.Light));
     }
 
     private void HandleNavigationItemClick(NavigationItem item)

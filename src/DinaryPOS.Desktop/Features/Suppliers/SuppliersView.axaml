@@ -88,11 +88,11 @@
                   BorderThickness="0,0,0,1"
                   Padding="16,10">
             <Grid ColumnDefinitions="1.9*,1.2*,1.5*,0.9*,96">
-              <TextBlock Grid.Column="0" Classes="table-header" Text="PROVEEDOR" />
-              <TextBlock Grid.Column="1" Classes="table-header" Text="CONTACTO" />
-              <TextBlock Grid.Column="2" Classes="table-header" Text="TELÉFONO / CORREO" />
-              <TextBlock Grid.Column="3" Classes="table-header" Text="PRODUCTOS" />
-              <TextBlock Grid.Column="4" Classes="table-header" Text="ACCIONES" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="0" Classes="table-header" Text="Proveedor" />
+              <TextBlock Grid.Column="1" Classes="table-header" Text="Contacto" />
+              <TextBlock Grid.Column="2" Classes="table-header" Text="Teléfono / correo" />
+              <TextBlock Grid.Column="3" Classes="table-header" Text="Productos" />
+              <TextBlock Grid.Column="4" Classes="table-header" Text="Acciones" HorizontalAlignment="Right" />
             </Grid>
           </Border>
 

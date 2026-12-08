@@ -111,7 +111,8 @@
                          Foreground="{DynamicResource TextSecondaryBrush}"
                          VerticalAlignment="Center" />
               <TextBlock Text="·" FontSize="13" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
-              <TextBlock Text="{Binding TotalText, StringFormat='Total: {0}'}"
+              <TextBlock Classes="numeric"
+                         Text="{Binding TotalText, StringFormat='Total: {0}'}"
                          FontSize="15"
                          FontWeight="Bold"
                          Foreground="{DynamicResource AccentForegroundBrush}"
@@ -129,7 +130,7 @@
 
           <Button Grid.Column="2"
                   Classes="secondary"
-                  Height="36"
+                  Height="34"
                   Margin="0,0,8,0"
                   IsEnabled="{Binding CanSave}"
                   Content="Guardar compra"
@@ -137,7 +138,7 @@
 
           <Button Grid.Column="3"
                   Classes="primary"
-                  Height="36"
+                  Height="34"
                   IsEnabled="{Binding CanSave}"
                   Content="Guardar y agregar stock"
                   Command="{Binding SaveAndAddStockCommand}" />
@@ -159,14 +160,14 @@
                       BorderThickness="0,0,0,1"
                       Padding="14,10">
                 <Grid ColumnDefinitions="115,2*,86,92,102,155,105,105">
-                  <TextBlock Grid.Column="0" Classes="table-header" Text="CÓDIGO" />
-                  <TextBlock Grid.Column="1" Classes="table-header" Text="NOMBRE" />
-                  <TextBlock Grid.Column="2" Classes="table-header" Text="EXIST." TextAlignment="Right" Margin="0,0,8,0" />
-                  <TextBlock Grid.Column="3" Classes="table-header" Text="STOCK MÍN." TextAlignment="Right" Margin="0,0,10,0" />
-                  <TextBlock Grid.Column="4" Classes="table-header" Text="COMPRAS" TextAlignment="Right" Margin="0,0,10,0" />
-                  <TextBlock Grid.Column="5" Classes="table-header" Text="PRECIO COMPRA" TextAlignment="Right" Margin="0,0,10,0" />
-                  <TextBlock Grid.Column="6" Classes="table-header" Text="PRECIO VENTA" TextAlignment="Right" Margin="0,0,10,0" />
-                  <TextBlock Grid.Column="7" Classes="table-header" Text="SUBTOTAL" TextAlignment="Right" />
+                  <TextBlock Grid.Column="0" Classes="table-header" Text="Código" />
+                  <TextBlock Grid.Column="1" Classes="table-header" Text="Nombre" />
+                  <TextBlock Grid.Column="2" Classes="table-header" Text="Exist." TextAlignment="Right" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="3" Classes="table-header" Text="Stock mín." TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="4" Classes="table-header" Text="Compras" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="5" Classes="table-header" Text="Precio compra" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="6" Classes="table-header" Text="Precio venta" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="7" Classes="table-header" Text="Subtotal" TextAlignment="Right" />
                 </Grid>
               </Border>
 
@@ -179,6 +180,7 @@
                       <Border Classes="table-row" Padding="14,8">
                         <Grid ColumnDefinitions="115,2*,86,92,102,155,105,105">
                           <TextBlock Grid.Column="0"
+                                     Classes="numeric"
                                      Text="{Binding BarcodeDisplay}"
                                      FontSize="12"
                                      Foreground="{DynamicResource TextMutedBrush}"
@@ -207,6 +209,7 @@
                           </StackPanel>
 
                           <TextBlock Grid.Column="2"
+                                     Classes="numeric"
                                      Text="{Binding StockDisplay}"
                                      FontSize="12"
                                      Foreground="{DynamicResource TextSecondaryBrush}"
@@ -215,6 +218,7 @@
                                      Margin="0,0,8,0" />
 
                           <TextBlock Grid.Column="3"
+                                     Classes="numeric"
                                      Text="{Binding MinStockDisplay}"
                                      FontSize="12"
                                      Foreground="{DynamicResource TextMutedBrush}"
@@ -223,7 +227,7 @@
                                      Margin="0,0,10,0" />
 
                           <TextBox Grid.Column="4"
-                                   Classes="fluent-input"
+                                   Classes="fluent-input numeric"
                                    Classes.modified="{Binding IsQuantityModified}"
                                    Text="{Binding QuantityText}"
                                    PlaceholderText="0"
@@ -234,7 +238,7 @@
 
                           <Grid Grid.Column="5" ColumnDefinitions="*,4,Auto" VerticalAlignment="Center" Margin="0,0,10,0">
                             <TextBox Grid.Column="0"
-                                     Classes="fluent-input"
+                                     Classes="fluent-input numeric"
                                      Classes.modified="{Binding IsUnitCostModified}"
                                      Text="{Binding UnitCostText}"
                                      PlaceholderText="0.00"
@@ -252,7 +256,7 @@
                           </Grid>
 
                           <TextBox Grid.Column="6"
-                                   Classes="fluent-input"
+                                   Classes="fluent-input numeric"
                                    Classes.modified="{Binding IsSalePriceModified}"
                                    Text="{Binding SalePriceText}"
                                    PlaceholderText="0.00"
@@ -262,6 +266,7 @@
                                    Margin="0,0,10,0" />
 
                           <TextBlock Grid.Column="7"
+                                     Classes="numeric"
                                      Text="{Binding SubtotalText}"
                                      FontSize="12.5"
                                      FontWeight="SemiBold"
@@ -317,19 +322,19 @@
           <!-- Cost + Quick Tax -->
           <StackPanel Spacing="6">
             <TextBlock Classes="field-label" Text="Precio compra ($)" />
-            <TextBox Classes="fluent-input" Text="{Binding HelperCostText}" PlaceholderText="0.00" />
+            <TextBox Classes="fluent-input numeric" Text="{Binding HelperCostText}" PlaceholderText="0.00" />
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <Button Classes="secondary" MinHeight="28" Padding="10,4" Content="+8% (IEPS)" Command="{Binding ApplyQuickTaxCommand}" CommandParameter="8" />
-              <Button Classes="secondary" MinHeight="28" Padding="10,4" Content="+16% (IVA)" Command="{Binding ApplyQuickTaxCommand}" CommandParameter="16" />
-              <TextBox Classes="fluent-input" Text="{Binding HelperCustomPercentText}" PlaceholderText="Otro %" Width="78" Height="28" />
-              <Button Classes="secondary" MinHeight="28" Padding="10,4" Content="Aplicar %" Command="{Binding ApplyCustomTaxCommand}" />
+              <Button Classes="secondary" MinHeight="30" Padding="10,4" Content="+8% (IEPS)" Command="{Binding ApplyQuickTaxCommand}" CommandParameter="8" />
+              <Button Classes="secondary" MinHeight="30" Padding="10,4" Content="+16% (IVA)" Command="{Binding ApplyQuickTaxCommand}" CommandParameter="16" />
+              <TextBox Classes="fluent-input numeric" Text="{Binding HelperCustomPercentText}" PlaceholderText="Otro %" Width="78" Height="30" />
+              <Button Classes="secondary" MinHeight="30" Padding="10,4" Content="Aplicar %" Command="{Binding ApplyCustomTaxCommand}" />
             </StackPanel>
           </StackPanel>
 
           <!-- Bonus / Regalo -->
           <StackPanel Spacing="6">
             <TextBlock Classes="field-label" Text="Piezas de regalo / bonificación (opcional)" />
-            <TextBox Classes="fluent-input" Text="{Binding HelperBonusQuantityText}" PlaceholderText="0" />
+            <TextBox Classes="fluent-input numeric" Text="{Binding HelperBonusQuantityText}" PlaceholderText="0" />
             <CheckBox IsChecked="{Binding HelperProrateBonus}"
                       Content="Prorratear costo con piezas de regalo"
                       FontSize="12.5" />

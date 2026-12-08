@@ -41,14 +41,14 @@
                       BorderThickness="0,0,0,1"
                       Padding="14,10">
                 <Grid ColumnDefinitions="1.8*,130,155,105,100,115,80,150">
-                  <TextBlock Grid.Column="0" Classes="table-header" Text="CONCEPTO" />
-                  <TextBlock Grid.Column="1" Classes="table-header" Text="CATEGORÍA" />
-                  <TextBlock Grid.Column="2" Classes="table-header" Text="MODO" />
-                  <TextBlock Grid.Column="3" Classes="table-header" Text="FRECUENCIA" />
-                  <TextBlock Grid.Column="4" Classes="table-header" Text="MONTO" TextAlignment="Right" Margin="0,0,10,0" />
-                  <TextBlock Grid.Column="5" Classes="table-header" Text="PRÓXIMO" />
-                  <TextBlock Grid.Column="6" Classes="table-header" Text="ESTADO" />
-                  <TextBlock Grid.Column="7" Classes="table-header" Text="ACCIONES" TextAlignment="Right" />
+                  <TextBlock Grid.Column="0" Classes="table-header" Text="Concepto" />
+                  <TextBlock Grid.Column="1" Classes="table-header" Text="Categoría" />
+                  <TextBlock Grid.Column="2" Classes="table-header" Text="Modo" />
+                  <TextBlock Grid.Column="3" Classes="table-header" Text="Frecuencia" />
+                  <TextBlock Grid.Column="4" Classes="table-header" Text="Monto" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="5" Classes="table-header" Text="Próximo" />
+                  <TextBlock Grid.Column="6" Classes="table-header" Text="Estado" />
+                  <TextBlock Grid.Column="7" Classes="table-header" Text="Acciones" TextAlignment="Right" />
                 </Grid>
               </Border>
 
@@ -88,6 +88,7 @@
                                      Foreground="{DynamicResource TextSecondaryBrush}"
                                      VerticalAlignment="Center" />
                           <TextBlock Grid.Column="4"
+                                     Classes="numeric"
                                      Text="{Binding AmountDisplay}"
                                      FontSize="12.5"
                                      FontWeight="SemiBold"
@@ -96,6 +97,7 @@
                                      VerticalAlignment="Center"
                                      Margin="0,0,10,0" />
                           <TextBlock Grid.Column="5"
+                                     Classes="numeric"
                                      Text="{Binding NextDueDateDisplay}"
                                      FontSize="12.5"
                                      Foreground="{DynamicResource TextSecondaryBrush}"

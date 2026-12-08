@@ -86,7 +86,8 @@
                        Foreground="{DynamicResource TextSecondaryBrush}"
                        VerticalAlignment="Center" />
             <TextBlock Text="·" FontSize="13" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
-            <TextBlock Text="{Binding EstimatedCostLossText, StringFormat='Pérdida est. (costo): {0}'}"
+            <TextBlock Classes="numeric"
+                       Text="{Binding EstimatedCostLossText, StringFormat='Pérdida est. (costo): {0}'}"
                        FontSize="14.5"
                        FontWeight="Bold"
                        Foreground="{DynamicResource AccentForegroundBrush}"
@@ -95,7 +96,7 @@
 
           <Button Grid.Column="1"
                   Classes="secondary"
-                  Height="36"
+                  Height="34"
                   Margin="0,0,8,0"
                   IsEnabled="{Binding CanSave}"
                   Content="Guardar borrador"
@@ -103,7 +104,7 @@
 
           <Button Grid.Column="2"
                   Classes="primary"
-                  Height="36"
+                  Height="34"
                   IsEnabled="{Binding CanSave}"
                   Content="Concluir merma"
                   Command="{Binding CompleteShrinkageCommand}" />
@@ -124,11 +125,11 @@
                       BorderThickness="0,0,0,1"
                       Padding="14,10">
                 <Grid ColumnDefinitions="120,2*,180,120,120">
-                  <TextBlock Grid.Column="0" Classes="table-header" Text="CÓDIGO" />
-                  <TextBlock Grid.Column="1" Classes="table-header" Text="NOMBRE" />
-                  <TextBlock Grid.Column="2" Classes="table-header" Text="PROVEEDOR" />
-                  <TextBlock Grid.Column="3" Classes="table-header" Text="EXISTENCIAS" TextAlignment="Right" Margin="0,0,12,0" />
-                  <TextBlock Grid.Column="4" Classes="table-header" Text="MERMA" TextAlignment="Right" />
+                  <TextBlock Grid.Column="0" Classes="table-header" Text="Código" />
+                  <TextBlock Grid.Column="1" Classes="table-header" Text="Nombre" />
+                  <TextBlock Grid.Column="2" Classes="table-header" Text="Proveedor" />
+                  <TextBlock Grid.Column="3" Classes="table-header" Text="Existencias" TextAlignment="Right" Margin="0,0,12,0" />
+                  <TextBlock Grid.Column="4" Classes="table-header" Text="Merma" TextAlignment="Right" />
                 </Grid>
               </Border>
 
@@ -140,6 +141,7 @@
                       <Border Classes="table-row" Padding="14,8">
                         <Grid ColumnDefinitions="120,2*,180,120,120">
                           <TextBlock Grid.Column="0"
+                                     Classes="numeric"
                                      Text="{Binding BarcodeDisplay}"
                                      FontSize="12"
                                      Foreground="{DynamicResource TextMutedBrush}"
@@ -169,6 +171,7 @@
                                      Margin="0,0,8,0" />
 
                           <TextBlock Grid.Column="3"
+                                     Classes="numeric"
                                      Text="{Binding StockDisplay}"
                                      FontSize="12.5"
                                      Foreground="{DynamicResource TextSecondaryBrush}"
@@ -177,7 +180,7 @@
                                      Margin="0,0,12,0" />
 
                           <TextBox Grid.Column="4"
-                                   Classes="fluent-input"
+                                   Classes="fluent-input numeric"
                                    Classes.modified="{Binding IsQuantityModified}"
                                    Text="{Binding QuantityText}"
                                    PlaceholderText="0"

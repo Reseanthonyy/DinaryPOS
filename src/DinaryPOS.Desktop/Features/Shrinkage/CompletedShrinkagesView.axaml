@@ -49,7 +49,7 @@
                               CustomDateFormatString="dd/MM/yyyy"
                               PlaceholderText="dd/mm/aaaa"
                               Width="150"
-                              Height="32" />
+                              Height="34" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
           <TextBlock Text="Hasta:" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
@@ -58,7 +58,7 @@
                               CustomDateFormatString="dd/MM/yyyy"
                               PlaceholderText="dd/mm/aaaa"
                               Width="150"
-                              Height="32" />
+                              Height="34" />
         </StackPanel>
       </StackPanel>
 
@@ -66,11 +66,11 @@
       <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="18" Margin="0,0,0,10">
         <StackPanel Orientation="Horizontal" Spacing="6">
           <TextBlock Text="Mermas concluidas:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
-          <TextBlock Text="{Binding CompletedCount}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Classes="numeric" Text="{Binding CompletedCount}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="6">
           <TextBlock Text="Pérdida total (costo):" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
-          <TextBlock Text="{Binding TotalCostLossText}" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource AccentForegroundBrush}" />
+          <TextBlock Classes="numeric" Text="{Binding TotalCostLossText}" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource AccentForegroundBrush}" />
         </StackPanel>
       </StackPanel>
 
@@ -86,12 +86,12 @@
                       BorderThickness="0,0,0,1"
                       Padding="14,10">
                 <Grid ColumnDefinitions="95,145,*,120,130,90">
-                  <TextBlock Grid.Column="0" Classes="table-header" Text="FOLIO" />
-                  <TextBlock Grid.Column="1" Classes="table-header" Text="CONCLUIDA" />
-                  <TextBlock Grid.Column="2" Classes="table-header" Text="PRODUCTOS" />
-                  <TextBlock Grid.Column="3" Classes="table-header" Text="UNIDADES" TextAlignment="Right" Margin="0,0,10,0" />
-                  <TextBlock Grid.Column="4" Classes="table-header" Text="PÉRDIDA (COSTO)" TextAlignment="Right" Margin="0,0,10,0" />
-                  <TextBlock Grid.Column="5" Classes="table-header" Text="ACCIONES" TextAlignment="Right" />
+                  <TextBlock Grid.Column="0" Classes="table-header" Text="Folio" />
+                  <TextBlock Grid.Column="1" Classes="table-header" Text="Concluida" />
+                  <TextBlock Grid.Column="2" Classes="table-header" Text="Productos" />
+                  <TextBlock Grid.Column="3" Classes="table-header" Text="Unidades" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="4" Classes="table-header" Text="Pérdida (costo)" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="5" Classes="table-header" Text="Acciones" TextAlignment="Right" />
                 </Grid>
               </Border>
 
@@ -104,12 +104,14 @@
                       <Border Classes="table-row" Padding="14,10">
                         <Grid ColumnDefinitions="95,145,*,120,130,90">
                           <TextBlock Grid.Column="0"
+                                     Classes="numeric"
                                      Text="{Binding FolioDisplay}"
                                      FontSize="12.5"
                                      FontWeight="SemiBold"
                                      Foreground="{DynamicResource AccentForegroundBrush}"
                                      VerticalAlignment="Center" />
                           <TextBlock Grid.Column="1"
+                                     Classes="numeric"
                                      Text="{Binding DateDisplay}"
                                      FontSize="12.5"
                                      Foreground="{DynamicResource TextSecondaryBrush}"
@@ -120,6 +122,7 @@
                                      Foreground="{DynamicResource TextPrimaryBrush}"
                                      VerticalAlignment="Center" />
                           <TextBlock Grid.Column="3"
+                                     Classes="numeric"
                                      Text="{Binding UnitsDisplay}"
                                      FontSize="12.5"
                                      Foreground="{DynamicResource TextSecondaryBrush}"
@@ -127,6 +130,7 @@
                                      VerticalAlignment="Center"
                                      Margin="0,0,10,0" />
                           <TextBlock Grid.Column="4"
+                                     Classes="numeric"
                                      Text="{Binding CostLossText}"
                                      FontSize="13"
                                      FontWeight="SemiBold"
@@ -201,11 +205,13 @@
           </Grid>
 
           <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="18" Margin="0,12,0,0">
-            <TextBlock Text="{Binding DetailSaleLossText, StringFormat='Ref. precio venta: {0}'}"
+            <TextBlock Classes="numeric"
+                       Text="{Binding DetailSaleLossText, StringFormat='Ref. precio venta: {0}'}"
                        FontSize="12.5"
                        Foreground="{DynamicResource TextMutedBrush}"
                        VerticalAlignment="Center" />
-            <TextBlock Text="{Binding DetailCostLossText, StringFormat='Pérdida total (costo): {0}'}"
+            <TextBlock Classes="numeric"
+                       Text="{Binding DetailCostLossText, StringFormat='Pérdida total (costo): {0}'}"
                        FontSize="14"
                        FontWeight="Bold"
                        Foreground="{DynamicResource AccentForegroundBrush}"
@@ -221,13 +227,13 @@
                       BorderThickness="0,0,0,1"
                       Padding="12,8">
                 <Grid ColumnDefinitions="95,1.8*,115,80,85,95,90">
-                  <TextBlock Grid.Column="0" Classes="table-header" Text="CÓDIGO" />
-                  <TextBlock Grid.Column="1" Classes="table-header" Text="PRODUCTO" />
-                  <TextBlock Grid.Column="2" Classes="table-header" Text="PROVEEDOR" />
-                  <TextBlock Grid.Column="3" Classes="table-header" Text="MERMA" TextAlignment="Right" Margin="0,0,8,0" />
-                  <TextBlock Grid.Column="4" Classes="table-header" Text="COSTO U." TextAlignment="Right" Margin="0,0,8,0" />
-                  <TextBlock Grid.Column="5" Classes="table-header" Text="PÉRDIDA" TextAlignment="Right" Margin="0,0,8,0" />
-                  <TextBlock Grid.Column="6" Classes="table-header" Text="P. VENTA" TextAlignment="Right" />
+                  <TextBlock Grid.Column="0" Classes="table-header" Text="Código" />
+                  <TextBlock Grid.Column="1" Classes="table-header" Text="Producto" />
+                  <TextBlock Grid.Column="2" Classes="table-header" Text="Proveedor" />
+                  <TextBlock Grid.Column="3" Classes="table-header" Text="Merma" TextAlignment="Right" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="4" Classes="table-header" Text="Costo u." TextAlignment="Right" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="5" Classes="table-header" Text="Pérdida" TextAlignment="Right" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="6" Classes="table-header" Text="P. venta" TextAlignment="Right" />
                 </Grid>
               </Border>
               <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -236,13 +242,13 @@
                     <DataTemplate x:DataType="vm:ShrinkageDetailItemRowViewModel">
                       <Border Classes="table-row" Padding="12,8">
                         <Grid ColumnDefinitions="95,1.8*,115,80,85,95,90">
-                          <TextBlock Grid.Column="0" Text="{Binding BarcodeDisplay}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="0" Classes="numeric" Text="{Binding BarcodeDisplay}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
                           <TextBlock Grid.Column="1" Text="{Binding ProductName}" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,0,6,0" />
                           <TextBlock Grid.Column="2" Text="{Binding SupplierDisplay}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                          <TextBlock Grid.Column="3" Text="{Binding QuantityDisplay}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" TextAlignment="Right" Margin="0,0,8,0" />
-                          <TextBlock Grid.Column="4" Text="{Binding UnitCostText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" Margin="0,0,8,0" />
-                          <TextBlock Grid.Column="5" Text="{Binding TotalCostLossText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextAlignment="Right" Margin="0,0,8,0" />
-                          <TextBlock Grid.Column="6" Text="{Binding UnitSalePriceText}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextAlignment="Right" />
+                          <TextBlock Grid.Column="3" Classes="numeric" Text="{Binding QuantityDisplay}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" TextAlignment="Right" Margin="0,0,8,0" />
+                          <TextBlock Grid.Column="4" Classes="numeric" Text="{Binding UnitCostText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" Margin="0,0,8,0" />
+                          <TextBlock Grid.Column="5" Classes="numeric" Text="{Binding TotalCostLossText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextAlignment="Right" Margin="0,0,8,0" />
+                          <TextBlock Grid.Column="6" Classes="numeric" Text="{Binding UnitSalePriceText}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextAlignment="Right" />
                         </Grid>
                       </Border>
                     </DataTemplate>

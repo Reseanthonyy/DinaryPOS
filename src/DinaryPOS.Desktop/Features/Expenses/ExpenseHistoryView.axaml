@@ -152,11 +152,11 @@
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <TextBlock Text="Registros:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
-            <TextBlock Text="{Binding ExpensesCount}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+            <TextBlock Classes="numeric" Text="{Binding ExpensesCount}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="6">
             <TextBlock Text="Total gastado:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
-            <TextBlock Text="{Binding TotalAmountText}" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource AccentForegroundBrush}" />
+            <TextBlock Classes="numeric" Text="{Binding TotalAmountText}" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource AccentForegroundBrush}" />
           </StackPanel>
         </StackPanel>
       </Grid>
@@ -175,7 +175,7 @@
                               CustomDateFormatString="dd/MM/yyyy"
                               PlaceholderText="dd/mm/aaaa"
                               Width="150"
-                              Height="32" />
+                              Height="34" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
           <TextBlock Text="Hasta:" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
@@ -184,7 +184,7 @@
                               CustomDateFormatString="dd/MM/yyyy"
                               PlaceholderText="dd/mm/aaaa"
                               Width="150"
-                              Height="32" />
+                              Height="34" />
         </StackPanel>
       </StackPanel>
 
@@ -200,12 +200,12 @@
                       BorderThickness="0,0,0,1"
                       Padding="14,10">
                 <Grid ColumnDefinitions="100,2*,150,135,110,118">
-                  <TextBlock Grid.Column="0" Classes="table-header" Text="FECHA" />
-                  <TextBlock Grid.Column="1" Classes="table-header" Text="CONCEPTO" />
-                  <TextBlock Grid.Column="2" Classes="table-header" Text="CATEGORÍA" />
-                  <TextBlock Grid.Column="3" Classes="table-header" Text="CLASIFICACIÓN" />
-                  <TextBlock Grid.Column="4" Classes="table-header" Text="MONTO" TextAlignment="Right" Margin="0,0,10,0" />
-                  <TextBlock Grid.Column="5" Classes="table-header" Text="ACCIONES" TextAlignment="Right" />
+                  <TextBlock Grid.Column="0" Classes="table-header" Text="Fecha" />
+                  <TextBlock Grid.Column="1" Classes="table-header" Text="Concepto" />
+                  <TextBlock Grid.Column="2" Classes="table-header" Text="Categoría" />
+                  <TextBlock Grid.Column="3" Classes="table-header" Text="Clasificación" />
+                  <TextBlock Grid.Column="4" Classes="table-header" Text="Monto" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="5" Classes="table-header" Text="Acciones" TextAlignment="Right" />
                 </Grid>
               </Border>
 
@@ -218,6 +218,7 @@
                       <Border Classes="table-row" Padding="14,10">
                         <Grid ColumnDefinitions="100,2*,150,135,110,118">
                           <TextBlock Grid.Column="0"
+                                     Classes="numeric"
                                      Text="{Binding DateDisplay}"
                                      FontSize="12.5"
                                      Foreground="{DynamicResource TextSecondaryBrush}"
@@ -257,6 +258,7 @@
                           </Border>
 
                           <TextBlock Grid.Column="4"
+                                     Classes="numeric"
                                      Text="{Binding AmountText}"
                                      FontSize="13"
                                      FontWeight="SemiBold"

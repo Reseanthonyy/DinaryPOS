@@ -50,7 +50,7 @@
                               CustomDateFormatString="dd/MM/yyyy"
                               PlaceholderText="dd/mm/aaaa"
                               Width="150"
-                              Height="32" />
+                              Height="34" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
           <TextBlock Text="Fecha fin:" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
@@ -59,7 +59,7 @@
                               CustomDateFormatString="dd/MM/yyyy"
                               PlaceholderText="dd/mm/aaaa"
                               Width="150"
-                              Height="32" />
+                              Height="34" />
         </StackPanel>
       </StackPanel>
 
@@ -69,17 +69,17 @@
                  Margin="0,0,0,12">
         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,4">
           <TextBlock Text="Tickets:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
-          <TextBlock Text="{Binding SalesCount}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Classes="numeric" Text="{Binding SalesCount}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,4">
           <TextBlock Text="Total vendido:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
-          <TextBlock Text="{Binding TotalSalesText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentForegroundBrush}" />
+          <TextBlock Classes="numeric" Text="{Binding TotalSalesText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentForegroundBrush}" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,4">
           <TextBlock Text="Ganancia registrada:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
           <Panel>
-            <TextBlock IsVisible="{Binding !IsTotalProfitNegative}" Text="{Binding TotalProfitText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource StatusOkForegroundBrush}" />
-            <TextBlock IsVisible="{Binding IsTotalProfitNegative}" Text="{Binding TotalProfitText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource DangerTextBrush}" />
+            <TextBlock Classes="numeric" IsVisible="{Binding !IsTotalProfitNegative}" Text="{Binding TotalProfitText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource StatusOkForegroundBrush}" />
+            <TextBlock Classes="numeric" IsVisible="{Binding IsTotalProfitNegative}" Text="{Binding TotalProfitText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource DangerTextBrush}" />
           </Panel>
           <TextBlock IsVisible="{Binding HasItemsWithoutCost}"
                      Text="{Binding ItemsWithoutCostNote}"
@@ -89,7 +89,7 @@
         </StackPanel>
         <StackPanel IsVisible="{Binding HasTaxSummary}" Orientation="Horizontal" Spacing="6" Margin="0,0,18,4">
           <TextBlock Text="IVA:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
-          <TextBlock Text="{Binding TotalTaxText}" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}" />
+          <TextBlock Classes="numeric" Text="{Binding TotalTaxText}" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}" />
         </StackPanel>
       </WrapPanel>
 
@@ -127,7 +127,7 @@
                   <Button Grid.Column="6" Classes="subtle-btn" Padding="2,2" MinHeight="22" HorizontalAlignment="Right" Margin="0,0,8,0" Command="{Binding SortByCommand}" CommandParameter="total" ToolTip.Tip="Ordenar por total">
                     <TextBlock Classes="table-header" Text="{Binding TotalHeader}" />
                   </Button>
-                  <TextBlock Grid.Column="7" Classes="table-header" Text="ACCIONES" TextAlignment="Right" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="7" Classes="table-header" Text="Acciones" TextAlignment="Right" VerticalAlignment="Center" />
                 </Grid>
               </Border>
 
@@ -141,7 +141,7 @@
                       <Border Classes="table-row" Padding="14,10">
                         <Grid ColumnDefinitions="92,145,1.6*,95,82,98,100,90">
                           <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
-                            <TextBlock Text="{Binding FolioDisplay}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentForegroundBrush}" />
+                            <TextBlock Classes="numeric" Text="{Binding FolioDisplay}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentForegroundBrush}" />
                             <Border IsVisible="{Binding IsCancelled}"
                                     HorizontalAlignment="Left"
                                     CornerRadius="4"
@@ -150,19 +150,21 @@
                               <TextBlock Text="Cancelado" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource DangerTextBrush}" />
                             </Border>
                           </StackPanel>
-                          <TextBlock Grid.Column="1" Text="{Binding DateTimeDisplay}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Classes="numeric" Text="{Binding DateTimeDisplay}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                           <TextBlock Grid.Column="2" Text="{Binding CustomerDisplay}" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0" />
-                          <TextBlock Grid.Column="3" Text="{Binding SubtotalText}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" />
-                          <TextBlock Grid.Column="4" Text="{Binding TaxText}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" />
-                          <TextBlock Grid.Column="5" Text="{Binding DiscountText}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" />
+                          <TextBlock Grid.Column="3" Classes="numeric" Text="{Binding SubtotalText}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" />
+                          <TextBlock Grid.Column="4" Classes="numeric" Text="{Binding TaxText}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" />
+                          <TextBlock Grid.Column="5" Classes="numeric" Text="{Binding DiscountText}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" />
                           <Panel Grid.Column="6" VerticalAlignment="Center" Margin="0,0,10,0">
-                            <TextBlock IsVisible="{Binding !IsCancelled}"
+                            <TextBlock Classes="numeric"
+                                       IsVisible="{Binding !IsCancelled}"
                                        Text="{Binding TotalText}"
                                        FontSize="13"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimaryBrush}"
                                        TextAlignment="Right" />
-                            <TextBlock IsVisible="{Binding IsCancelled}"
+                            <TextBlock Classes="numeric"
+                                       IsVisible="{Binding IsCancelled}"
                                        Text="{Binding TotalText}"
                                        FontSize="12.5"
                                        TextDecorations="Strikethrough"
@@ -228,7 +230,7 @@
                   <TextBlock Text="Cancelado" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource DangerTextBrush}" />
                 </Border>
               </StackPanel>
-              <TextBlock Text="{Binding DateTimeDisplay}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+              <TextBlock Classes="numeric" Text="{Binding DateTimeDisplay}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
             </StackPanel>
             <Button Grid.Column="1"
                     Classes="icon-btn"
@@ -273,13 +275,13 @@
                 <StackPanel>
                   <Border Background="{DynamicResource SurfaceMutedBrush}" Padding="10,7" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
                     <Grid ColumnDefinitions="66,*,68,62,62,74,80">
-                      <TextBlock Grid.Column="0" Classes="table-header" Text="CANT." />
-                      <TextBlock Grid.Column="1" Classes="table-header" Text="PRODUCTO" />
-                      <TextBlock Grid.Column="2" Classes="table-header" Text="P. UNIT" TextAlignment="Right" />
-                      <TextBlock Grid.Column="3" Classes="table-header" Text="DESC." TextAlignment="Right" />
+                      <TextBlock Grid.Column="0" Classes="table-header" Text="Cant." />
+                      <TextBlock Grid.Column="1" Classes="table-header" Text="Producto" />
+                      <TextBlock Grid.Column="2" Classes="table-header" Text="P. unit." TextAlignment="Right" />
+                      <TextBlock Grid.Column="3" Classes="table-header" Text="Desc." TextAlignment="Right" />
                       <TextBlock Grid.Column="4" Classes="table-header" Text="IVA" TextAlignment="Right" />
-                      <TextBlock Grid.Column="5" Classes="table-header" Text="IMPORTE" TextAlignment="Right" />
-                      <TextBlock Grid.Column="6" Classes="table-header" Text="DEVOL." TextAlignment="Right" />
+                      <TextBlock Grid.Column="5" Classes="table-header" Text="Importe" TextAlignment="Right" />
+                      <TextBlock Grid.Column="6" Classes="table-header" Text="Devol." TextAlignment="Right" />
                     </Grid>
                   </Border>
                   <ItemsControl ItemsSource="{Binding Items}">
@@ -287,7 +289,7 @@
                       <DataTemplate x:DataType="vm:SaleDetailLineViewModel">
                         <Border Classes="table-row" Padding="10,7">
                           <Grid ColumnDefinitions="66,*,68,62,62,74,80">
-                            <TextBlock Grid.Column="0" Text="{Binding QuantityText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="0" Classes="numeric" Text="{Binding QuantityText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,6,0" Spacing="1">
                               <TextBlock Text="{Binding ProductName}" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
                               <TextBlock IsVisible="{Binding HasPartialReturn}"
@@ -296,10 +298,10 @@
                                          FontWeight="SemiBold"
                                          Foreground="{DynamicResource WarningTextBrush}" />
                             </StackPanel>
-                            <TextBlock Grid.Column="2" Text="{Binding UnitPriceText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="3" Text="{Binding DiscountText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="4" Text="{Binding TaxText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="5" Text="{Binding LineTotalText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextAlignment="Right" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Classes="numeric" Text="{Binding UnitPriceText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="3" Classes="numeric" Text="{Binding DiscountText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="4" Classes="numeric" Text="{Binding TaxText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="5" Classes="numeric" Text="{Binding LineTotalText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextAlignment="Right" VerticalAlignment="Center" />
                             <Panel Grid.Column="6" HorizontalAlignment="Right" VerticalAlignment="Center">
                               <Button Classes="secondary"
                                       IsVisible="{Binding CanReturn}"
@@ -328,20 +330,20 @@
                 <Border Grid.Column="0" CornerRadius="6" Padding="12" Background="{DynamicResource SurfaceMutedBrush}">
                   <StackPanel Spacing="4">
                     <TextBlock Classes="section-title" Text="Pago" Margin="0,0,0,4" />
-                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Efectivo" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" /><TextBlock Grid.Column="1" Text="{Binding CashText}" FontSize="12" /></Grid>
-                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Tarjeta" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" /><TextBlock Grid.Column="1" Text="{Binding CardText}" FontSize="12" /></Grid>
-                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Transferencia" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" /><TextBlock Grid.Column="1" Text="{Binding TransferText}" FontSize="12" /></Grid>
-                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Cambio" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" /><TextBlock Grid.Column="1" Text="{Binding ChangeText}" FontSize="12" FontWeight="SemiBold" /></Grid>
-                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasRefundedAmount}" Margin="0,4,0,0"><TextBlock Text="Devuelto al cliente" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource DangerTextBrush}" /><TextBlock Grid.Column="1" Text="{Binding RefundedText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource DangerTextBrush}" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Efectivo" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" /><TextBlock Grid.Column="1" Classes="numeric" Text="{Binding CashText}" FontSize="12" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Tarjeta" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" /><TextBlock Grid.Column="1" Classes="numeric" Text="{Binding CardText}" FontSize="12" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Transferencia" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" /><TextBlock Grid.Column="1" Classes="numeric" Text="{Binding TransferText}" FontSize="12" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Cambio" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" /><TextBlock Grid.Column="1" Classes="numeric" Text="{Binding ChangeText}" FontSize="12" FontWeight="SemiBold" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasRefundedAmount}" Margin="0,4,0,0"><TextBlock Text="Devuelto al cliente" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource DangerTextBrush}" /><TextBlock Grid.Column="1" Classes="numeric" Text="{Binding RefundedText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource DangerTextBrush}" /></Grid>
                   </StackPanel>
                 </Border>
 
                 <Border Grid.Column="2" CornerRadius="6" Padding="12" Background="{DynamicResource SurfaceMutedBrush}">
                   <StackPanel Spacing="4">
-                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Subtotal" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" /><TextBlock Grid.Column="1" Text="{Binding SubtotalText}" FontSize="12" /></Grid>
-                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="IVA" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" /><TextBlock Grid.Column="1" Text="{Binding TaxText}" FontSize="12" /></Grid>
-                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Descuento" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" /><TextBlock Grid.Column="1" Text="{Binding DiscountText}" FontSize="12" /></Grid>
-                    <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0"><TextBlock Text="TOTAL" FontSize="14" FontWeight="Bold" /><TextBlock Grid.Column="1" Text="{Binding TotalText}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource AccentForegroundBrush}" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Subtotal" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" /><TextBlock Grid.Column="1" Classes="numeric" Text="{Binding SubtotalText}" FontSize="12" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="IVA" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" /><TextBlock Grid.Column="1" Classes="numeric" Text="{Binding TaxText}" FontSize="12" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Descuento" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" /><TextBlock Grid.Column="1" Classes="numeric" Text="{Binding DiscountText}" FontSize="12" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0"><TextBlock Text="Total" FontSize="14" FontWeight="Bold" /><TextBlock Grid.Column="1" Classes="numeric" Text="{Binding TotalText}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource AccentForegroundBrush}" /></Grid>
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBlock Text="Ganancia neta" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
                       <Panel Grid.Column="1">

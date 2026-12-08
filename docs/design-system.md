@@ -9,6 +9,7 @@ Guía visual oficial de **DinaryPOS**, fundamentada en **Microsoft Fluent 2 / Wi
 - **Distribución visual:** ~60% fondos base neutros, ~30% superficies/controles neutros y máximo **≤ 10%** para el acento primario e indicadores semánticos.
 - **Sin colores arbitrarios en vistas:** Usar exclusivamente recursos `DynamicResource` definidos en [AppStyles.axaml](file:///home/reseanthonyy/Projects/Personales/DinaryPOS/src/DinaryPOS.Desktop/Themes/AppStyles.axaml). Prohibido usar hexadecimales fijos, degradados decorativos o efectos *glassmorphism*.
 - **Prevención de halación en modo oscuro:** Nunca usar negro puro (`#000000`) ni blanco puro (`#FFFFFF`) en textos de lectura; usar grises carbón (`#202020` / `#272727`) y texto suave (`#F3F3F3`).
+- **Tema predeterminado y persistencia:** El arranque predeterminado utiliza tema **Claro (`Light`)** (polaridad positiva para legibilidad en punto de venta iluminado) y la preferencia elegida por el usuario (`Light` / `Dark`) se persiste localmente en `preferences.json`.
 - **Nunca depender solo del color:** Todo estado de éxito, advertencia, stock bajo o error debe incluir etiqueta descriptiva o icono además del color.
 
 ### Contraste mínimo WCAG 2.2 AA (`>= 4.5:1` en texto normal)

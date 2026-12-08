@@ -88,9 +88,9 @@
                   BorderThickness="0,0,0,1"
                   Padding="16,10">
             <Grid ColumnDefinitions="2.5*,1*,96">
-              <TextBlock Grid.Column="0" Classes="table-header" Text="CATEGORÍA" />
-              <TextBlock Grid.Column="1" Classes="table-header" Text="PRODUCTOS" />
-              <TextBlock Grid.Column="2" Classes="table-header" Text="ACCIONES" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="0" Classes="table-header" Text="Categoría" />
+              <TextBlock Grid.Column="1" Classes="table-header" Text="Productos" />
+              <TextBlock Grid.Column="2" Classes="table-header" Text="Acciones" HorizontalAlignment="Right" />
             </Grid>
           </Border>
 

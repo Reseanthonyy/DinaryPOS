@@ -88,10 +88,10 @@
                   BorderThickness="0,0,0,1"
                   Padding="16,10">
             <Grid ColumnDefinitions="2.4*,84,1*,96">
-              <TextBlock Grid.Column="0" Classes="table-header" Text="GRUPO" />
-              <TextBlock Grid.Column="1" Classes="table-header" Text="ORDEN" />
-              <TextBlock Grid.Column="2" Classes="table-header" Text="PRODUCTOS" />
-              <TextBlock Grid.Column="3" Classes="table-header" Text="ACCIONES" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="0" Classes="table-header" Text="Grupo" />
+              <TextBlock Grid.Column="1" Classes="table-header" Text="Orden" />
+              <TextBlock Grid.Column="2" Classes="table-header" Text="Productos" />
+              <TextBlock Grid.Column="3" Classes="table-header" Text="Acciones" HorizontalAlignment="Right" />
             </Grid>
           </Border>
 
