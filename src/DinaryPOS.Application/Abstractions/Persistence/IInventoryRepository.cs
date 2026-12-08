@@ -1,6 +1,8 @@
 using DinaryPOS.Application.Common.Pagination;
+using DinaryPOS.Application.Features.Inventory.BulkUpdateProducts;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
+using DinaryPOS.Domain.Common;
 using DinaryPOS.Domain.Inventory;
 
 namespace DinaryPOS.Application.Abstractions.Persistence;
@@ -39,4 +41,9 @@ public interface IInventoryRepository
     Task<int> GetNextSalesGroupDisplayOrderAsync(CancellationToken cancellationToken = default);
 
     Task AddSalesGroupAsync(SalesGroup salesGroup, CancellationToken cancellationToken = default);
+
+    Task<Result<BulkUpdateProductsResult>> BulkUpdateProductsAsync(
+        BulkUpdateProductsRequest request,
+        DateTimeOffset utcNow,
+        CancellationToken cancellationToken = default);
 }

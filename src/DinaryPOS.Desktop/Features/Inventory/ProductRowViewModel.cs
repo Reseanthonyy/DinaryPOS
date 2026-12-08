@@ -1,26 +1,38 @@
 using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
 using DinaryPOS.Desktop.Common;
 
 namespace DinaryPOS.Desktop.Features.Inventory;
 
-public sealed partial class ProductRowViewModel
+public sealed partial class ProductRowViewModel : ObservableObject
 {
     private readonly Action<ProductRowViewModel> _onEdit;
     private readonly Action<ProductRowViewModel> _onAdjustStock;
     private readonly Action<ProductRowViewModel> _onDelete;
+    private readonly Action<ProductRowViewModel, bool> _onSelectionChanged;
+    private bool _suppressSelectionCallback;
+
+    [ObservableProperty]
+    private bool _isSelected;
 
     public ProductRowViewModel(
+        int rowNumber,
         ProductListItemDto dto,
+        bool isSelected,
         Action<ProductRowViewModel> onEdit,
         Action<ProductRowViewModel> onAdjustStock,
-        Action<ProductRowViewModel> onDelete)
+        Action<ProductRowViewModel> onDelete,
+        Action<ProductRowViewModel, bool> onSelectionChanged)
     {
+        RowNumber = rowNumber;
         Dto = dto;
+        _isSelected = isSelected;
         _onEdit = onEdit;
         _onAdjustStock = onAdjustStock;
         _onDelete = onDelete;
+        _onSelectionChanged = onSelectionChanged;
     }
 
     public static string StockAdjustIconData => AppIcons.StockAdjust;
@@ -28,6 +40,10 @@ public sealed partial class ProductRowViewModel
     public static string EditIconData => AppIcons.Edit;
 
     public static string DeleteIconData => AppIcons.Delete;
+
+    public int RowNumber { get; }
+
+    public string RowNumberText => RowNumber.ToString(CultureInfo.InvariantCulture);
 
     public ProductListItemDto Dto { get; }
 
@@ -94,6 +110,32 @@ public sealed partial class ProductRowViewModel
     public IReadOnlyList<string> SalesGroupNames => Dto.SalesGroupNames;
 
     public bool HasSalesGroups => Dto.SalesGroupNames.Count > 0;
+
+    public void SetSelectedSilent(bool selected)
+    {
+        if (IsSelected == selected)
+        {
+            return;
+        }
+
+        _suppressSelectionCallback = true;
+        try
+        {
+            IsSelected = selected;
+        }
+        finally
+        {
+            _suppressSelectionCallback = false;
+        }
+    }
+
+    partial void OnIsSelectedChanged(bool value)
+    {
+        if (!_suppressSelectionCallback)
+        {
+            _onSelectionChanged(this, value);
+        }
+    }
 
     [RelayCommand]
     private void Edit() => _onEdit(this);

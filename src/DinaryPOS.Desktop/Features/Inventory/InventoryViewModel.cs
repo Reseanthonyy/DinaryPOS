@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DinaryPOS.Application.Common.Pagination;
 using DinaryPOS.Application.Features.Inventory.AdjustStock;
+using DinaryPOS.Application.Features.Inventory.BulkUpdateProducts;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProductById;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
@@ -16,6 +17,11 @@ using DinaryPOS.Desktop.Services;
 
 namespace DinaryPOS.Desktop.Features.Inventory;
 
+public sealed record BulkPickerOption(Guid? Id, string Label)
+{
+    public override string ToString() => Label;
+}
+
 public sealed partial class InventoryViewModel : PageViewModelBase
 {
     private static readonly LookupItemDto AllSuppliersOption = new(Guid.Empty, "Todos los proveedores");
@@ -25,13 +31,18 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     private readonly GetInventoryLookupsHandler _getLookups;
     private readonly SetProductActiveHandler _setProductActive;
     private readonly AdjustStockHandler _adjustStock;
+    private readonly BulkUpdateProductsHandler _bulkUpdateProducts;
     private readonly IToastService _toast;
+    private readonly HashSet<Guid> _selectedIds = [];
+    private readonly HashSet<Guid> _excludedIds = [];
     private InventoryLookupsDto _latestLookups = new([], [], [], []);
     private bool _suppressFilterReload;
+    private bool _suppressSelectionSync;
     private int _loadVersion;
     private CancellationTokenSource? _loadCts;
     private Guid? _stockAdjustProductId;
     private Guid? _deleteConfirmProductId;
+    private BulkProductActionType _pendingBulkAction;
 
     [ObservableProperty]
     private string _searchText = string.Empty;
@@ -77,10 +88,62 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     private string? _bannerMessage;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSelectAllMatching))]
+    [NotifyPropertyChangedFor(nameof(SelectAllMatchingPromptText))]
     private int _totalCount;
 
     [ObservableProperty]
     private int _lowStockCount;
+
+    // Multi-row selection state
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectionSummaryText))]
+    [NotifyPropertyChangedFor(nameof(CanSelectAllMatching))]
+    private bool _isAllMatchingSelected;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSelectAllMatching))]
+    private bool _isCurrentPageAllSelected;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    [NotifyPropertyChangedFor(nameof(SelectionSummaryText))]
+    [NotifyPropertyChangedFor(nameof(ActionsButtonText))]
+    [NotifyPropertyChangedFor(nameof(CanSelectAllMatching))]
+    [NotifyPropertyChangedFor(nameof(SelectAllMatchingPromptText))]
+    private int _selectedCount;
+
+    // Bulk action modal state
+    [ObservableProperty]
+    private bool _isBulkModalOpen;
+
+    [ObservableProperty]
+    private bool _isBulkBusy;
+
+    [ObservableProperty]
+    private string _bulkModalTitle = string.Empty;
+
+    [ObservableProperty]
+    private string _bulkModalDescription = string.Empty;
+
+    [ObservableProperty]
+    private string _bulkPickerLabel = string.Empty;
+
+    [ObservableProperty]
+    private bool _showBulkPicker;
+
+    [ObservableProperty]
+    private bool _isBulkDeleteAction;
+
+    [ObservableProperty]
+    private string _bulkConfirmButtonText = "Aplicar";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBulkModalError))]
+    private string? _bulkModalError;
+
+    [ObservableProperty]
+    private BulkPickerOption? _selectedBulkPickerOption;
 
     // Quick stock adjustment modal state
     [ObservableProperty]
@@ -113,6 +176,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         SaveProductHandler saveProduct,
         SetProductActiveHandler setProductActive,
         AdjustStockHandler adjustStock,
+        BulkUpdateProductsHandler bulkUpdateProducts,
         QuickCreateLookupHandler quickCreateLookup,
         IImagePickerService imagePicker,
         IToastService toast)
@@ -122,6 +186,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         _getLookups = getLookups;
         _setProductActive = setProductActive;
         _adjustStock = adjustStock;
+        _bulkUpdateProducts = bulkUpdateProducts;
         _toast = toast;
         Pagination = new PaginationStateViewModel(() => _ = LoadProductsAsync(), defaultPageSize: 25);
         Editor = new ProductEditorViewModel(
@@ -150,6 +215,8 @@ public sealed partial class InventoryViewModel : PageViewModelBase
 
     public static string UploadIconData => AppIcons.Upload;
 
+    public static string ChevronDownIconData => AppIcons.ChevronDown;
+
     [RelayCommand]
     private void OpenImport() => ImportRequested?.Invoke(this, EventArgs.Empty);
 
@@ -172,6 +239,8 @@ public sealed partial class InventoryViewModel : PageViewModelBase
 
     public ObservableCollection<LookupItemDto> SupplierFilters { get; } = [];
 
+    public ObservableCollection<BulkPickerOption> BulkPickerOptions { get; } = [];
+
     public bool IsEmpty => !IsLoading && Products.Count == 0;
 
     public bool HasProducts => Products.Count > 0;
@@ -180,9 +249,30 @@ public sealed partial class InventoryViewModel : PageViewModelBase
 
     public bool HasStockAdjustError => !string.IsNullOrWhiteSpace(StockAdjustError);
 
+    public bool HasBulkModalError => !string.IsNullOrWhiteSpace(BulkModalError);
+
     public bool IsAllFilterSelected => StatusFilter == ProductStatusFilter.ActiveOnly;
 
     public bool IsLowStockFilterSelected => StatusFilter == ProductStatusFilter.LowStockOnly;
+
+    public bool HasSelection => SelectedCount > 0;
+
+    public string ActionsButtonText => $"Acciones ({SelectedCount:N0})";
+
+    public string SelectionSummaryText => IsAllMatchingSelected && _excludedIds.Count == 0
+        ? $"Todos los {SelectedCount:N0} productos del filtro actual seleccionados."
+        : SelectedCount == 1
+            ? "1 producto seleccionado."
+            : $"{SelectedCount:N0} productos seleccionados.";
+
+    public bool CanSelectAllMatching =>
+        !IsAllMatchingSelected &&
+        IsCurrentPageAllSelected &&
+        TotalCount > Products.Count &&
+        Products.Count > 0;
+
+    public string SelectAllMatchingPromptText =>
+        $"Seleccionar los {TotalCount:N0} productos del filtro actual";
 
     public string BarcodeSortIndicator => GetSortIndicator(ProductSortColumn.Barcode);
     public string NameSortIndicator => GetSortIndicator(ProductSortColumn.Name);
@@ -202,6 +292,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     {
         if (!_suppressFilterReload)
         {
+            ClearSelectionInternal();
             Pagination.ResetToFirstPage();
             _ = DebouncedLoadProductsAsync();
         }
@@ -211,9 +302,68 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     {
         if (!_suppressFilterReload)
         {
+            ClearSelectionInternal();
             Pagination.ResetToFirstPage();
             _ = LoadProductsAsync();
         }
+    }
+
+    partial void OnIsCurrentPageAllSelectedChanged(bool value)
+    {
+        if (_suppressSelectionSync)
+        {
+            return;
+        }
+
+        _suppressSelectionSync = true;
+        try
+        {
+            if (IsAllMatchingSelected)
+            {
+                foreach (var row in Products)
+                {
+                    if (value)
+                    {
+                        _excludedIds.Remove(row.Id);
+                    }
+                    else
+                    {
+                        _excludedIds.Add(row.Id);
+                    }
+
+                    row.SetSelectedSilent(value);
+                }
+
+                if (!value && TotalCount - _excludedIds.Count <= 0)
+                {
+                    IsAllMatchingSelected = false;
+                    _excludedIds.Clear();
+                    _selectedIds.Clear();
+                }
+            }
+            else
+            {
+                foreach (var row in Products)
+                {
+                    if (value)
+                    {
+                        _selectedIds.Add(row.Id);
+                    }
+                    else
+                    {
+                        _selectedIds.Remove(row.Id);
+                    }
+
+                    row.SetSelectedSilent(value);
+                }
+            }
+        }
+        finally
+        {
+            _suppressSelectionSync = false;
+        }
+
+        UpdateSelectionUiState();
     }
 
     [RelayCommand]
@@ -249,8 +399,215 @@ public sealed partial class InventoryViewModel : PageViewModelBase
             _ => ProductStatusFilter.ActiveOnly,
         };
 
+        ClearSelectionInternal();
         Pagination.ResetToFirstPage();
         _ = LoadProductsAsync();
+    }
+
+    [RelayCommand]
+    private void SelectAllMatching()
+    {
+        if (TotalCount == 0)
+        {
+            return;
+        }
+
+        IsAllMatchingSelected = true;
+        _selectedIds.Clear();
+        _excludedIds.Clear();
+
+        _suppressSelectionSync = true;
+        try
+        {
+            foreach (var row in Products)
+            {
+                row.SetSelectedSilent(true);
+            }
+        }
+        finally
+        {
+            _suppressSelectionSync = false;
+        }
+
+        UpdateSelectionUiState();
+    }
+
+    [RelayCommand]
+    private void ClearSelection() => ClearSelectionInternal();
+
+    [RelayCommand]
+    private async Task OpenBulkActionAsync(string actionKey)
+    {
+        if (!HasSelection)
+        {
+            return;
+        }
+
+        await LoadLookupsAsync();
+        BulkModalError = null;
+        BulkPickerOptions.Clear();
+
+        switch (actionKey)
+        {
+            case "supplier":
+                _pendingBulkAction = BulkProductActionType.AssignSupplier;
+                BulkModalTitle = "Vincular proveedor";
+                BulkModalDescription = $"El proveedor elegido se asignará a {SelectedCount:N0} producto(s) seleccionado(s).";
+                BulkPickerLabel = "Proveedor";
+                ShowBulkPicker = true;
+                IsBulkDeleteAction = false;
+                BulkConfirmButtonText = "Aplicar proveedor";
+
+                BulkPickerOptions.Add(new BulkPickerOption(null, "Sin proveedor"));
+                foreach (var sup in _latestLookups.Suppliers)
+                {
+                    BulkPickerOptions.Add(new BulkPickerOption(sup.Id, sup.Name));
+                }
+
+                SelectedBulkPickerOption = BulkPickerOptions.FirstOrDefault();
+                break;
+
+            case "unit":
+                _pendingBulkAction = BulkProductActionType.ChangeUnitOfMeasure;
+                BulkModalTitle = "Cambiar unidad de medida";
+                BulkModalDescription = $"La unidad elegida se aplicará a {SelectedCount:N0} producto(s) seleccionado(s).";
+                BulkPickerLabel = "Unidad de medida";
+                ShowBulkPicker = true;
+                IsBulkDeleteAction = false;
+                BulkConfirmButtonText = "Aplicar unidad";
+
+                foreach (var unit in _latestLookups.Units)
+                {
+                    BulkPickerOptions.Add(new BulkPickerOption(unit.Id, unit.DisplayLabel));
+                }
+
+                SelectedBulkPickerOption = BulkPickerOptions.FirstOrDefault();
+                break;
+
+            case "category":
+                _pendingBulkAction = BulkProductActionType.AssignCategory;
+                BulkModalTitle = "Asignar categoría";
+                BulkModalDescription = $"La categoría elegida se asignará a {SelectedCount:N0} producto(s) seleccionado(s).";
+                BulkPickerLabel = "Categoría";
+                ShowBulkPicker = true;
+                IsBulkDeleteAction = false;
+                BulkConfirmButtonText = "Aplicar categoría";
+
+                BulkPickerOptions.Add(new BulkPickerOption(null, "Sin categoría"));
+                foreach (var cat in _latestLookups.Categories)
+                {
+                    BulkPickerOptions.Add(new BulkPickerOption(cat.Id, cat.Name));
+                }
+
+                SelectedBulkPickerOption = BulkPickerOptions.FirstOrDefault();
+                break;
+
+            case "sales-group":
+                _pendingBulkAction = BulkProductActionType.AddToSalesGroup;
+                BulkModalTitle = "Agregar a grupo de venta";
+                BulkModalDescription = $"Los {SelectedCount:N0} producto(s) seleccionado(s) se vincularán al grupo de venta elegido (se conservan sus grupos actuales).";
+                BulkPickerLabel = "Grupo de venta";
+                ShowBulkPicker = true;
+                IsBulkDeleteAction = false;
+                BulkConfirmButtonText = "Agregar al grupo";
+
+                foreach (var group in _latestLookups.SalesGroups)
+                {
+                    BulkPickerOptions.Add(new BulkPickerOption(group.Id, group.Name));
+                }
+
+                SelectedBulkPickerOption = BulkPickerOptions.FirstOrDefault();
+                break;
+
+            case "delete":
+                _pendingBulkAction = BulkProductActionType.SoftDelete;
+                BulkModalTitle = "Eliminar productos seleccionados";
+                BulkModalDescription = $"¿Seguro que deseas eliminar {SelectedCount:N0} producto(s) del catálogo activo? Dejarán de estar disponibles para ventas y compras.";
+                BulkPickerLabel = string.Empty;
+                ShowBulkPicker = false;
+                IsBulkDeleteAction = true;
+                BulkConfirmButtonText = $"Eliminar ({SelectedCount:N0})";
+                SelectedBulkPickerOption = null;
+                break;
+
+            default:
+                return;
+        }
+
+        IsBulkModalOpen = true;
+    }
+
+    [RelayCommand]
+    private void CancelBulkAction()
+    {
+        if (IsBulkBusy)
+        {
+            return;
+        }
+
+        IsBulkModalOpen = false;
+        BulkModalError = null;
+    }
+
+    [RelayCommand]
+    private async Task ConfirmBulkActionAsync()
+    {
+        if (IsBulkBusy || !HasSelection)
+        {
+            return;
+        }
+
+        BulkModalError = null;
+        if (ShowBulkPicker && SelectedBulkPickerOption is null)
+        {
+            BulkModalError = "Selecciona una opción para continuar.";
+            return;
+        }
+
+        var selection = IsAllMatchingSelected
+            ? new BulkProductSelection(
+                ApplyToFilter: true,
+                SelectedIds: [],
+                Filter: BuildCurrentFilter(),
+                ExcludedIds: _excludedIds.ToList())
+            : new BulkProductSelection(
+                ApplyToFilter: false,
+                SelectedIds: _selectedIds.ToList());
+
+        IsBulkBusy = true;
+        try
+        {
+            var result = await _bulkUpdateProducts.HandleAsync(new BulkUpdateProductsRequest(
+                Action: _pendingBulkAction,
+                Selection: selection,
+                TargetId: SelectedBulkPickerOption?.Id));
+
+            if (result.IsFailure)
+            {
+                BulkModalError = result.Error.Message;
+                return;
+            }
+
+            var affected = result.Value.AffectedCount;
+            var message = _pendingBulkAction switch
+            {
+                BulkProductActionType.AssignSupplier => $"Proveedor actualizado en {affected:N0} producto(s).",
+                BulkProductActionType.ChangeUnitOfMeasure => $"Unidad de medida actualizada en {affected:N0} producto(s).",
+                BulkProductActionType.AssignCategory => $"Categoría actualizada en {affected:N0} producto(s).",
+                BulkProductActionType.AddToSalesGroup => $"Se agregaron {affected:N0} producto(s) al grupo de venta.",
+                BulkProductActionType.SoftDelete => $"Se eliminaron {affected:N0} producto(s) del catálogo.",
+                _ => $"Acción aplicada a {affected:N0} producto(s).",
+            };
+
+            IsBulkModalOpen = false;
+            ClearSelectionInternal();
+            await ReloadAllAsync();
+            _toast.ShowSuccess(message);
+        }
+        finally
+        {
+            IsBulkBusy = false;
+        }
     }
 
     [RelayCommand]
@@ -328,6 +685,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
             return;
         }
 
+        _selectedIds.Remove(productId);
         await LoadProductsAsync();
         _toast.ShowSuccess($"Producto \"{productName}\" eliminado.");
     }
@@ -348,6 +706,97 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         }
 
         return SortDirection == SortDirection.Ascending ? " ↑" : " ↓";
+    }
+
+    private ProductFilter BuildCurrentFilter() => new(
+        SearchText: SearchText,
+        Status: StatusFilter,
+        SupplierId: SelectedSupplierFilter is { Id: var sid } && sid != Guid.Empty ? sid : null,
+        SortBy: SortColumn,
+        SortDirection: SortDirection);
+
+    private bool IsProductSelected(Guid productId) =>
+        IsAllMatchingSelected
+            ? !_excludedIds.Contains(productId)
+            : _selectedIds.Contains(productId);
+
+    private void OnRowSelectionChanged(ProductRowViewModel row, bool isSelected)
+    {
+        if (_suppressSelectionSync)
+        {
+            return;
+        }
+
+        if (IsAllMatchingSelected)
+        {
+            if (isSelected)
+            {
+                _excludedIds.Remove(row.Id);
+            }
+            else
+            {
+                _excludedIds.Add(row.Id);
+                if (TotalCount - _excludedIds.Count <= 0)
+                {
+                    IsAllMatchingSelected = false;
+                    _excludedIds.Clear();
+                    _selectedIds.Clear();
+                }
+            }
+        }
+        else
+        {
+            if (isSelected)
+            {
+                _selectedIds.Add(row.Id);
+            }
+            else
+            {
+                _selectedIds.Remove(row.Id);
+            }
+        }
+
+        UpdateSelectionUiState();
+    }
+
+    private void ClearSelectionInternal()
+    {
+        IsAllMatchingSelected = false;
+        _selectedIds.Clear();
+        _excludedIds.Clear();
+
+        _suppressSelectionSync = true;
+        try
+        {
+            foreach (var row in Products)
+            {
+                row.SetSelectedSilent(false);
+            }
+        }
+        finally
+        {
+            _suppressSelectionSync = false;
+        }
+
+        UpdateSelectionUiState();
+    }
+
+    private void UpdateSelectionUiState()
+    {
+        SelectedCount = IsAllMatchingSelected
+            ? Math.Max(0, TotalCount - _excludedIds.Count)
+            : _selectedIds.Count;
+
+        var allOnPage = Products.Count > 0 && Products.All(r => r.IsSelected);
+        _suppressSelectionSync = true;
+        try
+        {
+            IsCurrentPageAllSelected = allOnPage;
+        }
+        finally
+        {
+            _suppressSelectionSync = false;
+        }
     }
 
     private async Task ReloadAllAsync()
@@ -425,12 +874,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         IsLoading = true;
         try
         {
-            var filter = new ProductFilter(
-                SearchText: SearchText,
-                Status: StatusFilter,
-                SupplierId: SelectedSupplierFilter is { Id: var sid } && sid != Guid.Empty ? sid : null,
-                SortBy: SortColumn,
-                SortDirection: SortDirection);
+            var filter = BuildCurrentFilter();
 
             var pageResult = await _getProducts.HandlePageAsync(
                 filter,
@@ -443,21 +887,27 @@ public sealed partial class InventoryViewModel : PageViewModelBase
             }
 
             var items = pageResult.Page.Items;
+            var firstIndex = pageResult.Page.FirstItemIndex;
             var rows = new List<ProductRowViewModel>(items.Count);
 
-            foreach (var item in items)
+            for (var i = 0; i < items.Count; i++)
             {
+                var item = items[i];
                 rows.Add(new ProductRowViewModel(
-                    item,
+                    rowNumber: firstIndex + i,
+                    dto: item,
+                    isSelected: IsProductSelected(item.Id),
                     onEdit: row => _ = OpenEditProductAsync(row.Id),
                     onAdjustStock: OpenStockAdjustModal,
-                    onDelete: RequestDeleteProduct));
+                    onDelete: RequestDeleteProduct,
+                    onSelectionChanged: OnRowSelectionChanged));
             }
 
             Products = rows;
             TotalCount = pageResult.Page.TotalCount;
             LowStockCount = pageResult.LowStockCount;
             Pagination.UpdateTotals(pageResult.Page.TotalCount, pageResult.Page.PageNumber);
+            UpdateSelectionUiState();
         }
         finally
         {

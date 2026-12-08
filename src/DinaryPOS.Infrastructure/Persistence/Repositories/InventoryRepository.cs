@@ -1,7 +1,9 @@
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Common.Pagination;
+using DinaryPOS.Application.Features.Inventory.BulkUpdateProducts;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
+using DinaryPOS.Domain.Common;
 using DinaryPOS.Domain.Inventory;
 using Microsoft.EntityFrameworkCore;
 
@@ -473,5 +475,191 @@ internal sealed class InventoryRepository : IInventoryRepository
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         db.SalesGroups.Add(salesGroup);
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<Result<BulkUpdateProductsResult>> BulkUpdateProductsAsync(
+        BulkUpdateProductsRequest request,
+        DateTimeOffset utcNow,
+        CancellationToken cancellationToken = default)
+    {
+        return await Task.Run(async () =>
+        {
+            await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+            List<Guid> targetIds;
+            if (!request.Selection.ApplyToFilter)
+            {
+                targetIds = request.Selection.SelectedIds.Distinct().ToList();
+            }
+            else
+            {
+                var filter = request.Selection.Filter ?? new ProductFilter();
+                var baseQuery = ApplyFilters(db.Products.AsNoTracking(), filter);
+
+                if (!string.IsNullOrWhiteSpace(filter.SearchText))
+                {
+                    var term = SearchTextHelper.Normalize(filter.SearchText);
+                    var candidates = await baseQuery
+                        .Select(p => new ProductSearchCandidate(
+                            p.Id,
+                            p.Name,
+                            p.Barcode,
+                            p.LocationReference,
+                            p.Description,
+                            p.Category != null ? p.Category.Name : null,
+                            p.Supplier != null ? p.Supplier.Name : null,
+                            p.PurchasePrice,
+                            p.SalePrice,
+                            p.MinStock,
+                            p.CurrentStock,
+                            p.IsActive))
+                        .ToListAsync(cancellationToken);
+
+                    targetIds = candidates.Where(c => MatchesCandidate(c, term)).Select(c => c.Id).ToList();
+                }
+                else
+                {
+                    targetIds = await baseQuery.Select(p => p.Id).ToListAsync(cancellationToken);
+                }
+
+                if (request.Selection.ExcludedIds is { Count: > 0 } excluded)
+                {
+                    var excludedSet = excluded.ToHashSet();
+                    targetIds = targetIds.Where(id => !excludedSet.Contains(id)).ToList();
+                }
+            }
+
+            if (targetIds.Count == 0)
+            {
+                return Result.Success(new BulkUpdateProductsResult(0));
+            }
+
+            switch (request.Action)
+            {
+                case BulkProductActionType.AssignSupplier when request.TargetId.HasValue:
+                    if (!await db.Suppliers.AsNoTracking().AnyAsync(s => s.Id == request.TargetId.Value, cancellationToken))
+                    {
+                        return Result.Failure<BulkUpdateProductsResult>(
+                            DomainError.NotFound("Inventory.SupplierNotFound", "El proveedor seleccionado no existe."));
+                    }
+
+                    break;
+
+                case BulkProductActionType.ChangeUnitOfMeasure:
+                    if (!request.TargetId.HasValue ||
+                        !await db.UnitsOfMeasure.AsNoTracking().AnyAsync(u => u.Id == request.TargetId.Value && u.IsActive, cancellationToken))
+                    {
+                        return Result.Failure<BulkUpdateProductsResult>(
+                            DomainError.NotFound("Inventory.UnitNotFound", "La unidad de medida seleccionada no existe."));
+                    }
+
+                    break;
+
+                case BulkProductActionType.AssignCategory when request.TargetId.HasValue:
+                    if (!await db.Categories.AsNoTracking().AnyAsync(c => c.Id == request.TargetId.Value, cancellationToken))
+                    {
+                        return Result.Failure<BulkUpdateProductsResult>(
+                            DomainError.NotFound("Inventory.CategoryNotFound", "La categoría seleccionada no existe."));
+                    }
+
+                    break;
+
+                case BulkProductActionType.AddToSalesGroup:
+                    if (!request.TargetId.HasValue ||
+                        !await db.SalesGroups.AsNoTracking().AnyAsync(g => g.Id == request.TargetId.Value && g.IsActive, cancellationToken))
+                    {
+                        return Result.Failure<BulkUpdateProductsResult>(
+                            DomainError.NotFound("Inventory.SalesGroupNotFound", "El grupo de venta seleccionado no existe."));
+                    }
+
+                    break;
+            }
+
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+            var affectedCount = 0;
+            const int ChunkSize = 500;
+
+            for (var offset = 0; offset < targetIds.Count; offset += ChunkSize)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var chunkIds = targetIds.GetRange(offset, Math.Min(ChunkSize, targetIds.Count - offset));
+
+                switch (request.Action)
+                {
+                    case BulkProductActionType.AssignSupplier:
+                        affectedCount += await db.Products
+                            .Where(p => chunkIds.Contains(p.Id))
+                            .ExecuteUpdateAsync(s => s
+                                .SetProperty(p => p.SupplierId, request.TargetId)
+                                .SetProperty(p => p.UpdatedAtUtc, utcNow),
+                                cancellationToken);
+                        break;
+
+                    case BulkProductActionType.ChangeUnitOfMeasure:
+                        affectedCount += await db.Products
+                            .Where(p => chunkIds.Contains(p.Id))
+                            .ExecuteUpdateAsync(s => s
+                                .SetProperty(p => p.UnitOfMeasureId, request.TargetId!.Value)
+                                .SetProperty(p => p.UpdatedAtUtc, utcNow),
+                                cancellationToken);
+                        break;
+
+                    case BulkProductActionType.AssignCategory:
+                        affectedCount += await db.Products
+                            .Where(p => chunkIds.Contains(p.Id))
+                            .ExecuteUpdateAsync(s => s
+                                .SetProperty(p => p.CategoryId, request.TargetId)
+                                .SetProperty(p => p.UpdatedAtUtc, utcNow),
+                                cancellationToken);
+                        break;
+
+                    case BulkProductActionType.SoftDelete:
+                        affectedCount += await db.Products
+                            .Where(p => chunkIds.Contains(p.Id) && p.IsActive)
+                            .ExecuteUpdateAsync(s => s
+                                .SetProperty(p => p.IsActive, false)
+                                .SetProperty(p => p.UpdatedAtUtc, utcNow),
+                                cancellationToken);
+                        break;
+
+                    case BulkProductActionType.AddToSalesGroup:
+                        var groupId = request.TargetId!.Value;
+                        var alreadyLinked = await db.SalesGroupProducts
+                            .AsNoTracking()
+                            .Where(l => l.SalesGroupId == groupId && chunkIds.Contains(l.ProductId))
+                            .Select(l => l.ProductId)
+                            .ToListAsync(cancellationToken);
+                        var linkedSet = alreadyLinked.ToHashSet();
+
+                        var addedInChunk = 0;
+                        foreach (var productId in chunkIds)
+                        {
+                            if (!linkedSet.Contains(productId))
+                            {
+                                db.SalesGroupProducts.Add(new SalesGroupProduct
+                                {
+                                    SalesGroupId = groupId,
+                                    ProductId = productId,
+                                    DisplayOrder = 0,
+                                });
+                                addedInChunk++;
+                            }
+                        }
+
+                        if (addedInChunk > 0)
+                        {
+                            await db.SaveChangesAsync(cancellationToken);
+                            db.ChangeTracker.Clear();
+                            affectedCount += addedInChunk;
+                        }
+
+                        break;
+                }
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            return Result.Success(new BulkUpdateProductsResult(affectedCount));
+        }, cancellationToken);
     }
 }

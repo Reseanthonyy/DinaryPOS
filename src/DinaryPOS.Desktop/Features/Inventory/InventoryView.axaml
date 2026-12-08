@@ -127,6 +127,82 @@
                 </Grid>
             </Border>
 
+            <!-- Selection & Bulk Actions Bar -->
+            <Border DockPanel.Dock="Top"
+                    IsVisible="{Binding HasSelection}"
+                    Background="{DynamicResource AccentSoftBrush}"
+                    BorderBrush="{DynamicResource AccentForegroundBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="12,8"
+                    Margin="0,0,0,10">
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                    <StackPanel Grid.Column="0"
+                                Orientation="Horizontal"
+                                Spacing="10"
+                                VerticalAlignment="Center">
+                        <TextBlock Text="{Binding SelectionSummaryText}"
+                                   FontSize="12.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AccentForegroundBrush}"
+                                   VerticalAlignment="Center" />
+                        <Button Classes="subtle-btn"
+                                IsVisible="{Binding CanSelectAllMatching}"
+                                Padding="8,3"
+                                MinHeight="26"
+                                Command="{Binding SelectAllMatchingCommand}">
+                            <TextBlock Text="{Binding SelectAllMatchingPromptText}"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AccentForegroundBrush}"
+                                       TextDecorations="Underline" />
+                        </Button>
+                    </StackPanel>
+
+                    <Button Grid.Column="1"
+                            Classes="subtle-btn"
+                            Padding="10,4"
+                            MinHeight="30"
+                            Margin="0,0,8,0"
+                            Content="Limpiar selección"
+                            Command="{Binding ClearSelectionCommand}" />
+
+                    <Button Grid.Column="2"
+                            Classes="primary"
+                            Height="32"
+                            Padding="12,5">
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="Vincular proveedor..."
+                                          Command="{Binding OpenBulkActionCommand}"
+                                          CommandParameter="supplier" />
+                                <MenuItem Header="Cambiar unidad de medida..."
+                                          Command="{Binding OpenBulkActionCommand}"
+                                          CommandParameter="unit" />
+                                <MenuItem Header="Asignar categoría..."
+                                          Command="{Binding OpenBulkActionCommand}"
+                                          CommandParameter="category" />
+                                <MenuItem Header="Agregar a grupo de venta..."
+                                          Command="{Binding OpenBulkActionCommand}"
+                                          CommandParameter="sales-group" />
+                                <Separator />
+                                <MenuItem Header="Eliminar seleccionados..."
+                                          Foreground="{DynamicResource DangerTextBrush}"
+                                          Command="{Binding OpenBulkActionCommand}"
+                                          CommandParameter="delete" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding ActionsButtonText}" VerticalAlignment="Center" />
+                            <PathIcon Data="{Binding ChevronDownIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                      Width="12"
+                                      Height="12"
+                                      Foreground="White" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+
             <!-- Product List / Empty State -->
             <Grid>
                 <!-- Empty State -->
@@ -172,37 +248,50 @@
                         <ScrollViewer HorizontalScrollBarVisibility="Auto"
                                       VerticalScrollBarVisibility="Disabled">
                             <DockPanel LastChildFill="True"
-                                       MinWidth="960"
-                                       Width="{Binding $parent[ScrollViewer].Viewport.Width, Converter={x:Static common:MinDoubleConverter.Instance}, ConverterParameter=960}">
+                                       MinWidth="1040"
+                                       Width="{Binding $parent[ScrollViewer].Viewport.Width, Converter={x:Static common:MinDoubleConverter.Instance}, ConverterParameter=1040}">
                                 <!-- Sortable Table Header -->
                                 <Border DockPanel.Dock="Top"
                                         Background="{DynamicResource SurfaceMutedBrush}"
                                         BorderBrush="{DynamicResource BorderSubtleBrush}"
                                         BorderThickness="0,0,0,1"
                                         Padding="14,7">
-                                    <Grid ColumnDefinitions="115,2.2*,1.15*,94,114,82,108,1.1*,104">
-                                        <Button Grid.Column="0"
+                                    <Grid ColumnDefinitions="44,36,115,2.1*,1.1*,90,108,80,104,1.05*,100">
+                                        <TextBlock Grid.Column="0"
+                                                   Text="#"
+                                                   Classes="table-header"
+                                                   TextAlignment="Right"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,8,0" />
+                                        <CheckBox Grid.Column="1"
+                                                  IsChecked="{Binding IsCurrentPageAllSelected}"
+                                                  MinWidth="0"
+                                                  Padding="0"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  ToolTip.Tip="Seleccionar todos en esta página" />
+                                        <Button Grid.Column="2"
                                                 Classes="table-header-btn"
                                                 Command="{Binding ToggleSortCommand}"
                                                 CommandParameter="Barcode"
                                                 Margin="0,0,8,0">
                                             <TextBlock Text="{Binding BarcodeSortIndicator, StringFormat='Código{0}'}" />
                                         </Button>
-                                        <Button Grid.Column="1"
+                                        <Button Grid.Column="3"
                                                 Classes="table-header-btn"
                                                 Command="{Binding ToggleSortCommand}"
                                                 CommandParameter="Name"
                                                 Margin="0,0,10,0">
                                             <TextBlock Text="{Binding NameSortIndicator, StringFormat='Nombre{0}'}" />
                                         </Button>
-                                        <Button Grid.Column="2"
+                                        <Button Grid.Column="4"
                                                 Classes="table-header-btn"
                                                 Command="{Binding ToggleSortCommand}"
                                                 CommandParameter="Supplier"
                                                 Margin="0,0,10,0">
                                             <TextBlock Text="{Binding SupplierSortIndicator, StringFormat='Proveedor{0}'}" />
                                         </Button>
-                                        <Button Grid.Column="3"
+                                        <Button Grid.Column="5"
                                                 Classes="table-header-btn"
                                                 HorizontalContentAlignment="Right"
                                                 Command="{Binding ToggleSortCommand}"
@@ -210,7 +299,7 @@
                                                 Margin="0,0,10,0">
                                             <TextBlock Text="{Binding PurchasePriceSortIndicator, StringFormat='P. Compra{0}'}" />
                                         </Button>
-                                        <Button Grid.Column="4"
+                                        <Button Grid.Column="6"
                                                 Classes="table-header-btn"
                                                 HorizontalContentAlignment="Right"
                                                 Command="{Binding ToggleSortCommand}"
@@ -218,7 +307,7 @@
                                                 Margin="0,0,10,0">
                                             <TextBlock Text="{Binding SalePriceSortIndicator, StringFormat='P. Venta{0}'}" />
                                         </Button>
-                                        <Button Grid.Column="5"
+                                        <Button Grid.Column="7"
                                                 Classes="table-header-btn"
                                                 HorizontalContentAlignment="Right"
                                                 Command="{Binding ToggleSortCommand}"
@@ -226,7 +315,7 @@
                                                 Margin="0,0,10,0">
                                             <TextBlock Text="{Binding MinStockSortIndicator, StringFormat='Mínimo{0}'}" />
                                         </Button>
-                                        <Button Grid.Column="6"
+                                        <Button Grid.Column="8"
                                                 Classes="table-header-btn"
                                                 HorizontalContentAlignment="Right"
                                                 Command="{Binding ToggleSortCommand}"
@@ -234,14 +323,14 @@
                                                 Margin="0,0,12,0">
                                             <TextBlock Text="{Binding CurrentStockSortIndicator, StringFormat='Existencias{0}'}" />
                                         </Button>
-                                        <Button Grid.Column="7"
+                                        <Button Grid.Column="9"
                                                 Classes="table-header-btn"
                                                 Command="{Binding ToggleSortCommand}"
                                                 CommandParameter="LocationReference"
                                                 Margin="0,0,10,0">
                                             <TextBlock Text="{Binding LocationReferenceSortIndicator, StringFormat='Referencia{0}'}" />
                                         </Button>
-                                        <TextBlock Grid.Column="8" Text="Acciones" Classes="table-header" TextAlignment="Right" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="10" Text="Acciones" Classes="table-header" TextAlignment="Right" VerticalAlignment="Center" />
                                     </Grid>
                                 </Border>
 
@@ -251,9 +340,26 @@
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:ProductRowViewModel">
                                             <Border Classes="table-row" Padding="14,9">
-                                                <Grid ColumnDefinitions="115,2.2*,1.15*,94,114,82,108,1.1*,104">
-                                                    <!-- Barcode -->
+                                                <Grid ColumnDefinitions="44,36,115,2.1*,1.1*,90,108,80,104,1.05*,100">
+                                                    <!-- Row Number -->
                                                     <TextBlock Grid.Column="0"
+                                                               Text="{Binding RowNumberText}"
+                                                               FontSize="11.5"
+                                                               Foreground="{DynamicResource TextMutedBrush}"
+                                                               TextAlignment="Right"
+                                                               VerticalAlignment="Center"
+                                                               Margin="0,0,8,0" />
+
+                                                    <!-- Row Selection CheckBox -->
+                                                    <CheckBox Grid.Column="1"
+                                                              IsChecked="{Binding IsSelected}"
+                                                              MinWidth="0"
+                                                              Padding="0"
+                                                              HorizontalAlignment="Center"
+                                                              VerticalAlignment="Center" />
+
+                                                    <!-- Barcode -->
+                                                    <TextBlock Grid.Column="2"
                                                                Text="{Binding BarcodeDisplay}"
                                                                FontSize="12"
                                                                Foreground="{DynamicResource TextSecondaryBrush}"
@@ -262,7 +368,7 @@
                                                                Margin="0,0,8,0" />
 
                                                     <!-- Name + Optional Category/Groups (No Initial Avatar Box) -->
-                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" Margin="0,0,10,0">
+                                                    <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="2" Margin="0,0,10,0">
                                                         <TextBlock Text="{Binding Name}"
                                                                    FontSize="13"
                                                                    FontWeight="SemiBold"
@@ -297,7 +403,7 @@
                                                     </StackPanel>
 
                                                     <!-- Supplier -->
-                                                    <TextBlock Grid.Column="2"
+                                                    <TextBlock Grid.Column="4"
                                                                Text="{Binding SupplierDisplay}"
                                                                FontSize="12.5"
                                                                Foreground="{DynamicResource TextSecondaryBrush}"
@@ -306,7 +412,7 @@
                                                                Margin="0,0,10,0" />
 
                                                     <!-- Purchase Price -->
-                                                    <TextBlock Grid.Column="3"
+                                                    <TextBlock Grid.Column="5"
                                                                Text="{Binding PurchasePriceText}"
                                                                FontSize="12.5"
                                                                Foreground="{DynamicResource TextSecondaryBrush}"
@@ -315,7 +421,7 @@
                                                                Margin="0,0,10,0" />
 
                                                     <!-- Sale Price -->
-                                                    <StackPanel Grid.Column="4" VerticalAlignment="Center" Spacing="1" Margin="0,0,10,0">
+                                                    <StackPanel Grid.Column="6" VerticalAlignment="Center" Spacing="1" Margin="0,0,10,0">
                                                         <TextBlock Text="{Binding SalePriceText}"
                                                                    FontSize="13"
                                                                    FontWeight="SemiBold"
@@ -336,7 +442,7 @@
                                                     </StackPanel>
 
                                                     <!-- Min Stock -->
-                                                    <TextBlock Grid.Column="5"
+                                                    <TextBlock Grid.Column="7"
                                                                Text="{Binding MinStockDisplay}"
                                                                FontSize="12.5"
                                                                Foreground="{DynamicResource TextSecondaryBrush}"
@@ -345,7 +451,7 @@
                                                                Margin="0,0,10,0" />
 
                                                     <!-- Current Stock -->
-                                                    <StackPanel Grid.Column="6"
+                                                    <StackPanel Grid.Column="8"
                                                                 VerticalAlignment="Center"
                                                                 HorizontalAlignment="Right"
                                                                 Margin="0,0,12,0">
@@ -379,7 +485,7 @@
                                                     </StackPanel>
 
                                                     <!-- Location / Reference -->
-                                                    <TextBlock Grid.Column="7"
+                                                    <TextBlock Grid.Column="9"
                                                                Text="{Binding ReferenceDisplay}"
                                                                FontSize="12.5"
                                                                Foreground="{DynamicResource TextSecondaryBrush}"
@@ -388,7 +494,7 @@
                                                                Margin="0,0,10,0" />
 
                                                     <!-- Row Actions -->
-                                                    <StackPanel Grid.Column="8"
+                                                    <StackPanel Grid.Column="10"
                                                                 Orientation="Horizontal"
                                                                 Spacing="4"
                                                                 VerticalAlignment="Center"
@@ -910,6 +1016,69 @@
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
                         <Button Classes="secondary" Content="Cancelar" Command="{Binding CancelDeleteProductCommand}" />
                         <Button Classes="danger" Content="Eliminar" Command="{Binding ConfirmDeleteProductCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Bulk Action Confirmation Modal -->
+        <Grid IsVisible="{Binding IsBulkModalOpen}"
+              Background="{DynamicResource OverlayBackdropBrush}">
+            <Border Classes="card"
+                    Width="440"
+                    Padding="24"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+                <StackPanel Spacing="14">
+                    <TextBlock Text="{Binding BulkModalTitle}"
+                               FontSize="16"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+
+                    <TextBlock Text="{Binding BulkModalDescription}"
+                               FontSize="13"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
+
+                    <StackPanel IsVisible="{Binding ShowBulkPicker}" Spacing="4">
+                        <TextBlock Text="{Binding BulkPickerLabel}" Classes="field-label" />
+                        <ComboBox Classes="fluent-input"
+                                  ItemsSource="{Binding BulkPickerOptions}"
+                                  SelectedItem="{Binding SelectedBulkPickerOption}"
+                                  HorizontalAlignment="Stretch">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:BulkPickerOption">
+                                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <Border IsVisible="{Binding HasBulkModalError}"
+                            Background="{DynamicResource DangerSoftBrush}"
+                            CornerRadius="4"
+                            Padding="10,7">
+                        <TextBlock Text="{Binding BulkModalError}"
+                                   Foreground="{DynamicResource DangerTextBrush}"
+                                   FontSize="12"
+                                   TextWrapping="Wrap" />
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+                        <Button Classes="secondary"
+                                Content="Cancelar"
+                                IsEnabled="{Binding !IsBulkBusy}"
+                                Command="{Binding CancelBulkActionCommand}" />
+                        <Button Classes="primary"
+                                IsVisible="{Binding !IsBulkDeleteAction}"
+                                Content="{Binding BulkConfirmButtonText}"
+                                IsEnabled="{Binding !IsBulkBusy}"
+                                Command="{Binding ConfirmBulkActionCommand}" />
+                        <Button Classes="danger"
+                                IsVisible="{Binding IsBulkDeleteAction}"
+                                Content="{Binding BulkConfirmButtonText}"
+                                IsEnabled="{Binding !IsBulkBusy}"
+                                Command="{Binding ConfirmBulkActionCommand}" />
                     </StackPanel>
                 </StackPanel>
             </Border>

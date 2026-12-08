@@ -2,6 +2,7 @@ using DinaryPOS.Application;
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Common.Pagination;
 using DinaryPOS.Application.Features.Inventory.AdjustStock;
+using DinaryPOS.Application.Features.Inventory.BulkUpdateProducts;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProductById;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
@@ -376,5 +377,102 @@ public sealed class InventoryIntegrationTests : IAsyncLifetime
 
         var remaining = Assert.Single(page2.Page.Items);
         Assert.Equal("Plátano Macho", remaining.Name);
+    }
+
+    [Fact]
+    public async Task BulkUpdateProducts_ShouldUpdateSupplierUnitCategorySalesGroupAndFilteredDeleteInSqlite()
+    {
+        var bulkHandler = _services.GetRequiredService<BulkUpdateProductsHandler>();
+        var sup = (await _quickCreateLookup.CreateSupplierAsync("Distribuidora Central")).Value;
+        var cat = (await _quickCreateLookup.CreateCategoryAsync("Lácteos")).Value;
+        var group = (await _quickCreateLookup.CreateSalesGroupAsync("Ofertas")).Value;
+        var lookups = await _getLookups.HandleAsync();
+        var cajaUnit = lookups.Units.Single(u => u.Symbol == "cja");
+
+        async Task<Guid> CreateAsync(string name, string barcode)
+        {
+            var res = await _saveProduct.CreateAsync(new SaveProductRequest(
+                Name: name,
+                Description: null,
+                LocationReference: null,
+                Barcode: barcode,
+                CurrentStock: 10m,
+                MinStock: 1m,
+                MaxStock: null,
+                UnitOfMeasureId: Guid.Empty,
+                CategoryId: null,
+                SupplierId: null,
+                PurchasePrice: null,
+                SalePrice: 20m,
+                WholesaleMinQuantity: null,
+                WholesalePrice: null,
+                TaxRate: null,
+                SourceImageFilePath: null,
+                RemoveExistingImage: false,
+                SalesGroupIds: []));
+            Assert.True(res.IsSuccess);
+            return res.Value;
+        }
+
+        var id1 = await CreateAsync("Leche Entera", "75101");
+        var id2 = await CreateAsync("Leche Deslactosada", "75102");
+        var id3 = await CreateAsync("Pan Tostado", "75103");
+
+        // 1. Bulk assign supplier to id1 and id2
+        var supRes = await bulkHandler.HandleAsync(new BulkUpdateProductsRequest(
+            BulkProductActionType.AssignSupplier,
+            new BulkProductSelection(ApplyToFilter: false, SelectedIds: [id1, id2]),
+            sup.Id));
+        Assert.True(supRes.IsSuccess);
+        Assert.Equal(2, supRes.Value.AffectedCount);
+
+        // 2. Bulk change UnitOfMeasure and Category on id1
+        var unitRes = await bulkHandler.HandleAsync(new BulkUpdateProductsRequest(
+            BulkProductActionType.ChangeUnitOfMeasure,
+            new BulkProductSelection(ApplyToFilter: false, SelectedIds: [id1]),
+            cajaUnit.Id));
+        Assert.True(unitRes.IsSuccess);
+
+        var catRes = await bulkHandler.HandleAsync(new BulkUpdateProductsRequest(
+            BulkProductActionType.AssignCategory,
+            new BulkProductSelection(ApplyToFilter: false, SelectedIds: [id1]),
+            cat.Id));
+        Assert.True(catRes.IsSuccess);
+
+        // 3. Bulk add to SalesGroup idempotently (id1 first, then [id1, id2, id3] -> only 2 new links)
+        var grpFirst = await bulkHandler.HandleAsync(new BulkUpdateProductsRequest(
+            BulkProductActionType.AddToSalesGroup,
+            new BulkProductSelection(ApplyToFilter: false, SelectedIds: [id1]),
+            group.Id));
+        Assert.True(grpFirst.IsSuccess);
+        Assert.Equal(1, grpFirst.Value.AffectedCount);
+
+        var grpSecond = await bulkHandler.HandleAsync(new BulkUpdateProductsRequest(
+            BulkProductActionType.AddToSalesGroup,
+            new BulkProductSelection(ApplyToFilter: false, SelectedIds: [id1, id2, id3]),
+            group.Id));
+        Assert.True(grpSecond.IsSuccess);
+        Assert.Equal(2, grpSecond.Value.AffectedCount);
+
+        var p1 = (await _getProducts.HandleAsync(new ProductFilter(SearchText: "Leche Entera"))).Single();
+        Assert.Equal("Distribuidora Central", p1.SupplierName);
+        Assert.Equal("Caja", p1.UnitName);
+        Assert.Equal("Lácteos", p1.CategoryName);
+        Assert.Contains("Ofertas", p1.SalesGroupNames);
+
+        // 4. Bulk SoftDelete applying to search filter "Leche" while excluding id1 -> deletes ONLY id2
+        var delRes = await bulkHandler.HandleAsync(new BulkUpdateProductsRequest(
+            BulkProductActionType.SoftDelete,
+            new BulkProductSelection(
+                ApplyToFilter: true,
+                SelectedIds: [],
+                Filter: new ProductFilter(SearchText: "leche"),
+                ExcludedIds: [id1])));
+        Assert.True(delRes.IsSuccess);
+        Assert.Equal(1, delRes.Value.AffectedCount);
+
+        var active = await _getProducts.HandleAsync(new ProductFilter(Status: ProductStatusFilter.ActiveOnly));
+        Assert.Equal(2, active.Count); // id1 and id3 remain active; id2 was soft-deleted
+        Assert.DoesNotContain(active, p => p.Id == id2);
     }
 }

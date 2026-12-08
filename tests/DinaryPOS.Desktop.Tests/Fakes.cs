@@ -1,6 +1,7 @@
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Abstractions.Storage;
 using DinaryPOS.Application.Common.Pagination;
+using DinaryPOS.Application.Features.Inventory.BulkUpdateProducts;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
@@ -240,6 +241,10 @@ internal sealed class FakeInventoryRepository : IInventoryRepository
 
     public List<Product> Products { get; } = [];
 
+    public InventoryLookupsDto Lookups { get; set; } = new([], [], [], []);
+
+    public BulkUpdateProductsRequest? LastBulkRequest { get; private set; }
+
     public bool ThrowOnUpdate { get; set; }
 
     public Task<IReadOnlyList<Product>> GetProductsAsync(ProductFilter filter, CancellationToken cancellationToken = default)
@@ -341,7 +346,7 @@ internal sealed class FakeInventoryRepository : IInventoryRepository
     }
 
     public Task<InventoryLookupsDto> GetLookupsAsync(CancellationToken cancellationToken = default)
-        => Task.FromResult(new InventoryLookupsDto([], [], [], []));
+        => Task.FromResult(Lookups);
 
     public Task<Guid> GetDefaultUnitIdAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(DefaultUnitId);
@@ -366,6 +371,58 @@ internal sealed class FakeInventoryRepository : IInventoryRepository
 
     public Task AddSalesGroupAsync(SalesGroup salesGroup, CancellationToken cancellationToken = default)
         => Task.CompletedTask;
+
+    public Task<Result<BulkUpdateProductsResult>> BulkUpdateProductsAsync(
+        BulkUpdateProductsRequest request,
+        DateTimeOffset utcNow,
+        CancellationToken cancellationToken = default)
+    {
+        LastBulkRequest = request;
+
+        IEnumerable<Product> targeted = request.Selection.ApplyToFilter
+            ? FilterProducts(request.Selection.Filter ?? new ProductFilter())
+            : Products.Where(p => request.Selection.SelectedIds.Contains(p.Id));
+
+        if (request.Selection.ExcludedIds is { Count: > 0 } excluded)
+        {
+            var excludedSet = excluded.ToHashSet();
+            targeted = targeted.Where(p => !excludedSet.Contains(p.Id));
+        }
+
+        var list = targeted.ToList();
+        foreach (var prod in list)
+        {
+            if (request.Action == BulkProductActionType.SoftDelete)
+            {
+                prod.Deactivate(utcNow);
+            }
+            else if (request.Action is BulkProductActionType.AssignSupplier or BulkProductActionType.ChangeUnitOfMeasure or BulkProductActionType.AssignCategory)
+            {
+                var supplierId = request.Action == BulkProductActionType.AssignSupplier ? request.TargetId : prod.SupplierId;
+                var unitId = request.Action == BulkProductActionType.ChangeUnitOfMeasure ? request.TargetId!.Value : prod.UnitOfMeasureId;
+                var categoryId = request.Action == BulkProductActionType.AssignCategory ? request.TargetId : prod.CategoryId;
+                prod.Update(new ProductData(
+                    prod.Name,
+                    prod.Description,
+                    prod.LocationReference,
+                    prod.Barcode,
+                    prod.CurrentStock,
+                    prod.MinStock,
+                    prod.MaxStock,
+                    unitId,
+                    categoryId,
+                    supplierId,
+                    prod.PurchasePrice,
+                    prod.SalePrice,
+                    prod.WholesaleMinQuantity,
+                    prod.WholesalePrice,
+                    prod.TaxRate,
+                    prod.ImagePath), utcNow);
+            }
+        }
+
+        return Task.FromResult(Result.Success(new BulkUpdateProductsResult(list.Count)));
+    }
 }
 
 internal sealed class FakeSalesGroupRepository : ISalesGroupRepository
