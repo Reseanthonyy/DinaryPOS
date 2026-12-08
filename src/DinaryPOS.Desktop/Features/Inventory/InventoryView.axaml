@@ -151,24 +151,13 @@
                                    FontSize="16"
                                    FontWeight="SemiBold"
                                    HorizontalAlignment="Center"
+                                   TextAlignment="Center"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
                         <TextBlock Text="Registra tu primer producto o ajusta los filtros de búsqueda actuales."
                                    FontSize="13"
                                    TextAlignment="Center"
                                    TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextSecondaryBrush}" />
-                        <Button Classes="primary"
-                                HorizontalAlignment="Center"
-                                Margin="0,4,0,0"
-                                Command="{Binding NewProductCommand}">
-                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                <PathIcon Data="{Binding PlusIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
-                                          Width="13"
-                                          Height="13"
-                                          Foreground="White" />
-                                <TextBlock Text="Nuevo producto" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
                     </StackPanel>
                 </Border>
 

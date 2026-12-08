@@ -29,6 +29,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     private InventoryLookupsDto _latestLookups = new([], [], [], []);
     private bool _suppressFilterReload;
     private int _loadVersion;
+    private CancellationTokenSource? _loadCts;
     private Guid? _stockAdjustProductId;
     private Guid? _deleteConfirmProductId;
 
@@ -380,23 +381,48 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         }
     }
 
-    private async Task DebouncedLoadProductsAsync()
+    private CancellationTokenSource ResetLoadCts()
     {
-        var version = ++_loadVersion;
-        await Task.Delay(180);
-        if (version != _loadVersion)
+        var next = new CancellationTokenSource();
+        var prev = Interlocked.Exchange(ref _loadCts, next);
+        if (prev is not null)
         {
-            return;
+            prev.Cancel();
+            prev.Dispose();
         }
 
-        await LoadProductsAsync();
+        return next;
+    }
+
+    private async Task DebouncedLoadProductsAsync()
+    {
+        var cts = ResetLoadCts();
+        try
+        {
+            await Task.Delay(180, cts.Token);
+            await LoadProductsInternalAsync(cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     private async Task LoadProductsAsync()
     {
+        var cts = ResetLoadCts();
+        try
+        {
+            await LoadProductsInternalAsync(cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task LoadProductsInternalAsync(CancellationToken cancellationToken)
+    {
         var version = ++_loadVersion;
         IsLoading = true;
-        OnPropertyChanged(nameof(IsEmpty));
         try
         {
             var filter = new ProductFilter(
@@ -408,9 +434,10 @@ public sealed partial class InventoryViewModel : PageViewModelBase
 
             var pageResult = await _getProducts.HandlePageAsync(
                 filter,
-                Pagination.ToPageRequest(SortColumn.ToString(), SortDirection));
+                Pagination.ToPageRequest(SortColumn.ToString(), SortDirection),
+                cancellationToken);
 
-            if (version != _loadVersion)
+            if (version != _loadVersion || cancellationToken.IsCancellationRequested)
             {
                 return;
             }

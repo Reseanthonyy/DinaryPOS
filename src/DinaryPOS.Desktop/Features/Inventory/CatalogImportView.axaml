@@ -91,19 +91,25 @@
         <StackPanel Spacing="12">
           <Border Classes="card" Padding="18">
             <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4">
+              <StackPanel Grid.Column="0"
+                          VerticalAlignment="Center"
+                          Spacing="4"
+                          Margin="0,0,20,0">
                 <TextBlock Text="Selecciona un archivo .xlsx (Excel) o .csv"
                            FontSize="14.5"
                            FontWeight="SemiBold"
+                           TextWrapping="Wrap"
                            Foreground="{DynamicResource TextPrimaryBrush}" />
                 <TextBlock IsVisible="{Binding !HasFileLoaded}"
                            Text="Aún no has seleccionado ningún archivo."
                            FontSize="12.5"
+                           TextWrapping="Wrap"
                            Foreground="{DynamicResource TextMutedBrush}" />
                 <TextBlock IsVisible="{Binding HasFileLoaded}"
                            Text="{Binding FileName, StringFormat='Archivo cargado: {0}'}"
                            FontSize="12.5"
                            FontWeight="SemiBold"
+                           TextWrapping="Wrap"
                            Foreground="{DynamicResource AccentForegroundBrush}" />
               </StackPanel>
 

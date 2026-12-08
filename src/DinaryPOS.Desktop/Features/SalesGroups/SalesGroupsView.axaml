@@ -95,35 +95,30 @@
             </Grid>
           </Border>
 
-          <!-- Empty State -->
-          <Grid IsVisible="{Binding IsEmpty}" Margin="32">
-            <StackPanel HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        Spacing="10"
-                        MaxWidth="360">
-              <TextBlock Text="No hay grupos de venta para mostrar"
-                         FontSize="15"
-                         FontWeight="SemiBold"
-                         Foreground="{DynamicResource TextPrimaryBrush}"
-                         HorizontalAlignment="Center" />
-              <TextBlock Text="Crea grupos como Favoritos, Bebidas o Granel para acceder rápido a tus productos en Caja."
-                         FontSize="12.5"
-                         Foreground="{DynamicResource TextMutedBrush}"
-                         TextWrapping="Wrap"
-                         TextAlignment="Center" />
-              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,6,0,0">
-                <Button Classes="secondary"
-                        Content="Limpiar búsqueda"
-                        Command="{Binding ClearSearchCommand}" />
-                <Button Classes="primary"
-                        Content="Nuevo grupo"
-                        Command="{Binding NewGroupCommand}" />
+          <!-- Empty State & Rows Container (single LastChildFill child so Empty State centers cleanly) -->
+          <Grid>
+            <!-- Empty State -->
+            <Grid IsVisible="{Binding IsEmpty}" Margin="32">
+              <StackPanel HorizontalAlignment="Center"
+                          VerticalAlignment="Center"
+                          Spacing="8"
+                          MaxWidth="380">
+                <TextBlock Text="No hay grupos de venta para mostrar"
+                           FontSize="15"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextPrimaryBrush}"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center" />
+                <TextBlock Text="Crea grupos como Favoritos, Bebidas o Granel para acceder rápido a tus productos en Caja."
+                           FontSize="12.5"
+                           Foreground="{DynamicResource TextMutedBrush}"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center" />
               </StackPanel>
-            </StackPanel>
-          </Grid>
+            </Grid>
 
-          <!-- Rows -->
-          <ScrollViewer IsVisible="{Binding HasSalesGroups}">
+            <!-- Rows -->
+            <ScrollViewer IsVisible="{Binding HasSalesGroups}">
             <ItemsControl ItemsSource="{Binding SalesGroups}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:SalesGroupRowViewModel">
@@ -205,6 +200,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </ScrollViewer>
+          </Grid>
         </DockPanel>
       </Border>
     </DockPanel>

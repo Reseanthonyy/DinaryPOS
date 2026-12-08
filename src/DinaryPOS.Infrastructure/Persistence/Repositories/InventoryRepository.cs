@@ -16,47 +16,31 @@ internal sealed class InventoryRepository : IInventoryRepository
         _dbContextFactory = dbContextFactory;
     }
 
+    private sealed record ProductSearchCandidate(
+        Guid Id,
+        string Name,
+        string? Barcode,
+        string? LocationReference,
+        string? Description,
+        string? CategoryName,
+        string? SupplierName,
+        decimal? PurchasePrice,
+        decimal SalePrice,
+        decimal? MinStock,
+        decimal CurrentStock,
+        bool IsActive);
+
     public async Task<IReadOnlyList<Product>> GetProductsAsync(
         ProductFilter filter,
         CancellationToken cancellationToken = default)
     {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        var query = ApplyFilters(db.Products.AsNoTracking(), filter);
-
-        var list = await ApplyDatabaseSort(query, filter.SortBy, filter.SortDirection)
-            .AsSplitQuery()
-            .Include(p => p.UnitOfMeasure)
-            .Include(p => p.Category)
-            .Include(p => p.Supplier)
-            .Include(p => p.SalesGroupLinks)
-                .ThenInclude(l => l.SalesGroup)
-            .ToListAsync(cancellationToken);
-
-        if (!string.IsNullOrWhiteSpace(filter.SearchText))
+        return await Task.Run(async () =>
         {
-            var term = SearchTextHelper.Normalize(filter.SearchText);
-            list = list.Where(p => MatchesSearchTerm(p, term)).ToList();
-        }
+            await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
-        return list;
-    }
+            var query = ApplyFilters(db.Products.AsNoTracking(), filter);
 
-    public async Task<(PagedResult<Product> Page, int LowStockCount)> GetProductsPageAsync(
-        ProductFilter filter,
-        PageRequest pageRequest,
-        CancellationToken cancellationToken = default)
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        var baseQuery = ApplyFilters(db.Products.AsNoTracking(), filter);
-        var pageSize = pageRequest.NormalizedPageSize;
-        var requestedPage = pageRequest.NormalizedPageNumber;
-
-        if (!string.IsNullOrWhiteSpace(filter.SearchText))
-        {
-            var term = SearchTextHelper.Normalize(filter.SearchText);
-            var candidates = await baseQuery
+            var list = await ApplyDatabaseSort(query, filter.SortBy, filter.SortDirection)
                 .AsSplitQuery()
                 .Include(p => p.UnitOfMeasure)
                 .Include(p => p.Category)
@@ -65,54 +49,144 @@ internal sealed class InventoryRepository : IInventoryRepository
                     .ThenInclude(l => l.SalesGroup)
                 .ToListAsync(cancellationToken);
 
-            var matched = candidates.Where(p => MatchesSearchTerm(p, term)).ToList();
-            var totalMatched = matched.Count;
-            var lowStockMatched = matched.Count(p => p.IsLowStock);
-            var totalMatchedPages = pageSize is > 0
-                ? Math.Max(1, (int)Math.Ceiling(totalMatched / (double)pageSize.Value))
-                : 1;
-            var clampedMatchedPage = Math.Clamp(requestedPage, 1, totalMatchedPages);
-
-            IEnumerable<Product> sorted = ApplyInMemorySort(matched, filter.SortBy, filter.SortDirection);
-            if (pageSize is > 0)
+            if (!string.IsNullOrWhiteSpace(filter.SearchText))
             {
-                sorted = sorted.Skip((clampedMatchedPage - 1) * pageSize.Value).Take(pageSize.Value);
+                var term = SearchTextHelper.Normalize(filter.SearchText);
+                list = list.Where(p => MatchesSearchTerm(p, term)).ToList();
             }
 
+            return (IReadOnlyList<Product>)list;
+        }, cancellationToken);
+    }
+
+    public async Task<(PagedResult<Product> Page, int LowStockCount)> GetProductsPageAsync(
+        ProductFilter filter,
+        PageRequest pageRequest,
+        CancellationToken cancellationToken = default)
+    {
+        return await Task.Run(async () =>
+        {
+            await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+            var baseQuery = ApplyFilters(db.Products.AsNoTracking(), filter);
+            var pageSize = pageRequest.NormalizedPageSize;
+            var requestedPage = pageRequest.NormalizedPageNumber;
+
+            if (!string.IsNullOrWhiteSpace(filter.SearchText))
+            {
+                var term = SearchTextHelper.Normalize(filter.SearchText);
+
+                // Phase 1: Lightweight scalar projection (avoids loading 3,500+ full entities and split-query joins)
+                var candidates = await baseQuery
+                    .Select(p => new ProductSearchCandidate(
+                        p.Id,
+                        p.Name,
+                        p.Barcode,
+                        p.LocationReference,
+                        p.Description,
+                        p.Category != null ? p.Category.Name : null,
+                        p.Supplier != null ? p.Supplier.Name : null,
+                        p.PurchasePrice,
+                        p.SalePrice,
+                        p.MinStock,
+                        p.CurrentStock,
+                        p.IsActive))
+                    .ToListAsync(cancellationToken);
+
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var matched = candidates.Where(c => MatchesCandidate(c, term)).ToList();
+                var totalMatched = matched.Count;
+                var lowStockMatched = matched.Count(c =>
+                    c.IsActive && c.MinStock.HasValue && c.CurrentStock <= c.MinStock.Value);
+
+                var totalMatchedPages = pageSize is > 0
+                    ? Math.Max(1, (int)Math.Ceiling(totalMatched / (double)pageSize.Value))
+                    : 1;
+                var clampedMatchedPage = Math.Clamp(requestedPage, 1, totalMatchedPages);
+
+                IEnumerable<ProductSearchCandidate> sorted = ApplyCandidateSort(matched, filter.SortBy, filter.SortDirection);
+                if (pageSize is > 0)
+                {
+                    sorted = sorted.Skip((clampedMatchedPage - 1) * pageSize.Value).Take(pageSize.Value);
+                }
+
+                var pageIds = sorted.Select(c => c.Id).ToList();
+                if (pageIds.Count == 0)
+                {
+                    return (
+                        new PagedResult<Product>([], totalMatched, clampedMatchedPage, pageSize),
+                        lowStockMatched);
+                }
+
+                // Phase 2: Hydrate ONLY the current page's products (chunked for 'Todos' to stay within SQLite parameter limits)
+                var hydratedMap = new Dictionary<Guid, Product>(pageIds.Count);
+                const int SqlChunkSize = 500;
+                for (var offset = 0; offset < pageIds.Count; offset += SqlChunkSize)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var chunkIds = pageIds.GetRange(offset, Math.Min(SqlChunkSize, pageIds.Count - offset));
+                    var chunkProducts = await db.Products
+                        .AsNoTracking()
+                        .AsSplitQuery()
+                        .Include(p => p.UnitOfMeasure)
+                        .Include(p => p.Category)
+                        .Include(p => p.Supplier)
+                        .Include(p => p.SalesGroupLinks)
+                            .ThenInclude(l => l.SalesGroup)
+                        .Where(p => chunkIds.Contains(p.Id))
+                        .ToListAsync(cancellationToken);
+
+                    foreach (var prod in chunkProducts)
+                    {
+                        hydratedMap[prod.Id] = prod;
+                    }
+                }
+
+                var orderedPageItems = new List<Product>(pageIds.Count);
+                foreach (var id in pageIds)
+                {
+                    if (hydratedMap.TryGetValue(id, out var prod))
+                    {
+                        orderedPageItems.Add(prod);
+                    }
+                }
+
+                return (
+                    new PagedResult<Product>(orderedPageItems, totalMatched, clampedMatchedPage, pageSize),
+                    lowStockMatched);
+            }
+
+            var totalCount = await baseQuery.CountAsync(cancellationToken);
+            var lowStockCount = await baseQuery.CountAsync(
+                p => p.IsActive && p.MinStock.HasValue && p.CurrentStock <= p.MinStock.Value,
+                cancellationToken);
+
+            var totalPages = pageSize is > 0
+                ? Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize.Value))
+                : 1;
+            var clampedPage = Math.Clamp(requestedPage, 1, totalPages);
+
+            var sortedQuery = ApplyDatabaseSort(baseQuery, filter.SortBy, filter.SortDirection)
+                .AsSplitQuery()
+                .Include(p => p.UnitOfMeasure)
+                .Include(p => p.Category)
+                .Include(p => p.Supplier)
+                .Include(p => p.SalesGroupLinks)
+                    .ThenInclude(l => l.SalesGroup);
+
+            IQueryable<Product> pagedQuery = pageSize is > 0
+                ? sortedQuery.Skip((clampedPage - 1) * pageSize.Value).Take(pageSize.Value)
+                : sortedQuery;
+
+            var items = totalCount == 0
+                ? []
+                : await pagedQuery.ToListAsync(cancellationToken);
+
             return (
-                new PagedResult<Product>(sorted.ToList(), totalMatched, clampedMatchedPage, pageSize),
-                lowStockMatched);
-        }
-
-        var totalCount = await baseQuery.CountAsync(cancellationToken);
-        var lowStockCount = await baseQuery.CountAsync(
-            p => p.IsActive && p.MinStock.HasValue && p.CurrentStock <= p.MinStock.Value,
-            cancellationToken);
-
-        var totalPages = pageSize is > 0
-            ? Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize.Value))
-            : 1;
-        var clampedPage = Math.Clamp(requestedPage, 1, totalPages);
-
-        var sortedQuery = ApplyDatabaseSort(baseQuery, filter.SortBy, filter.SortDirection)
-            .AsSplitQuery()
-            .Include(p => p.UnitOfMeasure)
-            .Include(p => p.Category)
-            .Include(p => p.Supplier)
-            .Include(p => p.SalesGroupLinks)
-                .ThenInclude(l => l.SalesGroup);
-
-        IQueryable<Product> pagedQuery = pageSize is > 0
-            ? sortedQuery.Skip((clampedPage - 1) * pageSize.Value).Take(pageSize.Value)
-            : sortedQuery;
-
-        var items = totalCount == 0
-            ? []
-            : await pagedQuery.ToListAsync(cancellationToken);
-
-        return (
-            new PagedResult<Product>(items, totalCount, clampedPage, pageSize),
-            lowStockCount);
+                new PagedResult<Product>(items, totalCount, clampedPage, pageSize),
+                lowStockCount);
+        }, cancellationToken);
     }
 
     private static IQueryable<Product> ApplyFilters(IQueryable<Product> query, ProductFilter filter)
@@ -143,6 +217,14 @@ internal sealed class InventoryRepository : IInventoryRepository
 
         return query;
     }
+
+    private static bool MatchesCandidate(ProductSearchCandidate c, string term) =>
+        SearchTextHelper.Matches(c.Name, term) ||
+        SearchTextHelper.Matches(c.Barcode, term) ||
+        SearchTextHelper.Matches(c.LocationReference, term) ||
+        SearchTextHelper.Matches(c.Description, term) ||
+        SearchTextHelper.Matches(c.CategoryName, term) ||
+        SearchTextHelper.Matches(c.SupplierName, term);
 
     private static bool MatchesSearchTerm(Product p, string term) =>
         SearchTextHelper.Matches(p.Name, term) ||
@@ -181,8 +263,8 @@ internal sealed class InventoryRepository : IInventoryRepository
         };
     }
 
-    private static IOrderedEnumerable<Product> ApplyInMemorySort(
-        IEnumerable<Product> items,
+    private static IOrderedEnumerable<ProductSearchCandidate> ApplyCandidateSort(
+        IEnumerable<ProductSearchCandidate> items,
         ProductSortColumn sortBy,
         SortDirection direction)
     {
@@ -192,8 +274,8 @@ internal sealed class InventoryRepository : IInventoryRepository
         {
             (ProductSortColumn.Barcode, true) => items.OrderBy(p => p.Barcode ?? string.Empty, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id),
             (ProductSortColumn.Barcode, false) => items.OrderByDescending(p => p.Barcode ?? string.Empty, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id),
-            (ProductSortColumn.Supplier, true) => items.OrderBy(p => p.Supplier?.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id),
-            (ProductSortColumn.Supplier, false) => items.OrderByDescending(p => p.Supplier?.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id),
+            (ProductSortColumn.Supplier, true) => items.OrderBy(p => p.SupplierName ?? string.Empty, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id),
+            (ProductSortColumn.Supplier, false) => items.OrderByDescending(p => p.SupplierName ?? string.Empty, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id),
             (ProductSortColumn.PurchasePrice, true) => items.OrderBy(p => p.PurchasePrice ?? 0m).ThenBy(p => p.Id),
             (ProductSortColumn.PurchasePrice, false) => items.OrderByDescending(p => p.PurchasePrice ?? 0m).ThenBy(p => p.Id),
             (ProductSortColumn.SalePrice, true) => items.OrderBy(p => p.SalePrice).ThenBy(p => p.Id),

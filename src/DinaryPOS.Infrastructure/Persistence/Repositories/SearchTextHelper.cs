@@ -6,8 +6,26 @@ namespace DinaryPOS.Infrastructure.Persistence.Repositories;
 internal static class SearchTextHelper
 {
     public static bool Matches(string? value, string normalizedTerm)
-        => !string.IsNullOrWhiteSpace(value) &&
-           Normalize(value).Contains(normalizedTerm, StringComparison.Ordinal);
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        if (value.Contains(normalizedTerm, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        // Since normalizedTerm is lowercase ASCII without diacritics, a pure-ASCII value
+        // that didn't match OrdinalIgnoreCase can never match after FormD normalization.
+        if (Ascii.IsValid(value))
+        {
+            return false;
+        }
+
+        return Normalize(value).Contains(normalizedTerm, StringComparison.Ordinal);
+    }
 
     public static string Normalize(string text)
     {

@@ -326,4 +326,55 @@ public sealed class InventoryIntegrationTests : IAsyncLifetime
         Assert.Equal(2, onlyBimbo.Page.TotalCount);
         Assert.Equal(["Donas", "Caja Mayoreo"], onlyBimbo.Page.Items.Select(i => i.Name).ToArray());
     }
+
+    [Fact]
+    public async Task GetProductsPage_AccentInsensitiveSearchWithPaginationAndSort_ShouldHydrateExactOrderedPage()
+    {
+        var sup = (await _quickCreateLookup.CreateSupplierAsync("Lácteos del Sur")).Value;
+
+        async Task CreateAsync(string name, string barcode, decimal sale)
+        {
+            var res = await _saveProduct.CreateAsync(new SaveProductRequest(
+                Name: name,
+                Description: null,
+                LocationReference: "Pasillo A",
+                Barcode: barcode,
+                CurrentStock: 10m,
+                MinStock: 2m,
+                MaxStock: null,
+                UnitOfMeasureId: Guid.Empty,
+                CategoryId: null,
+                SupplierId: sup.Id,
+                PurchasePrice: null,
+                SalePrice: sale,
+                WholesaleMinQuantity: null,
+                WholesalePrice: null,
+                TaxRate: null,
+                SourceImageFilePath: null,
+                RemoveExistingImage: false,
+                SalesGroupIds: []));
+            Assert.True(res.IsSuccess);
+        }
+
+        await CreateAsync("Plátano Macho", "75091", 25.00m);
+        await CreateAsync("Plátano Dominico", "75092", 32.00m);
+        await CreateAsync("Café Soluble", "75093", 65.00m);
+        await CreateAsync("Harina de Plátano", "75094", 42.00m);
+
+        // Searching "platano" without accent should match the 3 banana products, sorted by SalePrice DESC, paged cleanly
+        var page1 = await _getProducts.HandlePageAsync(
+            new ProductFilter(SearchText: "platano", SortBy: ProductSortColumn.SalePrice, SortDirection: SortDirection.Descending),
+            new PageRequest(PageNumber: 1, PageSize: 2));
+
+        Assert.Equal(3, page1.Page.TotalCount);
+        Assert.Equal(["Harina de Plátano", "Plátano Dominico"], page1.Page.Items.Select(i => i.Name).ToArray());
+        Assert.Equal("Lácteos del Sur", page1.Page.Items[0].SupplierName);
+
+        var page2 = await _getProducts.HandlePageAsync(
+            new ProductFilter(SearchText: "platano", SortBy: ProductSortColumn.SalePrice, SortDirection: SortDirection.Descending),
+            new PageRequest(PageNumber: 2, PageSize: 2));
+
+        var remaining = Assert.Single(page2.Page.Items);
+        Assert.Equal("Plátano Macho", remaining.Name);
+    }
 }
