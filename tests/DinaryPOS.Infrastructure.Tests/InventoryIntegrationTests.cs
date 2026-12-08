@@ -1,5 +1,6 @@
 using DinaryPOS.Application;
 using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Common.Pagination;
 using DinaryPOS.Application.Features.Inventory.AdjustStock;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProductById;
@@ -249,5 +250,80 @@ public sealed class InventoryIntegrationTests : IAsyncLifetime
         var inactive = await _getProducts.HandleAsync(new ProductFilter(Status: ProductStatusFilter.InactiveOnly));
         Assert.Single(active, p => p.Name == "Producto B");
         Assert.Single(inactive, p => p.Name == "Producto A");
+    }
+
+    [Fact]
+    public async Task GetProductsPage_ShouldSupportPaginationSupplierFilterAndDecimalSortingInSqlite()
+    {
+        var supBimbo = (await _quickCreateLookup.CreateSupplierAsync("Bimbo")).Value;
+        var supCoca = (await _quickCreateLookup.CreateSupplierAsync("Coca-Cola")).Value;
+
+        async Task CreateAsync(string name, string barcode, Guid? supplierId, decimal? purchase, decimal sale, decimal stock, decimal? minStock, string? loc)
+        {
+            var res = await _saveProduct.CreateAsync(new SaveProductRequest(
+                Name: name,
+                Description: null,
+                LocationReference: loc,
+                Barcode: barcode,
+                CurrentStock: stock,
+                MinStock: minStock,
+                MaxStock: null,
+                UnitOfMeasureId: Guid.Empty,
+                CategoryId: null,
+                SupplierId: supplierId,
+                PurchasePrice: purchase,
+                SalePrice: sale,
+                WholesaleMinQuantity: null,
+                WholesalePrice: null,
+                TaxRate: null,
+                SourceImageFilePath: null,
+                RemoveExistingImage: false,
+                SalesGroupIds: []));
+            Assert.True(res.IsSuccess);
+        }
+
+        // Include 9.50 vs 100.00 to verify numeric decimal sorting (NOT string lexicographical "100.00" < "9.50")
+        await CreateAsync("Agua Natural", "7503", supCoca.Id, 6.00m, 9.50m, 2m, 5m, "Pasillo 3");
+        await CreateAsync("Caja Mayoreo", "7501", supBimbo.Id, 75.00m, 100.00m, 15m, 3m, "Bodega");
+        await CreateAsync("Botana", "7504", null, 12.00m, 20.00m, 1m, 4m, "Pasillo 1");
+        await CreateAsync("Donas", "7502", supBimbo.Id, 14.00m, 22.00m, 8m, 2m, "Anaquel 2");
+
+        // 1. Offset pagination (page size 2) + global LowStockCount
+        var page1 = await _getProducts.HandlePageAsync(
+            new ProductFilter(SortBy: ProductSortColumn.Name, SortDirection: SortDirection.Ascending),
+            new PageRequest(PageNumber: 1, PageSize: 2));
+        Assert.Equal(4, page1.Page.TotalCount);
+        Assert.Equal(2, page1.Page.TotalPages);
+        Assert.Equal(2, page1.LowStockCount); // Agua Natural (2<=5) and Botana (1<=4)
+        Assert.Equal(["Agua Natural", "Botana"], page1.Page.Items.Select(i => i.Name).ToArray());
+
+        var page2 = await _getProducts.HandlePageAsync(
+            new ProductFilter(SortBy: ProductSortColumn.Name, SortDirection: SortDirection.Ascending),
+            new PageRequest(PageNumber: 2, PageSize: 2));
+        Assert.Equal(["Caja Mayoreo", "Donas"], page2.Page.Items.Select(i => i.Name).ToArray());
+
+        // 2. Numeric decimal sorting on SalePrice (Ascending: 9.50, 20, 22, 100)
+        var byPriceAsc = await _getProducts.HandlePageAsync(
+            new ProductFilter(SortBy: ProductSortColumn.SalePrice, SortDirection: SortDirection.Ascending),
+            new PageRequest(PageNumber: 1, PageSize: null));
+        Assert.Equal([9.50m, 20.00m, 22.00m, 100.00m], byPriceAsc.Page.Items.Select(i => i.SalePrice).ToArray());
+
+        // 3. Supplier sorting (including null supplier safely via SQLite EF) & Descending CurrentStock
+        var bySupplier = await _getProducts.HandlePageAsync(
+            new ProductFilter(SortBy: ProductSortColumn.Supplier, SortDirection: SortDirection.Descending),
+            new PageRequest(PageNumber: 1, PageSize: null));
+        Assert.Equal("Coca-Cola", bySupplier.Page.Items[0].SupplierName);
+
+        var byStockDesc = await _getProducts.HandlePageAsync(
+            new ProductFilter(SortBy: ProductSortColumn.CurrentStock, SortDirection: SortDirection.Descending),
+            new PageRequest(PageNumber: 1, PageSize: null));
+        Assert.Equal([15m, 8m, 2m, 1m], byStockDesc.Page.Items.Select(i => i.CurrentStock).ToArray());
+
+        // 4. Filter by SupplierId
+        var onlyBimbo = await _getProducts.HandlePageAsync(
+            new ProductFilter(SupplierId: supBimbo.Id, SortBy: ProductSortColumn.PurchasePrice, SortDirection: SortDirection.Ascending),
+            new PageRequest(PageNumber: 1, PageSize: 25));
+        Assert.Equal(2, onlyBimbo.Page.TotalCount);
+        Assert.Equal(["Donas", "Caja Mayoreo"], onlyBimbo.Page.Items.Select(i => i.Name).ToArray());
     }
 }

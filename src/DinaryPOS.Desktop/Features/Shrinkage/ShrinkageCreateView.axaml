@@ -115,7 +115,9 @@
         <Grid>
           <ScrollViewer HorizontalScrollBarVisibility="Auto"
                         VerticalScrollBarVisibility="Disabled">
-            <DockPanel LastChildFill="True" MinWidth="780">
+            <DockPanel LastChildFill="True"
+                       MinWidth="780"
+                       Width="{Binding $parent[ScrollViewer].Viewport.Width, Converter={x:Static common:MinDoubleConverter.Instance}, ConverterParameter=780}">
               <Border DockPanel.Dock="Top"
                       Background="{DynamicResource SurfaceMutedBrush}"
                       BorderBrush="{DynamicResource BorderSubtleBrush}"

@@ -223,4 +223,51 @@ public sealed class CatalogImportViewModelTests
         Assert.False(vm.IsBusy);
         Assert.Equal(string.Empty, vm.ProgressStage);
     }
+
+    private static readonly string[] PaginatedHeaders = ["Nombre", "Código de barras", "Precio venta", "Existencias"];
+
+    [Fact]
+    public async Task Step3Pagination_ShouldShow25RowsPerPageAndImportAllValidRowsAcrossPages()
+    {
+        var (vm, reader, repo) = CreateHarness();
+        var sheetRows = new List<IReadOnlyList<string>>
+        {
+            PaginatedHeaders,
+        };
+
+        for (var i = 1; i <= 30; i++)
+        {
+            sheetRows.Add([$"Producto {i:00}", $"750300{i:0000}", "25", "10"]);
+        }
+
+        reader.NextWorkbook = new TabularWorkbookData("paginado.csv",
+        [
+            new TabularSheetData("CSV", sheetRows),
+        ]);
+
+        await vm.LoadFromFilePathAsync("paginado.csv");
+        vm.ContinueToMappingCommand.Execute(null);
+        await vm.BuildPreviewCommand.ExecuteAsync(null);
+
+        // Page 1 shows 25 of 30
+        Assert.Equal(30, vm.Pagination.TotalCount);
+        Assert.Equal(2, vm.Pagination.TotalPages);
+        Assert.Equal("Mostrando 1–25 de 30", vm.Pagination.RangeSummaryText);
+        Assert.Equal(25, vm.VisiblePreviewRows.Count);
+
+        // Page 2 shows remaining 5
+        vm.Pagination.NextPageCommand.Execute(null);
+        Assert.Equal(2, vm.Pagination.CurrentPage);
+        Assert.Equal("Mostrando 26–30 de 30", vm.Pagination.RangeSummaryText);
+        Assert.Equal(5, vm.VisiblePreviewRows.Count);
+
+        // Go back to Page 1 and confirm import -> imports ALL 30 valid rows across both pages
+        vm.Pagination.PreviousPageCommand.Execute(null);
+        Assert.Equal(25, vm.VisiblePreviewRows.Count);
+
+        await vm.ConfirmImportCommand.ExecuteAsync(null);
+        Assert.Equal(4, vm.CurrentStep);
+        Assert.NotNull(repo.LastImportedBatch);
+        Assert.Equal(30, repo.LastImportedBatch!.Rows.Count);
+    }
 }

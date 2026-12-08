@@ -1,5 +1,6 @@
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Abstractions.Storage;
+using DinaryPOS.Application.Common.Pagination;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
@@ -243,17 +244,78 @@ internal sealed class FakeInventoryRepository : IInventoryRepository
 
     public Task<IReadOnlyList<Product>> GetProductsAsync(ProductFilter filter, CancellationToken cancellationToken = default)
     {
+        var query = FilterProducts(filter);
+        return Task.FromResult<IReadOnlyList<Product>>(SortProducts(query, filter.SortBy, filter.SortDirection).ToList());
+    }
+
+    public Task<(PagedResult<Product> Page, int LowStockCount)> GetProductsPageAsync(
+        ProductFilter filter,
+        PageRequest pageRequest,
+        CancellationToken cancellationToken = default)
+    {
+        var matched = SortProducts(FilterProducts(filter), filter.SortBy, filter.SortDirection).ToList();
+        var total = matched.Count;
+        var lowStock = matched.Count(p => p.IsLowStock);
+        var size = pageRequest.NormalizedPageSize;
+        var totalPages = size is > 0 ? Math.Max(1, (int)Math.Ceiling(total / (double)size.Value)) : 1;
+        var pageNum = Math.Clamp(pageRequest.NormalizedPageNumber, 1, totalPages);
+
+        var items = size is > 0
+            ? matched.Skip((pageNum - 1) * size.Value).Take(size.Value).ToList()
+            : matched;
+
+        return Task.FromResult((new PagedResult<Product>(items, total, pageNum, size), lowStock));
+    }
+
+    private IEnumerable<Product> FilterProducts(ProductFilter filter)
+    {
         IEnumerable<Product> query = Products;
-        if (filter.Status == ProductStatusFilter.ActiveOnly)
+        query = filter.Status switch
         {
-            query = query.Where(p => p.IsActive);
-        }
-        else if (filter.Status == ProductStatusFilter.InactiveOnly)
+            ProductStatusFilter.ActiveOnly => query.Where(p => p.IsActive),
+            ProductStatusFilter.InactiveOnly => query.Where(p => !p.IsActive),
+            ProductStatusFilter.LowStockOnly => query.Where(p => p.IsLowStock),
+            _ => query,
+        };
+
+        if (filter.SupplierId.HasValue)
         {
-            query = query.Where(p => !p.IsActive);
+            query = query.Where(p => p.SupplierId == filter.SupplierId.Value);
         }
 
-        return Task.FromResult<IReadOnlyList<Product>>(query.ToList());
+        if (filter.CategoryId.HasValue)
+        {
+            query = query.Where(p => p.CategoryId == filter.CategoryId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.SearchText))
+        {
+            var term = filter.SearchText.Trim();
+            query = query.Where(p =>
+                p.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrWhiteSpace(p.Barcode) && p.Barcode.Contains(term, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        return query;
+    }
+
+    private static IOrderedEnumerable<Product> SortProducts(
+        IEnumerable<Product> items,
+        ProductSortColumn sortBy,
+        SortDirection direction)
+    {
+        var asc = direction == SortDirection.Ascending;
+        return (sortBy, asc) switch
+        {
+            (ProductSortColumn.Barcode, true) => items.OrderBy(p => p.Barcode ?? string.Empty, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id),
+            (ProductSortColumn.Barcode, false) => items.OrderByDescending(p => p.Barcode ?? string.Empty, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id),
+            (ProductSortColumn.SalePrice, true) => items.OrderBy(p => p.SalePrice).ThenBy(p => p.Id),
+            (ProductSortColumn.SalePrice, false) => items.OrderByDescending(p => p.SalePrice).ThenBy(p => p.Id),
+            (ProductSortColumn.CurrentStock, true) => items.OrderBy(p => p.CurrentStock).ThenBy(p => p.Id),
+            (ProductSortColumn.CurrentStock, false) => items.OrderByDescending(p => p.CurrentStock).ThenBy(p => p.Id),
+            (ProductSortColumn.Name, false) => items.OrderByDescending(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id),
+            _ => items.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id),
+        };
     }
 
     public Task<Product?> GetProductByIdAsync(Guid id, CancellationToken cancellationToken = default)

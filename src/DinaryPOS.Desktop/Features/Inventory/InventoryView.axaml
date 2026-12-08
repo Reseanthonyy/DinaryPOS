@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="using:DinaryPOS.Application.Features.Inventory.GetInventoryLookups"
              xmlns:common="using:DinaryPOS.Desktop.Common"
+             xmlns:controls="using:DinaryPOS.Desktop.Controls"
              xmlns:vm="using:DinaryPOS.Desktop.Features.Inventory"
              x:Class="DinaryPOS.Desktop.Features.Inventory.InventoryView"
              x:DataType="vm:InventoryViewModel">
@@ -10,9 +11,9 @@
         <!-- Main Inventory Workspace -->
         <DockPanel Margin="24,18" LastChildFill="True">
 
-            <!-- Toolbar: Search, Dropdown Filters & Primary CTA -->
+            <!-- Toolbar: Search, Supplier Filter & Primary CTA -->
             <Grid DockPanel.Dock="Top"
-                  ColumnDefinitions="*,Auto,Auto,Auto,Auto"
+                  ColumnDefinitions="*,Auto,Auto,Auto"
                   Margin="0,0,0,12">
                 <TextBox Grid.Column="0"
                          Classes="fluent-input"
@@ -31,9 +32,9 @@
 
                 <ComboBox Grid.Column="1"
                           Classes="fluent-input"
-                          ItemsSource="{Binding CategoryFilters}"
-                          SelectedItem="{Binding SelectedCategoryFilter}"
-                          Width="180"
+                          ItemsSource="{Binding SupplierFilters}"
+                          SelectedItem="{Binding SelectedSupplierFilter}"
+                          Width="210"
                           Height="34"
                           Margin="0,0,8,0">
                     <ComboBox.ItemTemplate>
@@ -43,21 +44,7 @@
                     </ComboBox.ItemTemplate>
                 </ComboBox>
 
-                <ComboBox Grid.Column="2"
-                          Classes="fluent-input"
-                          ItemsSource="{Binding SalesGroupFilters}"
-                          SelectedItem="{Binding SelectedSalesGroupFilter}"
-                          Width="170"
-                          Height="34"
-                          Margin="0,0,8,0">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="app:SalesGroupLookupDto">
-                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-
-                <Button Grid.Column="3"
+                <Button Grid.Column="2"
                         Classes="secondary"
                         Height="34"
                         Margin="0,0,8,0"
@@ -71,7 +58,7 @@
                     </StackPanel>
                 </Button>
 
-                <Button Grid.Column="4"
+                <Button Grid.Column="3"
                         Classes="primary"
                         Height="34"
                         Command="{Binding NewProductCommand}">
@@ -85,7 +72,7 @@
                 </Button>
             </Grid>
 
-            <!-- Status Filters & Compact Counters -->
+            <!-- Status Filters & Global Counters -->
             <Grid DockPanel.Dock="Top"
                   ColumnDefinitions="*,Auto"
                   Margin="0,0,0,12">
@@ -104,16 +91,12 @@
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="5">
-                        <TextBlock Text="Mostrados:" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
-                        <TextBlock Text="{Binding ShownCount}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="Total:" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding TotalCount, StringFormat='{}{0:N0}'}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="5">
                         <TextBlock Text="Stock bajo:" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
-                        <TextBlock Text="{Binding LowStockCount}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource WarningTextBrush}" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="5">
-                        <TextBlock Text="En grupos POS:" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
-                        <TextBlock Text="{Binding GroupedProductsCount}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentForegroundBrush}" />
+                        <TextBlock Text="{Binding LowStockCount, StringFormat='{}{0:N0}'}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource WarningTextBrush}" />
                     </StackPanel>
                 </StackPanel>
             </Grid>
@@ -193,33 +176,91 @@
                 <Border Classes="card"
                         IsVisible="{Binding HasProducts}"
                         ClipToBounds="True">
-                    <ScrollViewer HorizontalScrollBarVisibility="Auto"
-                                  VerticalScrollBarVisibility="Disabled">
-                        <DockPanel LastChildFill="True" MinWidth="960">
-                            <!-- Table Header -->
-                            <Border DockPanel.Dock="Top"
-                                    Background="{DynamicResource SurfaceMutedBrush}"
-                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                    BorderThickness="0,0,0,1"
-                                    Padding="14,9">
-                                <Grid ColumnDefinitions="115,2.2*,1.15*,94,114,82,108,1.1*,104">
-                                    <TextBlock Grid.Column="0" Text="Código" Classes="table-header" Margin="0,0,8,0" />
-                                    <TextBlock Grid.Column="1" Text="Nombre" Classes="table-header" Margin="0,0,10,0" />
-                                    <TextBlock Grid.Column="2" Text="Proveedor" Classes="table-header" Margin="0,0,10,0" />
-                                    <TextBlock Grid.Column="3" Text="P. Compra" Classes="table-header" TextAlignment="Right" Margin="0,0,10,0" />
-                                    <TextBlock Grid.Column="4" Text="P. Venta" Classes="table-header" TextAlignment="Right" Margin="0,0,10,0" />
-                                    <TextBlock Grid.Column="5" Text="Mínimo" Classes="table-header" TextAlignment="Right" Margin="0,0,10,0" />
-                                    <TextBlock Grid.Column="6" Text="Existencias" Classes="table-header" TextAlignment="Right" Margin="0,0,12,0" />
-                                    <TextBlock Grid.Column="7" Text="Referencia" Classes="table-header" Margin="0,0,10,0" />
-                                    <TextBlock Grid.Column="8" Text="Acciones" Classes="table-header" TextAlignment="Right" />
-                                </Grid>
-                            </Border>
+                    <DockPanel LastChildFill="True">
+                        <controls:PaginationBar DockPanel.Dock="Bottom"
+                                                DataContext="{Binding Pagination}" />
 
-                            <!-- Rows (Virtualized) -->
-                            <ListBox Classes="virtual-table"
-                                     ItemsSource="{Binding Products}">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:ProductRowViewModel">
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                                      VerticalScrollBarVisibility="Disabled">
+                            <DockPanel LastChildFill="True"
+                                       MinWidth="960"
+                                       Width="{Binding $parent[ScrollViewer].Viewport.Width, Converter={x:Static common:MinDoubleConverter.Instance}, ConverterParameter=960}">
+                                <!-- Sortable Table Header -->
+                                <Border DockPanel.Dock="Top"
+                                        Background="{DynamicResource SurfaceMutedBrush}"
+                                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                        BorderThickness="0,0,0,1"
+                                        Padding="14,7">
+                                    <Grid ColumnDefinitions="115,2.2*,1.15*,94,114,82,108,1.1*,104">
+                                        <Button Grid.Column="0"
+                                                Classes="table-header-btn"
+                                                Command="{Binding ToggleSortCommand}"
+                                                CommandParameter="Barcode"
+                                                Margin="0,0,8,0">
+                                            <TextBlock Text="{Binding BarcodeSortIndicator, StringFormat='Código{0}'}" />
+                                        </Button>
+                                        <Button Grid.Column="1"
+                                                Classes="table-header-btn"
+                                                Command="{Binding ToggleSortCommand}"
+                                                CommandParameter="Name"
+                                                Margin="0,0,10,0">
+                                            <TextBlock Text="{Binding NameSortIndicator, StringFormat='Nombre{0}'}" />
+                                        </Button>
+                                        <Button Grid.Column="2"
+                                                Classes="table-header-btn"
+                                                Command="{Binding ToggleSortCommand}"
+                                                CommandParameter="Supplier"
+                                                Margin="0,0,10,0">
+                                            <TextBlock Text="{Binding SupplierSortIndicator, StringFormat='Proveedor{0}'}" />
+                                        </Button>
+                                        <Button Grid.Column="3"
+                                                Classes="table-header-btn"
+                                                HorizontalContentAlignment="Right"
+                                                Command="{Binding ToggleSortCommand}"
+                                                CommandParameter="PurchasePrice"
+                                                Margin="0,0,10,0">
+                                            <TextBlock Text="{Binding PurchasePriceSortIndicator, StringFormat='P. Compra{0}'}" />
+                                        </Button>
+                                        <Button Grid.Column="4"
+                                                Classes="table-header-btn"
+                                                HorizontalContentAlignment="Right"
+                                                Command="{Binding ToggleSortCommand}"
+                                                CommandParameter="SalePrice"
+                                                Margin="0,0,10,0">
+                                            <TextBlock Text="{Binding SalePriceSortIndicator, StringFormat='P. Venta{0}'}" />
+                                        </Button>
+                                        <Button Grid.Column="5"
+                                                Classes="table-header-btn"
+                                                HorizontalContentAlignment="Right"
+                                                Command="{Binding ToggleSortCommand}"
+                                                CommandParameter="MinStock"
+                                                Margin="0,0,10,0">
+                                            <TextBlock Text="{Binding MinStockSortIndicator, StringFormat='Mínimo{0}'}" />
+                                        </Button>
+                                        <Button Grid.Column="6"
+                                                Classes="table-header-btn"
+                                                HorizontalContentAlignment="Right"
+                                                Command="{Binding ToggleSortCommand}"
+                                                CommandParameter="CurrentStock"
+                                                Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding CurrentStockSortIndicator, StringFormat='Existencias{0}'}" />
+                                        </Button>
+                                        <Button Grid.Column="7"
+                                                Classes="table-header-btn"
+                                                Command="{Binding ToggleSortCommand}"
+                                                CommandParameter="LocationReference"
+                                                Margin="0,0,10,0">
+                                            <TextBlock Text="{Binding LocationReferenceSortIndicator, StringFormat='Referencia{0}'}" />
+                                        </Button>
+                                        <TextBlock Grid.Column="8" Text="Acciones" Classes="table-header" TextAlignment="Right" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+
+                                <!-- Rows (Virtualized) -->
+                                <ListBox Classes="virtual-table"
+                                         ItemsSource="{Binding Products}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ProductRowViewModel">
                                             <Border Classes="table-row" Padding="14,9">
                                                 <Grid ColumnDefinitions="115,2.2*,1.15*,94,114,82,108,1.1*,104">
                                                     <!-- Barcode -->
@@ -231,66 +272,40 @@
                                                                TextTrimming="CharacterEllipsis"
                                                                Margin="0,0,8,0" />
 
-                                                    <!-- Name + Thumbnail + Category/Groups -->
-                                                    <Grid Grid.Column="1" ColumnDefinitions="Auto,*" Margin="0,0,10,0">
-                                                        <Border Grid.Column="0"
-                                                                Width="32"
-                                                                Height="32"
-                                                                CornerRadius="6"
-                                                                Background="{DynamicResource SurfaceMutedBrush}"
-                                                                BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                                                BorderThickness="1"
-                                                                ClipToBounds="True"
-                                                                Margin="0,0,10,0"
-                                                                VerticalAlignment="Center">
-                                                            <Grid>
-                                                                <TextBlock Text="{Binding Initial}"
-                                                                           IsVisible="{Binding ShowFallbackInitial}"
-                                                                           FontSize="13"
-                                                                           FontWeight="SemiBold"
-                                                                           Foreground="{DynamicResource TextSecondaryBrush}"
-                                                                           HorizontalAlignment="Center"
-                                                                           VerticalAlignment="Center" />
-                                                                <Image Source="{Binding ImageAbsolutePath, Converter={x:Static common:FilePathToBitmapConverter.Instance}}"
-                                                                       IsVisible="{Binding HasImage}"
-                                                                       Stretch="UniformToFill" />
-                                                            </Grid>
-                                                        </Border>
-
-                                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                                            <TextBlock Text="{Binding Name}"
-                                                                       FontSize="13"
-                                                                       FontWeight="SemiBold"
-                                                                       TextTrimming="CharacterEllipsis"
-                                                                       Foreground="{DynamicResource TextPrimaryBrush}" />
-                                                            <TextBlock IsVisible="{Binding HasCategory}"
-                                                                       Text="{Binding CategoryName}"
-                                                                       FontSize="11.5"
-                                                                       TextTrimming="CharacterEllipsis"
-                                                                       Foreground="{DynamicResource TextMutedBrush}" />
-                                                            <ItemsControl IsVisible="{Binding HasSalesGroups}"
-                                                                          ItemsSource="{Binding SalesGroupNames}">
-                                                                <ItemsControl.ItemsPanel>
-                                                                    <ItemsPanelTemplate>
-                                                                        <WrapPanel Orientation="Horizontal" />
-                                                                    </ItemsPanelTemplate>
-                                                                </ItemsControl.ItemsPanel>
-                                                                <ItemsControl.ItemTemplate>
-                                                                    <DataTemplate x:DataType="x:String">
-                                                                        <Border CornerRadius="4"
-                                                                                Padding="5,1"
-                                                                                Margin="0,2,4,0"
-                                                                                Background="{DynamicResource TagBackgroundBrush}">
-                                                                            <TextBlock Text="{Binding}"
-                                                                                       FontSize="10"
-                                                                                       FontWeight="Medium"
-                                                                                       Foreground="{DynamicResource TagForegroundBrush}" />
-                                                                        </Border>
-                                                                    </DataTemplate>
-                                                                </ItemsControl.ItemTemplate>
-                                                            </ItemsControl>
-                                                        </StackPanel>
-                                                    </Grid>
+                                                    <!-- Name + Optional Category/Groups (No Initial Avatar Box) -->
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" Margin="0,0,10,0">
+                                                        <TextBlock Text="{Binding Name}"
+                                                                   FontSize="13"
+                                                                   FontWeight="SemiBold"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                        <TextBlock IsVisible="{Binding HasCategory}"
+                                                                   Text="{Binding CategoryName}"
+                                                                   FontSize="11.5"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{DynamicResource TextMutedBrush}" />
+                                                        <ItemsControl IsVisible="{Binding HasSalesGroups}"
+                                                                      ItemsSource="{Binding SalesGroupNames}">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate>
+                                                                    <WrapPanel Orientation="Horizontal" />
+                                                                </ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate x:DataType="x:String">
+                                                                    <Border CornerRadius="4"
+                                                                            Padding="5,1"
+                                                                            Margin="0,2,4,0"
+                                                                            Background="{DynamicResource TagBackgroundBrush}">
+                                                                        <TextBlock Text="{Binding}"
+                                                                                   FontSize="10"
+                                                                                   FontWeight="Medium"
+                                                                                   Foreground="{DynamicResource TagForegroundBrush}" />
+                                                                    </Border>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </StackPanel>
 
                                                     <!-- Supplier -->
                                                     <TextBlock Grid.Column="2"
@@ -420,6 +435,7 @@
                             </ListBox>
                         </DockPanel>
                     </ScrollViewer>
+                </DockPanel>
                 </Border>
             </Grid>
         </DockPanel>

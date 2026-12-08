@@ -1,4 +1,5 @@
 using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Common.Pagination;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
 using DinaryPOS.Domain.Inventory;
@@ -21,8 +22,79 @@ internal sealed class InventoryRepository : IInventoryRepository
     {
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
-        IQueryable<Product> query = db.Products
-            .AsNoTracking()
+        var query = ApplyFilters(db.Products.AsNoTracking(), filter);
+
+        var list = await ApplyDatabaseSort(query, filter.SortBy, filter.SortDirection)
+            .AsSplitQuery()
+            .Include(p => p.UnitOfMeasure)
+            .Include(p => p.Category)
+            .Include(p => p.Supplier)
+            .Include(p => p.SalesGroupLinks)
+                .ThenInclude(l => l.SalesGroup)
+            .ToListAsync(cancellationToken);
+
+        if (!string.IsNullOrWhiteSpace(filter.SearchText))
+        {
+            var term = SearchTextHelper.Normalize(filter.SearchText);
+            list = list.Where(p => MatchesSearchTerm(p, term)).ToList();
+        }
+
+        return list;
+    }
+
+    public async Task<(PagedResult<Product> Page, int LowStockCount)> GetProductsPageAsync(
+        ProductFilter filter,
+        PageRequest pageRequest,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        var baseQuery = ApplyFilters(db.Products.AsNoTracking(), filter);
+        var pageSize = pageRequest.NormalizedPageSize;
+        var requestedPage = pageRequest.NormalizedPageNumber;
+
+        if (!string.IsNullOrWhiteSpace(filter.SearchText))
+        {
+            var term = SearchTextHelper.Normalize(filter.SearchText);
+            var candidates = await baseQuery
+                .AsSplitQuery()
+                .Include(p => p.UnitOfMeasure)
+                .Include(p => p.Category)
+                .Include(p => p.Supplier)
+                .Include(p => p.SalesGroupLinks)
+                    .ThenInclude(l => l.SalesGroup)
+                .ToListAsync(cancellationToken);
+
+            var matched = candidates.Where(p => MatchesSearchTerm(p, term)).ToList();
+            var totalMatched = matched.Count;
+            var lowStockMatched = matched.Count(p => p.IsLowStock);
+            var totalMatchedPages = pageSize is > 0
+                ? Math.Max(1, (int)Math.Ceiling(totalMatched / (double)pageSize.Value))
+                : 1;
+            var clampedMatchedPage = Math.Clamp(requestedPage, 1, totalMatchedPages);
+
+            IEnumerable<Product> sorted = ApplyInMemorySort(matched, filter.SortBy, filter.SortDirection);
+            if (pageSize is > 0)
+            {
+                sorted = sorted.Skip((clampedMatchedPage - 1) * pageSize.Value).Take(pageSize.Value);
+            }
+
+            return (
+                new PagedResult<Product>(sorted.ToList(), totalMatched, clampedMatchedPage, pageSize),
+                lowStockMatched);
+        }
+
+        var totalCount = await baseQuery.CountAsync(cancellationToken);
+        var lowStockCount = await baseQuery.CountAsync(
+            p => p.IsActive && p.MinStock.HasValue && p.CurrentStock <= p.MinStock.Value,
+            cancellationToken);
+
+        var totalPages = pageSize is > 0
+            ? Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize.Value))
+            : 1;
+        var clampedPage = Math.Clamp(requestedPage, 1, totalPages);
+
+        var sortedQuery = ApplyDatabaseSort(baseQuery, filter.SortBy, filter.SortDirection)
             .AsSplitQuery()
             .Include(p => p.UnitOfMeasure)
             .Include(p => p.Category)
@@ -30,6 +102,21 @@ internal sealed class InventoryRepository : IInventoryRepository
             .Include(p => p.SalesGroupLinks)
                 .ThenInclude(l => l.SalesGroup);
 
+        IQueryable<Product> pagedQuery = pageSize is > 0
+            ? sortedQuery.Skip((clampedPage - 1) * pageSize.Value).Take(pageSize.Value)
+            : sortedQuery;
+
+        var items = totalCount == 0
+            ? []
+            : await pagedQuery.ToListAsync(cancellationToken);
+
+        return (
+            new PagedResult<Product>(items, totalCount, clampedPage, pageSize),
+            lowStockCount);
+    }
+
+    private static IQueryable<Product> ApplyFilters(IQueryable<Product> query, ProductFilter filter)
+    {
         query = filter.Status switch
         {
             ProductStatusFilter.ActiveOnly => query.Where(p => p.IsActive),
@@ -49,25 +136,77 @@ internal sealed class InventoryRepository : IInventoryRepository
             query = query.Where(p => p.SalesGroupLinks.Any(l => l.SalesGroupId == groupId));
         }
 
-        var list = await query
-            .OrderByDescending(p => p.IsActive)
-            .ThenBy(p => p.Name)
-            .ToListAsync(cancellationToken);
-
-        if (!string.IsNullOrWhiteSpace(filter.SearchText))
+        if (filter.SupplierId.HasValue)
         {
-            var term = SearchTextHelper.Normalize(filter.SearchText);
-            list = list.Where(p =>
-                SearchTextHelper.Matches(p.Name, term) ||
-                SearchTextHelper.Matches(p.Barcode, term) ||
-                SearchTextHelper.Matches(p.LocationReference, term) ||
-                SearchTextHelper.Matches(p.Description, term) ||
-                SearchTextHelper.Matches(p.Category?.Name, term) ||
-                SearchTextHelper.Matches(p.Supplier?.Name, term))
-                .ToList();
+            query = query.Where(p => p.SupplierId == filter.SupplierId.Value);
         }
 
-        return list;
+        return query;
+    }
+
+    private static bool MatchesSearchTerm(Product p, string term) =>
+        SearchTextHelper.Matches(p.Name, term) ||
+        SearchTextHelper.Matches(p.Barcode, term) ||
+        SearchTextHelper.Matches(p.LocationReference, term) ||
+        SearchTextHelper.Matches(p.Description, term) ||
+        SearchTextHelper.Matches(p.Category?.Name, term) ||
+        SearchTextHelper.Matches(p.Supplier?.Name, term);
+
+    private static IQueryable<Product> ApplyDatabaseSort(
+        IQueryable<Product> query,
+        ProductSortColumn sortBy,
+        SortDirection direction)
+    {
+        var asc = direction == SortDirection.Ascending;
+
+        // Cast decimal values to double for SQLite ORDER BY translation, and terminate with .ThenBy(p => p.Id)
+        return (sortBy, asc) switch
+        {
+            (ProductSortColumn.Barcode, true) => query.OrderBy(p => EF.Functions.Collate(p.Barcode ?? string.Empty, "NOCASE")).ThenBy(p => p.Id),
+            (ProductSortColumn.Barcode, false) => query.OrderByDescending(p => EF.Functions.Collate(p.Barcode ?? string.Empty, "NOCASE")).ThenBy(p => p.Id),
+            (ProductSortColumn.Supplier, true) => query.OrderBy(p => EF.Functions.Collate(p.Supplier != null ? p.Supplier.Name : string.Empty, "NOCASE")).ThenBy(p => p.Id),
+            (ProductSortColumn.Supplier, false) => query.OrderByDescending(p => EF.Functions.Collate(p.Supplier != null ? p.Supplier.Name : string.Empty, "NOCASE")).ThenBy(p => p.Id),
+            (ProductSortColumn.PurchasePrice, true) => query.OrderBy(p => (double)(p.PurchasePrice ?? 0m)).ThenBy(p => p.Id),
+            (ProductSortColumn.PurchasePrice, false) => query.OrderByDescending(p => (double)(p.PurchasePrice ?? 0m)).ThenBy(p => p.Id),
+            (ProductSortColumn.SalePrice, true) => query.OrderBy(p => (double)p.SalePrice).ThenBy(p => p.Id),
+            (ProductSortColumn.SalePrice, false) => query.OrderByDescending(p => (double)p.SalePrice).ThenBy(p => p.Id),
+            (ProductSortColumn.MinStock, true) => query.OrderBy(p => (double)(p.MinStock ?? 0m)).ThenBy(p => p.Id),
+            (ProductSortColumn.MinStock, false) => query.OrderByDescending(p => (double)(p.MinStock ?? 0m)).ThenBy(p => p.Id),
+            (ProductSortColumn.CurrentStock, true) => query.OrderBy(p => (double)p.CurrentStock).ThenBy(p => p.Id),
+            (ProductSortColumn.CurrentStock, false) => query.OrderByDescending(p => (double)p.CurrentStock).ThenBy(p => p.Id),
+            (ProductSortColumn.LocationReference, true) => query.OrderBy(p => EF.Functions.Collate(p.LocationReference ?? string.Empty, "NOCASE")).ThenBy(p => p.Id),
+            (ProductSortColumn.LocationReference, false) => query.OrderByDescending(p => EF.Functions.Collate(p.LocationReference ?? string.Empty, "NOCASE")).ThenBy(p => p.Id),
+            (ProductSortColumn.Name, false) => query.OrderByDescending(p => EF.Functions.Collate(p.Name, "NOCASE")).ThenBy(p => p.Id),
+            _ => query.OrderBy(p => EF.Functions.Collate(p.Name, "NOCASE")).ThenBy(p => p.Id),
+        };
+    }
+
+    private static IOrderedEnumerable<Product> ApplyInMemorySort(
+        IEnumerable<Product> items,
+        ProductSortColumn sortBy,
+        SortDirection direction)
+    {
+        var asc = direction == SortDirection.Ascending;
+
+        return (sortBy, asc) switch
+        {
+            (ProductSortColumn.Barcode, true) => items.OrderBy(p => p.Barcode ?? string.Empty, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id),
+            (ProductSortColumn.Barcode, false) => items.OrderByDescending(p => p.Barcode ?? string.Empty, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id),
+            (ProductSortColumn.Supplier, true) => items.OrderBy(p => p.Supplier?.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id),
+            (ProductSortColumn.Supplier, false) => items.OrderByDescending(p => p.Supplier?.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id),
+            (ProductSortColumn.PurchasePrice, true) => items.OrderBy(p => p.PurchasePrice ?? 0m).ThenBy(p => p.Id),
+            (ProductSortColumn.PurchasePrice, false) => items.OrderByDescending(p => p.PurchasePrice ?? 0m).ThenBy(p => p.Id),
+            (ProductSortColumn.SalePrice, true) => items.OrderBy(p => p.SalePrice).ThenBy(p => p.Id),
+            (ProductSortColumn.SalePrice, false) => items.OrderByDescending(p => p.SalePrice).ThenBy(p => p.Id),
+            (ProductSortColumn.MinStock, true) => items.OrderBy(p => p.MinStock ?? 0m).ThenBy(p => p.Id),
+            (ProductSortColumn.MinStock, false) => items.OrderByDescending(p => p.MinStock ?? 0m).ThenBy(p => p.Id),
+            (ProductSortColumn.CurrentStock, true) => items.OrderBy(p => p.CurrentStock).ThenBy(p => p.Id),
+            (ProductSortColumn.CurrentStock, false) => items.OrderByDescending(p => p.CurrentStock).ThenBy(p => p.Id),
+            (ProductSortColumn.LocationReference, true) => items.OrderBy(p => p.LocationReference ?? string.Empty, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id),
+            (ProductSortColumn.LocationReference, false) => items.OrderByDescending(p => p.LocationReference ?? string.Empty, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id),
+            (ProductSortColumn.Name, false) => items.OrderByDescending(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id),
+            _ => items.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id),
+        };
     }
 
     public async Task<Product?> GetProductByIdAsync(Guid id, CancellationToken cancellationToken = default)

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:common="using:DinaryPOS.Desktop.Common"
+             xmlns:controls="using:DinaryPOS.Desktop.Controls"
              xmlns:vm="using:DinaryPOS.Desktop.Features.Inventory"
              x:Class="DinaryPOS.Desktop.Features.Inventory.CatalogImportView"
              x:DataType="vm:CatalogImportViewModel">
@@ -396,10 +397,17 @@
 
         <!-- Editable Preview Table -->
         <Border Classes="card" ClipToBounds="True">
-          <Grid>
-            <ScrollViewer HorizontalScrollBarVisibility="Auto"
-                          VerticalScrollBarVisibility="Disabled">
-              <DockPanel LastChildFill="True" MinWidth="1040">
+          <DockPanel LastChildFill="True">
+            <Panel DockPanel.Dock="Bottom"
+                   IsVisible="{Binding !IsPreviewEmpty}">
+              <controls:PaginationBar DataContext="{Binding Pagination}" />
+            </Panel>
+            <Grid>
+              <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                            VerticalScrollBarVisibility="Disabled">
+                <DockPanel LastChildFill="True"
+                           MinWidth="1040"
+                           Width="{Binding $parent[ScrollViewer].Viewport.Width, Converter={x:Static common:MinDoubleConverter.Instance}, ConverterParameter=1040}">
                 <Border DockPanel.Dock="Top"
                         Background="{DynamicResource SurfaceMutedBrush}"
                         BorderBrush="{DynamicResource BorderSubtleBrush}"
@@ -467,22 +475,23 @@
               </DockPanel>
             </ScrollViewer>
 
-            <Grid IsVisible="{Binding IsPreviewEmpty}" Margin="32,56,32,32">
-              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
-                <TextBlock Text="No hay filas con advertencias o errores"
-                           FontSize="15"
-                           FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimaryBrush}"
-                           HorizontalAlignment="Center"
-                           TextAlignment="Center" />
-                <TextBlock Text="Todas las filas están listas o cambia el filtro a &quot;Todos&quot;."
-                           FontSize="12.5"
-                           Foreground="{DynamicResource TextMutedBrush}"
-                           HorizontalAlignment="Center"
-                           TextAlignment="Center" />
-              </StackPanel>
+              <Grid IsVisible="{Binding IsPreviewEmpty}" Margin="32,56,32,32">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+                  <TextBlock Text="No hay filas con advertencias o errores"
+                             FontSize="15"
+                             FontWeight="SemiBold"
+                             Foreground="{DynamicResource TextPrimaryBrush}"
+                             HorizontalAlignment="Center"
+                             TextAlignment="Center" />
+                  <TextBlock Text="Todas las filas están listas o cambia el filtro a &quot;Todos&quot;."
+                             FontSize="12.5"
+                             Foreground="{DynamicResource TextMutedBrush}"
+                             HorizontalAlignment="Center"
+                             TextAlignment="Center" />
+                </StackPanel>
+              </Grid>
             </Grid>
-          </Grid>
+          </DockPanel>
         </Border>
       </DockPanel>
     </Grid>

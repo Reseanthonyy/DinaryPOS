@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DinaryPOS.Application.Common.Pagination;
 using DinaryPOS.Application.Features.Inventory.AdjustStock;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProductById;
@@ -10,14 +11,14 @@ using DinaryPOS.Application.Features.Inventory.QuickCreateLookup;
 using DinaryPOS.Application.Features.Inventory.SaveProduct;
 using DinaryPOS.Application.Features.Inventory.SetProductActive;
 using DinaryPOS.Desktop.Common;
+using DinaryPOS.Desktop.Controls;
 using DinaryPOS.Desktop.Services;
 
 namespace DinaryPOS.Desktop.Features.Inventory;
 
 public sealed partial class InventoryViewModel : PageViewModelBase
 {
-    private static readonly LookupItemDto AllCategoriesOption = new(Guid.Empty, "Todas las categorías");
-    private static readonly SalesGroupLookupDto AllGroupsOption = new(Guid.Empty, "Todos los grupos", null, false);
+    private static readonly LookupItemDto AllSuppliersOption = new(Guid.Empty, "Todos los proveedores");
 
     private readonly GetProductsHandler _getProducts;
     private readonly GetProductByIdHandler _getProductById;
@@ -40,10 +41,29 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     private ProductStatusFilter _statusFilter = ProductStatusFilter.ActiveOnly;
 
     [ObservableProperty]
-    private LookupItemDto? _selectedCategoryFilter;
+    private LookupItemDto? _selectedSupplierFilter;
 
     [ObservableProperty]
-    private SalesGroupLookupDto? _selectedSalesGroupFilter;
+    [NotifyPropertyChangedFor(nameof(BarcodeSortIndicator))]
+    [NotifyPropertyChangedFor(nameof(NameSortIndicator))]
+    [NotifyPropertyChangedFor(nameof(SupplierSortIndicator))]
+    [NotifyPropertyChangedFor(nameof(PurchasePriceSortIndicator))]
+    [NotifyPropertyChangedFor(nameof(SalePriceSortIndicator))]
+    [NotifyPropertyChangedFor(nameof(MinStockSortIndicator))]
+    [NotifyPropertyChangedFor(nameof(CurrentStockSortIndicator))]
+    [NotifyPropertyChangedFor(nameof(LocationReferenceSortIndicator))]
+    private ProductSortColumn _sortColumn = ProductSortColumn.Name;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BarcodeSortIndicator))]
+    [NotifyPropertyChangedFor(nameof(NameSortIndicator))]
+    [NotifyPropertyChangedFor(nameof(SupplierSortIndicator))]
+    [NotifyPropertyChangedFor(nameof(PurchasePriceSortIndicator))]
+    [NotifyPropertyChangedFor(nameof(SalePriceSortIndicator))]
+    [NotifyPropertyChangedFor(nameof(MinStockSortIndicator))]
+    [NotifyPropertyChangedFor(nameof(CurrentStockSortIndicator))]
+    [NotifyPropertyChangedFor(nameof(LocationReferenceSortIndicator))]
+    private SortDirection _sortDirection = SortDirection.Ascending;
 
     [ObservableProperty]
     private bool _isLoading;
@@ -56,13 +76,10 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     private string? _bannerMessage;
 
     [ObservableProperty]
-    private int _shownCount;
+    private int _totalCount;
 
     [ObservableProperty]
     private int _lowStockCount;
-
-    [ObservableProperty]
-    private int _groupedProductsCount;
 
     // Quick stock adjustment modal state
     [ObservableProperty]
@@ -105,6 +122,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         _setProductActive = setProductActive;
         _adjustStock = adjustStock;
         _toast = toast;
+        Pagination = new PaginationStateViewModel(() => _ = LoadProductsAsync(), defaultPageSize: 25);
         Editor = new ProductEditorViewModel(
             saveProduct,
             quickCreateLookup,
@@ -144,14 +162,14 @@ public sealed partial class InventoryViewModel : PageViewModelBase
 
     public ProductEditorViewModel Editor { get; }
 
+    public PaginationStateViewModel Pagination { get; }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmpty))]
     [NotifyPropertyChangedFor(nameof(HasProducts))]
     private IReadOnlyList<ProductRowViewModel> _products = [];
 
-    public ObservableCollection<LookupItemDto> CategoryFilters { get; } = [];
-
-    public ObservableCollection<SalesGroupLookupDto> SalesGroupFilters { get; } = [];
+    public ObservableCollection<LookupItemDto> SupplierFilters { get; } = [];
 
     public bool IsEmpty => !IsLoading && Products.Count == 0;
 
@@ -165,6 +183,15 @@ public sealed partial class InventoryViewModel : PageViewModelBase
 
     public bool IsLowStockFilterSelected => StatusFilter == ProductStatusFilter.LowStockOnly;
 
+    public string BarcodeSortIndicator => GetSortIndicator(ProductSortColumn.Barcode);
+    public string NameSortIndicator => GetSortIndicator(ProductSortColumn.Name);
+    public string SupplierSortIndicator => GetSortIndicator(ProductSortColumn.Supplier);
+    public string PurchasePriceSortIndicator => GetSortIndicator(ProductSortColumn.PurchasePrice);
+    public string SalePriceSortIndicator => GetSortIndicator(ProductSortColumn.SalePrice);
+    public string MinStockSortIndicator => GetSortIndicator(ProductSortColumn.MinStock);
+    public string CurrentStockSortIndicator => GetSortIndicator(ProductSortColumn.CurrentStock);
+    public string LocationReferenceSortIndicator => GetSortIndicator(ProductSortColumn.LocationReference);
+
     public override void OnNavigatedTo()
     {
         _ = ReloadAllAsync();
@@ -174,24 +201,42 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     {
         if (!_suppressFilterReload)
         {
+            Pagination.ResetToFirstPage();
             _ = DebouncedLoadProductsAsync();
         }
     }
 
-    partial void OnSelectedCategoryFilterChanged(LookupItemDto? value)
+    partial void OnSelectedSupplierFilterChanged(LookupItemDto? value)
     {
         if (!_suppressFilterReload)
         {
+            Pagination.ResetToFirstPage();
             _ = LoadProductsAsync();
         }
     }
 
-    partial void OnSelectedSalesGroupFilterChanged(SalesGroupLookupDto? value)
+    [RelayCommand]
+    private void ToggleSort(string columnName)
     {
-        if (!_suppressFilterReload)
+        if (!Enum.TryParse<ProductSortColumn>(columnName, out var column))
         {
-            _ = LoadProductsAsync();
+            return;
         }
+
+        if (SortColumn == column)
+        {
+            SortDirection = SortDirection == SortDirection.Ascending
+                ? SortDirection.Descending
+                : SortDirection.Ascending;
+        }
+        else
+        {
+            SortColumn = column;
+            SortDirection = SortDirection.Ascending;
+        }
+
+        Pagination.ResetToFirstPage();
+        _ = LoadProductsAsync();
     }
 
     [RelayCommand]
@@ -203,6 +248,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
             _ => ProductStatusFilter.ActiveOnly,
         };
 
+        Pagination.ResetToFirstPage();
         _ = LoadProductsAsync();
     }
 
@@ -293,6 +339,16 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         DeleteConfirmProductName = string.Empty;
     }
 
+    private string GetSortIndicator(ProductSortColumn column)
+    {
+        if (SortColumn != column)
+        {
+            return string.Empty;
+        }
+
+        return SortDirection == SortDirection.Ascending ? " ↑" : " ↓";
+    }
+
     private async Task ReloadAllAsync()
     {
         await LoadLookupsAsync();
@@ -303,31 +359,20 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     {
         _latestLookups = await _getLookups.HandleAsync();
 
-        var previousCategoryId = SelectedCategoryFilter?.Id ?? Guid.Empty;
-        var previousGroupId = SelectedSalesGroupFilter?.Id ?? Guid.Empty;
+        var previousSupplierId = SelectedSupplierFilter?.Id ?? Guid.Empty;
 
         _suppressFilterReload = true;
         try
         {
-            CategoryFilters.Clear();
-            CategoryFilters.Add(AllCategoriesOption);
-            foreach (var cat in _latestLookups.Categories)
+            SupplierFilters.Clear();
+            SupplierFilters.Add(AllSuppliersOption);
+            foreach (var sup in _latestLookups.Suppliers)
             {
-                CategoryFilters.Add(cat);
+                SupplierFilters.Add(sup);
             }
 
-            SelectedCategoryFilter = CategoryFilters.FirstOrDefault(c => c.Id == previousCategoryId)
-                ?? AllCategoriesOption;
-
-            SalesGroupFilters.Clear();
-            SalesGroupFilters.Add(AllGroupsOption);
-            foreach (var group in _latestLookups.SalesGroups)
-            {
-                SalesGroupFilters.Add(group);
-            }
-
-            SelectedSalesGroupFilter = SalesGroupFilters.FirstOrDefault(g => g.Id == previousGroupId)
-                ?? AllGroupsOption;
+            SelectedSupplierFilter = SupplierFilters.FirstOrDefault(s => s.Id == previousSupplierId)
+                ?? AllSuppliersOption;
         }
         finally
         {
@@ -357,42 +402,35 @@ public sealed partial class InventoryViewModel : PageViewModelBase
             var filter = new ProductFilter(
                 SearchText: SearchText,
                 Status: StatusFilter,
-                CategoryId: SelectedCategoryFilter is { Id: var cid } && cid != Guid.Empty ? cid : null,
-                SalesGroupId: SelectedSalesGroupFilter is { Id: var gid } && gid != Guid.Empty ? gid : null);
+                SupplierId: SelectedSupplierFilter is { Id: var sid } && sid != Guid.Empty ? sid : null,
+                SortBy: SortColumn,
+                SortDirection: SortDirection);
 
-            var items = await _getProducts.HandleAsync(filter);
+            var pageResult = await _getProducts.HandlePageAsync(
+                filter,
+                Pagination.ToPageRequest(SortColumn.ToString(), SortDirection));
+
             if (version != _loadVersion)
             {
                 return;
             }
 
+            var items = pageResult.Page.Items;
             var rows = new List<ProductRowViewModel>(items.Count);
-            var lowStockCount = 0;
-            var groupedCount = 0;
 
             foreach (var item in items)
             {
-                var row = new ProductRowViewModel(
+                rows.Add(new ProductRowViewModel(
                     item,
                     onEdit: row => _ = OpenEditProductAsync(row.Id),
                     onAdjustStock: OpenStockAdjustModal,
-                    onDelete: RequestDeleteProduct);
-                rows.Add(row);
-                if (row.IsLowStock || row.IsNegativeStock)
-                {
-                    lowStockCount++;
-                }
-
-                if (row.HasSalesGroups)
-                {
-                    groupedCount++;
-                }
+                    onDelete: RequestDeleteProduct));
             }
 
             Products = rows;
-            ShownCount = rows.Count;
-            LowStockCount = lowStockCount;
-            GroupedProductsCount = groupedCount;
+            TotalCount = pageResult.Page.TotalCount;
+            LowStockCount = pageResult.LowStockCount;
+            Pagination.UpdateTotals(pageResult.Page.TotalCount, pageResult.Page.PageNumber);
         }
         finally
         {

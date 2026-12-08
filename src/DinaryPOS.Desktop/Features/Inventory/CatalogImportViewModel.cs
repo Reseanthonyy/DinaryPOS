@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using DinaryPOS.Application.Abstractions.Import;
 using DinaryPOS.Application.Features.Inventory.ImportProducts;
 using DinaryPOS.Desktop.Common;
+using DinaryPOS.Desktop.Controls;
 using DinaryPOS.Desktop.Services;
 
 namespace DinaryPOS.Desktop.Features.Inventory;
@@ -416,6 +417,7 @@ public sealed partial class CatalogImportViewModel : PageViewModelBase
         new HashSet<string>(StringComparer.Ordinal),
         new HashSet<string>(StringComparer.Ordinal));
     private List<CatalogImportPreviewRowViewModel> _allPreviewRows = [];
+    private List<CatalogImportPreviewRowViewModel> _filteredPreviewRows = [];
     private Dictionary<CatalogImportPreviewRowViewModel, string?> _trackedRowBarcodes = [];
     private Dictionary<string, HashSet<CatalogImportPreviewRowViewModel>> _includedBarcodeHolders = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<CatalogImportPreviewRowViewModel, RowContribution> _rowContributions = [];
@@ -554,7 +556,10 @@ public sealed partial class CatalogImportViewModel : PageViewModelBase
             new(CatalogImportSortOrder.OriginalRowOrder, "Ordenar: Orden original del archivo"),
         ];
         _selectedSortOrder = SortOrderOptions[0];
+        Pagination = new PaginationStateViewModel(ApplyCurrentPageSlice, defaultPageSize: 25);
     }
+
+    public PaginationStateViewModel Pagination { get; }
 
     public event EventHandler<bool>? BackRequested;
 
@@ -1279,7 +1284,32 @@ public sealed partial class CatalogImportViewModel : PageViewModelBase
                 .ThenBy(r => r.SourceRowNumber)
             : query.OrderBy(r => r.SourceRowNumber);
 
-        VisiblePreviewRows = query.ToList();
+        _filteredPreviewRows = query.ToList();
+        Pagination.ResetToFirstPage();
+        ApplyCurrentPageSlice();
+    }
+
+    private void ApplyCurrentPageSlice()
+    {
+        var req = Pagination.ToPageRequest();
+        var total = _filteredPreviewRows.Count;
+        var pageSize = req.NormalizedPageSize;
+        var totalPages = pageSize is > 0 && total > 0
+            ? (int)Math.Ceiling(total / (double)pageSize.Value)
+            : 1;
+        var page = Math.Clamp(req.NormalizedPageNumber, 1, totalPages);
+
+        Pagination.UpdateTotals(total, page);
+
+        if (total == 0)
+        {
+            VisiblePreviewRows = [];
+            return;
+        }
+
+        VisiblePreviewRows = pageSize is > 0
+            ? _filteredPreviewRows.Skip((page - 1) * pageSize.Value).Take(pageSize.Value).ToList()
+            : _filteredPreviewRows.ToList();
     }
 
     private static int GetSeveritySortRank(CatalogImportPreviewRowViewModel row)
@@ -1437,12 +1467,14 @@ public sealed partial class CatalogImportViewModel : PageViewModelBase
     private void ClearPreviewState()
     {
         _allPreviewRows = [];
+        _filteredPreviewRows = [];
         _trackedRowBarcodes.Clear();
         _includedBarcodeHolders.Clear();
         _rowContributions.Clear();
         _newSupplierRefCounts.Clear();
         _newCategoryRefCounts.Clear();
         VisiblePreviewRows = [];
+        Pagination.UpdateTotals(0, 1);
         ReadyToImportCount = 0;
         WarningsCount = 0;
         ErrorsCount = 0;

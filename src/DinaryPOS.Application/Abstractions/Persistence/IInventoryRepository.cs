@@ -1,3 +1,4 @@
+using DinaryPOS.Application.Common.Pagination;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
 using DinaryPOS.Domain.Inventory;
@@ -7,6 +8,11 @@ namespace DinaryPOS.Application.Abstractions.Persistence;
 public interface IInventoryRepository
 {
     Task<IReadOnlyList<Product>> GetProductsAsync(ProductFilter filter, CancellationToken cancellationToken = default);
+
+    Task<(PagedResult<Product> Page, int LowStockCount)> GetProductsPageAsync(
+        ProductFilter filter,
+        PageRequest pageRequest,
+        CancellationToken cancellationToken = default);
 
     Task<Product?> GetProductByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
