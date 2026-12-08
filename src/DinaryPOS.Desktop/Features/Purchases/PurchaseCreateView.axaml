@@ -168,13 +168,12 @@
                 </Grid>
               </Border>
 
-              <!-- Product Rows -->
-              <ScrollViewer IsVisible="{Binding HasVisibleRows}"
-                            VerticalScrollBarVisibility="Auto"
-                            HorizontalScrollBarVisibility="Disabled">
-                <ItemsControl ItemsSource="{Binding VisibleRows}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:PurchaseProductRowViewModel">
+              <!-- Product Rows (Virtualized) -->
+              <ListBox Classes="virtual-table"
+                       IsVisible="{Binding HasVisibleRows}"
+                       ItemsSource="{Binding VisibleRows}">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PurchaseProductRowViewModel">
                       <Border Classes="table-row" Padding="14,8">
                         <Grid ColumnDefinitions="115,2*,86,92,102,155,105,105">
                           <TextBlock Grid.Column="0"
@@ -270,9 +269,8 @@
                         </Grid>
                       </Border>
                     </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </ScrollViewer>
+                </ListBox.ItemTemplate>
+              </ListBox>
             </DockPanel>
           </ScrollViewer>
 

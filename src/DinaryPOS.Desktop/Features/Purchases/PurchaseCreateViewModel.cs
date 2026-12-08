@@ -147,7 +147,10 @@ public sealed partial class PurchaseCreateViewModel : PageViewModelBase
 
     public ObservableCollection<PurchaseSupplierOption> SupplierOptions { get; } = [];
 
-    public ObservableCollection<PurchaseProductRowViewModel> VisibleRows { get; } = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasVisibleRows))]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    private IReadOnlyList<PurchaseProductRowViewModel> _visibleRows = [];
 
     public bool CanFilterBySupplier => SelectedSupplier?.Id.HasValue == true;
 
@@ -798,14 +801,7 @@ public sealed partial class PurchaseCreateViewModel : PageViewModelBase
                 ContainsIgnoreCase(r.SupplierName, term));
         }
 
-        VisibleRows.Clear();
-        foreach (var row in query)
-        {
-            VisibleRows.Add(row);
-        }
-
-        OnPropertyChanged(nameof(HasVisibleRows));
-        OnPropertyChanged(nameof(IsEmpty));
+        VisibleRows = query.ToList();
     }
 
     private void UpdateSummary()

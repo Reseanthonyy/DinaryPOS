@@ -8,6 +8,7 @@
   <DockPanel LastChildFill="True">
     <!-- Top Tab Strip: Productos | Categorías | Grupos de Venta -->
     <Border DockPanel.Dock="Top"
+            IsVisible="{Binding ShowTabStrip}"
             Background="{DynamicResource CardBackgroundBrush}"
             BorderBrush="{DynamicResource BorderSubtleBrush}"
             BorderThickness="0,0,0,1"

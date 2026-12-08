@@ -103,4 +103,10 @@ public static class AppIcons
 
     public const string CalendarClock =
         "M7 2h1.75v2h6.5V2H17v2h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2V2zm12 6H5v11h14V8zm-7.75 2H13v4l3 1.75-.9 1.5-3.85-2.25V10z";
+
+    public const string Upload =
+        "M12 3 6.5 8.5l1.24 1.24 3.385-3.385V16h1.75V6.355l3.385 3.385L17.5 8.5 12 3zM4 18.25V20h16v-1.75H4z";
+
+    public const string Swap =
+        "M6.99 11 3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z";
 }

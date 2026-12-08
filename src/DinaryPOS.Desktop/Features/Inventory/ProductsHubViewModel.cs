@@ -11,6 +11,7 @@ public sealed partial class ProductsHubViewModel : PageViewModelBase
     private readonly InventoryViewModel _inventoryViewModel;
     private readonly CategoriesViewModel _categoriesViewModel;
     private readonly SalesGroupsViewModel _salesGroupsViewModel;
+    private readonly CatalogImportViewModel _catalogImportViewModel;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsProductsTab))]
@@ -19,14 +20,27 @@ public sealed partial class ProductsHubViewModel : PageViewModelBase
     [NotifyPropertyChangedFor(nameof(ActiveTabViewModel))]
     private string _activeTab = "products";
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowTabStrip))]
+    [NotifyPropertyChangedFor(nameof(IsProductsTab))]
+    [NotifyPropertyChangedFor(nameof(IsCategoriesTab))]
+    [NotifyPropertyChangedFor(nameof(IsSalesGroupsTab))]
+    [NotifyPropertyChangedFor(nameof(ActiveTabViewModel))]
+    private bool _isImportingCatalog;
+
     public ProductsHubViewModel(
         InventoryViewModel inventoryViewModel,
         CategoriesViewModel categoriesViewModel,
-        SalesGroupsViewModel salesGroupsViewModel)
+        SalesGroupsViewModel salesGroupsViewModel,
+        CatalogImportViewModel catalogImportViewModel)
     {
         _inventoryViewModel = inventoryViewModel;
         _categoriesViewModel = categoriesViewModel;
         _salesGroupsViewModel = salesGroupsViewModel;
+        _catalogImportViewModel = catalogImportViewModel;
+
+        _inventoryViewModel.ImportRequested += (_, _) => OpenCatalogImport();
+        _catalogImportViewModel.BackRequested += (_, _) => ReturnFromImport();
     }
 
     public override string ModuleKey => "inventory";
@@ -39,33 +53,54 @@ public sealed partial class ProductsHubViewModel : PageViewModelBase
 
     public override string StatusLabel => "Activo";
 
-    public bool IsProductsTab => ActiveTab == "products";
+    public bool ShowTabStrip => !IsImportingCatalog;
 
-    public bool IsCategoriesTab => ActiveTab == "categories";
+    public bool IsProductsTab => !IsImportingCatalog && ActiveTab == "products";
 
-    public bool IsSalesGroupsTab => ActiveTab == "sales-groups";
+    public bool IsCategoriesTab => !IsImportingCatalog && ActiveTab == "categories";
 
-    public PageViewModelBase ActiveTabViewModel => ActiveTab switch
-    {
-        "categories" => _categoriesViewModel,
-        "sales-groups" => _salesGroupsViewModel,
-        _ => _inventoryViewModel,
-    };
+    public bool IsSalesGroupsTab => !IsImportingCatalog && ActiveTab == "sales-groups";
+
+    public PageViewModelBase ActiveTabViewModel => IsImportingCatalog
+        ? _catalogImportViewModel
+        : ActiveTab switch
+        {
+            "categories" => _categoriesViewModel,
+            "sales-groups" => _salesGroupsViewModel,
+            _ => _inventoryViewModel,
+        };
 
     public override void OnNavigatedTo()
     {
-        ActiveTabViewModel.OnNavigatedTo();
+        if (!IsImportingCatalog)
+        {
+            ActiveTabViewModel.OnNavigatedTo();
+        }
     }
 
     [RelayCommand]
     private void SelectTab(string tab)
     {
-        if (ActiveTab == tab)
+        if (!IsImportingCatalog && ActiveTab == tab)
         {
             return;
         }
 
+        IsImportingCatalog = false;
         ActiveTab = tab;
         ActiveTabViewModel.OnNavigatedTo();
+    }
+
+    private void OpenCatalogImport()
+    {
+        _catalogImportViewModel.Reset();
+        IsImportingCatalog = true;
+    }
+
+    private void ReturnFromImport()
+    {
+        IsImportingCatalog = false;
+        ActiveTab = "products";
+        _inventoryViewModel.OnNavigatedTo();
     }
 }

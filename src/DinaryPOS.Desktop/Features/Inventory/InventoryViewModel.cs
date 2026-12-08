@@ -121,11 +121,18 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         _toast.ShowSuccess($"Producto \"{name}\" {action}.");
     }
 
+    public event EventHandler? ImportRequested;
+
     public static string SearchIconData => AppIcons.Search;
 
     public static string PlusIconData => AppIcons.Plus;
 
     public static string CloseIconData => AppIcons.Close;
+
+    public static string UploadIconData => AppIcons.Upload;
+
+    [RelayCommand]
+    private void OpenImport() => ImportRequested?.Invoke(this, EventArgs.Empty);
 
     public override string ModuleKey => "inventory";
 
@@ -137,7 +144,10 @@ public sealed partial class InventoryViewModel : PageViewModelBase
 
     public ProductEditorViewModel Editor { get; }
 
-    public ObservableCollection<ProductRowViewModel> Products { get; } = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    [NotifyPropertyChangedFor(nameof(HasProducts))]
+    private IReadOnlyList<ProductRowViewModel> _products = [];
 
     public ObservableCollection<LookupItemDto> CategoryFilters { get; } = [];
 
@@ -356,19 +366,33 @@ public sealed partial class InventoryViewModel : PageViewModelBase
                 return;
             }
 
-            Products.Clear();
+            var rows = new List<ProductRowViewModel>(items.Count);
+            var lowStockCount = 0;
+            var groupedCount = 0;
+
             foreach (var item in items)
             {
-                Products.Add(new ProductRowViewModel(
+                var row = new ProductRowViewModel(
                     item,
                     onEdit: row => _ = OpenEditProductAsync(row.Id),
                     onAdjustStock: OpenStockAdjustModal,
-                    onDelete: RequestDeleteProduct));
+                    onDelete: RequestDeleteProduct);
+                rows.Add(row);
+                if (row.IsLowStock || row.IsNegativeStock)
+                {
+                    lowStockCount++;
+                }
+
+                if (row.HasSalesGroups)
+                {
+                    groupedCount++;
+                }
             }
 
-            ShownCount = Products.Count;
-            LowStockCount = Products.Count(p => p.IsLowStock || p.IsNegativeStock);
-            GroupedProductsCount = Products.Count(p => p.HasSalesGroups);
+            Products = rows;
+            ShownCount = rows.Count;
+            LowStockCount = lowStockCount;
+            GroupedProductsCount = groupedCount;
         }
         finally
         {

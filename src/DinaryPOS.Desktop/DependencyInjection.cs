@@ -24,6 +24,7 @@ public static class DependencyInjection
         // Shell, Navigation & UI Services
         services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<IImagePickerService, AvaloniaImagePickerService>();
+        services.AddSingleton<ICatalogFilePickerService, AvaloniaCatalogFilePickerService>();
         services.AddSingleton<IToastService, ToastService>();
         services.AddSingleton<MainWindowViewModel>();
         services.AddSingleton<MainWindow>();
@@ -34,6 +35,7 @@ public static class DependencyInjection
         services.AddSingleton<PosViewModel>();
         services.AddTransient<ProductsHubViewModel>();
         services.AddTransient<InventoryViewModel>();
+        services.AddTransient<CatalogImportViewModel>();
         services.AddTransient<CategoriesViewModel>();
         services.AddTransient<SuppliersViewModel>();
         services.AddTransient<SalesGroupsViewModel>();

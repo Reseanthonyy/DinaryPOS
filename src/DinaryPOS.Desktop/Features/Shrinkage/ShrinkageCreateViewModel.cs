@@ -297,7 +297,10 @@ public sealed partial class ShrinkageCreateViewModel : PageViewModelBase
 
     public ObservableCollection<ShrinkageSupplierFilterOption> SupplierFilterOptions { get; } = [AllSuppliersOption];
 
-    public ObservableCollection<ShrinkageProductRowViewModel> VisibleRows { get; } = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasVisibleRows))]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    private IReadOnlyList<ShrinkageProductRowViewModel> _visibleRows = [];
 
     public bool HasVisibleRows => VisibleRows.Count > 0;
 
@@ -794,13 +797,6 @@ public sealed partial class ShrinkageCreateViewModel : PageViewModelBase
                  r.SupplierName.Contains(term, StringComparison.OrdinalIgnoreCase)));
         }
 
-        VisibleRows.Clear();
-        foreach (var row in filtered)
-        {
-            VisibleRows.Add(row);
-        }
-
-        OnPropertyChanged(nameof(HasVisibleRows));
-        OnPropertyChanged(nameof(IsEmpty));
+        VisibleRows = filtered.ToList();
     }
 }
