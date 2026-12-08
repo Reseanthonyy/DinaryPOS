@@ -91,4 +91,16 @@ public static class AppIcons
 
     public const string Eye =
         "M12 5C6.5 5 2.1 8.4 1 12c1.1 3.6 5.5 7 11 7s9.9-3.4 11-7c-1.1-3.6-5.5-7-11-7zm0 12.25c-4.4 0-8.1-2.55-9.15-5.25C3.9 9.3 7.6 6.75 12 6.75S20.1 9.3 21.15 12c-1.05 2.7-4.75 5.25-9.15 5.25zM12 8.5A3.5 3.5 0 1 0 15.5 12 3.5 3.5 0 0 0 12 8.5zm0 5.25A1.75 1.75 0 1 1 13.75 12 1.75 1.75 0 0 1 12 13.75z";
+
+    public const string Expenses =
+        "M5 3h14a1 1 0 0 1 1 1v17l-2.5-1.5L15 21l-3-1.5L9 21l-2.5-1.5L4 21V4a1 1 0 0 1 1-1zm1 2v13.09l.5.3L9 19.62l3-1.5 3 1.5 2.5-1.23.5-.3V5H6zm2 3h8v1.75H8V8zm0 3.5h8v1.75H8V11.5zm0 3.5h5v1.75H8V15z";
+
+    public const string Shrinkage =
+        "M12 2 2 19.5h20L12 2zm0 3.5L19 17.75H5L12 5.5zM11.125 9.5v4.5h1.75V9.5h-1.75zm0 5.75v1.75h1.75v-1.75h-1.75z";
+
+    public const string Repeat =
+        "M17 2 21 6l-4 4V7H7v5H5V5h12V2zM7 22l-4-4 4-4v3h10v-5h2v7H7v3z";
+
+    public const string CalendarClock =
+        "M7 2h1.75v2h6.5V2H17v2h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2V2zm12 6H5v11h14V8zm-7.75 2H13v4l3 1.75-.9 1.5-3.85-2.25V10z";
 }

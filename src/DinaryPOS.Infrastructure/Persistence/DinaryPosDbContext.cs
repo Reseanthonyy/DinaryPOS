@@ -1,6 +1,8 @@
+using DinaryPOS.Domain.Expenses;
 using DinaryPOS.Domain.Inventory;
 using DinaryPOS.Domain.Purchases;
 using DinaryPOS.Domain.Sales;
+using DinaryPOS.Domain.Shrinkage;
 using Microsoft.EntityFrameworkCore;
 
 namespace DinaryPOS.Infrastructure.Persistence;
@@ -33,6 +35,16 @@ public sealed class DinaryPosDbContext : DbContext
     public DbSet<Purchase> Purchases => Set<Purchase>();
 
     public DbSet<PurchaseItem> PurchaseItems => Set<PurchaseItem>();
+
+    public DbSet<ExpenseCategory> ExpenseCategories => Set<ExpenseCategory>();
+
+    public DbSet<Expense> Expenses => Set<Expense>();
+
+    public DbSet<RecurringExpense> RecurringExpenses => Set<RecurringExpense>();
+
+    public DbSet<Shrinkage> Shrinkages => Set<Shrinkage>();
+
+    public DbSet<ShrinkageItem> ShrinkageItems => Set<ShrinkageItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

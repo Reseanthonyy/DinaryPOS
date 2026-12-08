@@ -1,0 +1,272 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:DinaryPOS.Desktop.Common"
+             xmlns:vm="using:DinaryPOS.Desktop.Features.Shrinkage"
+             x:Class="DinaryPOS.Desktop.Features.Shrinkage.ShrinkageCreateView"
+             x:DataType="vm:ShrinkageCreateViewModel">
+
+  <Grid>
+    <DockPanel Margin="24,18" LastChildFill="True">
+      <!-- Top Header & Unified Filter Bar -->
+      <StackPanel DockPanel.Dock="Top" Spacing="12" Margin="0,0,0,12">
+        <Grid ColumnDefinitions="Auto,*">
+          <Button Grid.Column="0"
+                  Classes="secondary"
+                  Height="34"
+                  Margin="0,0,14,0"
+                  Command="{Binding GoBackCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <PathIcon Data="{Binding Source={x:Static common:AppIcons.ArrowLeft}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="13"
+                        Height="13" />
+              <TextBlock Text="Regresar" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+            <TextBlock Text="{Binding HeaderTitle}"
+                       FontSize="17"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
+            <TextBlock Text="Captura las unidades mermadas para guardar un borrador o descontarlas del inventario."
+                       FontSize="12"
+                       Foreground="{DynamicResource TextMutedBrush}" />
+          </StackPanel>
+        </Grid>
+
+        <!-- Search (Barcode +1), Supplier Filter, Only Captured -->
+        <Grid ColumnDefinitions="*,220,Auto">
+          <TextBox Grid.Column="0"
+                   x:Name="ShrinkageSearchBox"
+                   Classes="fluent-input"
+                   Text="{Binding SearchText}"
+                   PlaceholderText="Buscar producto o escanear código de barras (Enter suma +1)..."
+                   Height="34"
+                   Margin="0,0,8,0">
+            <TextBox.InnerLeftContent>
+              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Search}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="14"
+                        Height="14"
+                        Margin="10,0,4,0"
+                        Foreground="{DynamicResource TextMutedBrush}" />
+            </TextBox.InnerLeftContent>
+          </TextBox>
+
+          <ComboBox Grid.Column="1"
+                    Classes="fluent-input"
+                    ItemsSource="{Binding SupplierFilterOptions}"
+                    SelectedItem="{Binding SelectedSupplierFilter}"
+                    HorizontalAlignment="Stretch"
+                    Height="34"
+                    Margin="0,0,8,0">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:ShrinkageSupplierFilterOption">
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+
+          <Button Grid.Column="2"
+                  Classes="filter-chip"
+                  Classes.active="{Binding ShowOnlyCaptured}"
+                  Command="{Binding ToggleOnlyCapturedCommand}"
+                  Content="{Binding OnlyCapturedChipText}" />
+        </Grid>
+      </StackPanel>
+
+      <!-- Bottom Action Footer -->
+      <Border DockPanel.Dock="Bottom"
+              Classes="card"
+              Padding="16,12"
+              Margin="0,12,0,0">
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <TextBlock Text="{Binding SummaryText}"
+                       FontSize="13"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
+                       VerticalAlignment="Center" />
+            <TextBlock Text="·" FontSize="13" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding EstimatedCostLossText, StringFormat='Pérdida est. (costo): {0}'}"
+                       FontSize="14.5"
+                       FontWeight="Bold"
+                       Foreground="{DynamicResource AccentForegroundBrush}"
+                       VerticalAlignment="Center" />
+          </StackPanel>
+
+          <Button Grid.Column="1"
+                  Classes="secondary"
+                  Height="36"
+                  Margin="0,0,8,0"
+                  IsEnabled="{Binding CanSave}"
+                  Content="Guardar borrador"
+                  Command="{Binding SaveDraftCommand}" />
+
+          <Button Grid.Column="2"
+                  Classes="primary"
+                  Height="36"
+                  IsEnabled="{Binding CanSave}"
+                  Content="Concluir merma"
+                  Command="{Binding CompleteShrinkageCommand}" />
+        </Grid>
+      </Border>
+
+      <!-- 5-Column Minimal Shrinkage Entry Table -->
+      <Border Classes="card" ClipToBounds="True">
+        <Grid>
+          <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                        VerticalScrollBarVisibility="Disabled">
+            <DockPanel LastChildFill="True" MinWidth="780">
+              <Border DockPanel.Dock="Top"
+                      Background="{DynamicResource SurfaceMutedBrush}"
+                      BorderBrush="{DynamicResource BorderSubtleBrush}"
+                      BorderThickness="0,0,0,1"
+                      Padding="14,10">
+                <Grid ColumnDefinitions="120,2*,180,120,120">
+                  <TextBlock Grid.Column="0" Classes="table-header" Text="CÓDIGO" />
+                  <TextBlock Grid.Column="1" Classes="table-header" Text="NOMBRE" />
+                  <TextBlock Grid.Column="2" Classes="table-header" Text="PROVEEDOR" />
+                  <TextBlock Grid.Column="3" Classes="table-header" Text="EXISTENCIAS" TextAlignment="Right" Margin="0,0,12,0" />
+                  <TextBlock Grid.Column="4" Classes="table-header" Text="MERMA" TextAlignment="Right" />
+                </Grid>
+              </Border>
+
+              <ScrollViewer IsVisible="{Binding HasVisibleRows}"
+                            VerticalScrollBarVisibility="Auto"
+                            HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding VisibleRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ShrinkageProductRowViewModel">
+                      <Border Classes="table-row" Padding="14,8">
+                        <Grid ColumnDefinitions="120,2*,180,120,120">
+                          <TextBlock Grid.Column="0"
+                                     Text="{Binding BarcodeDisplay}"
+                                     FontSize="12"
+                                     Foreground="{DynamicResource TextMutedBrush}"
+                                     VerticalAlignment="Center"
+                                     TextTrimming="CharacterEllipsis"
+                                     Margin="0,0,8,0" />
+
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0" Spacing="1">
+                            <TextBlock Text="{Binding Name}"
+                                       FontSize="12.5"
+                                       FontWeight="Medium"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock IsVisible="{Binding IsDeletedProduct}"
+                                       Text="Eliminado del catálogo (pon merma en 0 antes de concluir)"
+                                       FontSize="10.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource DangerTextBrush}" />
+                          </StackPanel>
+
+                          <TextBlock Grid.Column="2"
+                                     Text="{Binding SupplierDisplay}"
+                                     FontSize="12"
+                                     Foreground="{DynamicResource TextSecondaryBrush}"
+                                     VerticalAlignment="Center"
+                                     TextTrimming="CharacterEllipsis"
+                                     Margin="0,0,8,0" />
+
+                          <TextBlock Grid.Column="3"
+                                     Text="{Binding StockDisplay}"
+                                     FontSize="12.5"
+                                     Foreground="{DynamicResource TextSecondaryBrush}"
+                                     TextAlignment="Right"
+                                     VerticalAlignment="Center"
+                                     Margin="0,0,12,0" />
+
+                          <TextBox Grid.Column="4"
+                                   Classes="fluent-input"
+                                   Classes.modified="{Binding IsQuantityModified}"
+                                   Text="{Binding QuantityText}"
+                                   PlaceholderText="0"
+                                   Height="30"
+                                   TextAlignment="Right"
+                                   VerticalAlignment="Center" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </DockPanel>
+          </ScrollViewer>
+
+          <!-- Centered Empty State -->
+          <Grid IsVisible="{Binding IsEmpty}" Margin="32,56,32,32">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+              <TextBlock Text="No hay productos para mostrar con este filtro"
+                         FontSize="15"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextPrimaryBrush}"
+                         HorizontalAlignment="Center"
+                         TextAlignment="Center" />
+              <TextBlock Text="Cambia la búsqueda o desactiva el filtro de capturados para ver el catálogo completo."
+                         FontSize="12.5"
+                         Foreground="{DynamicResource TextMutedBrush}"
+                         HorizontalAlignment="Center"
+                         TextAlignment="Center" />
+            </StackPanel>
+          </Grid>
+        </Grid>
+      </Border>
+    </DockPanel>
+
+    <!-- Unsaved Changes Modal on Regresar -->
+    <Grid IsVisible="{Binding IsUnsavedBackConfirmOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Classes="card"
+              Width="440"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <TextBlock Text="Tienes cambios sin guardar"
+                     FontSize="16"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Text="¿Qué deseas hacer con la merma que estás capturando antes de salir?"
+                     FontSize="13"
+                     Foreground="{DynamicResource TextSecondaryBrush}"
+                     TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+            <Button Classes="subtle-btn" Content="Seguir editando" Command="{Binding KeepEditingFromBackConfirmCommand}" />
+            <Button Classes="danger" Content="Descartar" Command="{Binding DiscardAndGoBackCommand}" />
+            <Button Classes="primary" Content="Guardar borrador" Command="{Binding SaveDraftAndGoBackCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Preventive Confirmation Modal before Completing Shrinkage -->
+    <Grid IsVisible="{Binding IsCompleteWarningOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Classes="card"
+              Width="480"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <TextBlock Text="Revisa estos detalles antes de concluir"
+                     FontSize="16"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource WarningTextBrush}" />
+          <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto">
+            <TextBlock Text="{Binding CompleteWarningMessage}"
+                       FontSize="13"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
+                       TextWrapping="Wrap" />
+          </ScrollViewer>
+          <TextBlock Text="Las mermas concluidas no se pueden editar después. ¿Deseas concluir de todos modos?"
+                     FontSize="12.5"
+                     Foreground="{DynamicResource TextMutedBrush}"
+                     TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+            <Button Classes="secondary" Content="Revisar" Command="{Binding CancelCompleteWarningCommand}" />
+            <Button Classes="primary" Content="Concluir de todos modos" Command="{Binding ConfirmCompleteWithWarningCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

@@ -1,14 +1,18 @@
+using System.Data.Common;
 using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DinaryPOS.Application.Features.Expenses.Recurring;
 using DinaryPOS.Desktop.Common;
 using DinaryPOS.Desktop.Features.CashRegister;
 using DinaryPOS.Desktop.Features.Dashboard;
+using DinaryPOS.Desktop.Features.Expenses;
 using DinaryPOS.Desktop.Features.Inventory;
 using DinaryPOS.Desktop.Features.Pos;
 using DinaryPOS.Desktop.Features.Purchases;
 using DinaryPOS.Desktop.Features.Reports;
 using DinaryPOS.Desktop.Features.Settings;
+using DinaryPOS.Desktop.Features.Shrinkage;
 using DinaryPOS.Desktop.Features.Suppliers;
 using DinaryPOS.Desktop.Navigation;
 using DinaryPOS.Desktop.Services;
@@ -19,6 +23,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 {
     private readonly INavigationService _navigationService;
     private readonly PurchasesHubViewModel _purchasesHub;
+    private readonly ShrinkageHubViewModel _shrinkageHub;
+    private readonly ProcessDueRecurringExpensesHandler _processRecurringExpenses;
     private readonly IReadOnlyList<NavigationItem> _allNodes;
 
     [ObservableProperty]
@@ -40,10 +46,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public MainWindowViewModel(
         INavigationService navigationService,
         IToastService toastService,
-        PurchasesHubViewModel purchasesHub)
+        PurchasesHubViewModel purchasesHub,
+        ShrinkageHubViewModel shrinkageHub,
+        ProcessDueRecurringExpensesHandler processRecurringExpenses)
     {
         _navigationService = navigationService;
         _purchasesHub = purchasesHub;
+        _shrinkageHub = shrinkageHub;
+        _processRecurringExpenses = processRecurringExpenses;
         Toast = toastService;
         _navigationService.CurrentPageChanged += OnCurrentPageChanged;
 
@@ -110,6 +120,20 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                         ModuleKey = "purchases",
                         Label = "Compras",
                         TargetViewModelType = typeof(PurchasesHubViewModel),
+                        OnSelected = HandleNavigationItemClick,
+                    },
+                    new NavigationItem
+                    {
+                        ModuleKey = "expenses",
+                        Label = "Gastos",
+                        TargetViewModelType = typeof(ExpensesHubViewModel),
+                        OnSelected = HandleNavigationItemClick,
+                    },
+                    new NavigationItem
+                    {
+                        ModuleKey = "shrinkage",
+                        Label = "Mermas",
+                        TargetViewModelType = typeof(ShrinkageHubViewModel),
                         OnSelected = HandleNavigationItemClick,
                     },
                 ],
@@ -196,6 +220,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         // Open Tablero by default when the application starts
         SelectLeafItem(_allNodes.First(i => i.ModuleKey == "dashboard"));
+        _ = ProcessStartupRecurringExpensesAsync();
     }
 
     public IReadOnlyList<NavigationItem> NavigationItems { get; }
@@ -204,7 +229,43 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     public bool HasPendingPurchaseAutoSave => _purchasesHub.HasPendingAutoSaveDraft;
 
+    public bool HasPendingShrinkageAutoSave => _shrinkageHub.HasPendingAutoSaveDraft;
+
+    public bool HasPendingAutoSave => HasPendingPurchaseAutoSave || HasPendingShrinkageAutoSave;
+
     public Task AutoSavePendingPurchaseDraftAsync() => _purchasesHub.AutoSavePendingDraftAsync();
+
+    public async Task AutoSavePendingDraftsAsync()
+    {
+        if (HasPendingPurchaseAutoSave)
+        {
+            await _purchasesHub.AutoSavePendingDraftAsync();
+        }
+
+        if (HasPendingShrinkageAutoSave)
+        {
+            await _shrinkageHub.AutoSavePendingDraftAsync();
+        }
+    }
+
+    private async Task ProcessStartupRecurringExpensesAsync()
+    {
+        try
+        {
+            var summary = await _processRecurringExpenses.HandleAsync();
+            if (summary.AutoRegisteredCount > 0)
+            {
+                var label = summary.AutoRegisteredCount == 1
+                    ? "Se registró automáticamente 1 gasto fijo."
+                    : $"Se registraron automáticamente {summary.AutoRegisteredCount} gastos fijos.";
+                Toast.ShowSuccess(label);
+            }
+        }
+        catch (Exception ex) when (ex is DbException or InvalidOperationException or OperationCanceledException)
+        {
+            // Startup auto-registration should never prevent the shell from opening
+        }
+    }
 
     [RelayCommand]
     private void DismissToast() => Toast.Dismiss();

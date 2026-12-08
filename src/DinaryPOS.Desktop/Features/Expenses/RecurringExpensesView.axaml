@@ -1,0 +1,314 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:DinaryPOS.Desktop.Common"
+             xmlns:vm="using:DinaryPOS.Desktop.Features.Expenses"
+             x:Class="DinaryPOS.Desktop.Features.Expenses.RecurringExpensesView"
+             x:DataType="vm:RecurringExpensesViewModel">
+
+  <Grid>
+    <DockPanel Margin="24,18" LastChildFill="True">
+      <Grid DockPanel.Dock="Top"
+            ColumnDefinitions="*,Auto"
+            Margin="0,0,0,12">
+        <TextBlock Grid.Column="0"
+                   Text="Configura pagos fijos que se registran solos en su fecha o gastos variables con recordatorio previo."
+                   FontSize="12.5"
+                   Foreground="{DynamicResource TextMutedBrush}"
+                   VerticalAlignment="Center" />
+
+        <Button Grid.Column="1"
+                Classes="primary"
+                Height="34"
+                Command="{Binding OpenNewRuleCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Plus}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                      Width="13"
+                      Height="13"
+                      Foreground="White" />
+            <TextBlock Text="Nuevo programado" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </Grid>
+
+      <Border Classes="card" ClipToBounds="True">
+        <Grid>
+          <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                        VerticalScrollBarVisibility="Disabled">
+            <DockPanel LastChildFill="True" MinWidth="820">
+              <Border DockPanel.Dock="Top"
+                      Background="{DynamicResource SurfaceMutedBrush}"
+                      BorderBrush="{DynamicResource BorderSubtleBrush}"
+                      BorderThickness="0,0,0,1"
+                      Padding="14,10">
+                <Grid ColumnDefinitions="1.8*,130,155,105,100,115,80,150">
+                  <TextBlock Grid.Column="0" Classes="table-header" Text="CONCEPTO" />
+                  <TextBlock Grid.Column="1" Classes="table-header" Text="CATEGORÍA" />
+                  <TextBlock Grid.Column="2" Classes="table-header" Text="MODO" />
+                  <TextBlock Grid.Column="3" Classes="table-header" Text="FRECUENCIA" />
+                  <TextBlock Grid.Column="4" Classes="table-header" Text="MONTO" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="5" Classes="table-header" Text="PRÓXIMO" />
+                  <TextBlock Grid.Column="6" Classes="table-header" Text="ESTADO" />
+                  <TextBlock Grid.Column="7" Classes="table-header" Text="ACCIONES" TextAlignment="Right" />
+                </Grid>
+              </Border>
+
+              <ScrollViewer IsVisible="{Binding HasRules}"
+                            VerticalScrollBarVisibility="Auto"
+                            HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Rules}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RecurringExpenseRowViewModel">
+                      <Border Classes="table-row" Padding="14,10">
+                        <Grid ColumnDefinitions="1.8*,130,155,105,100,115,80,150">
+                          <TextBlock Grid.Column="0"
+                                     Text="{Binding Concept}"
+                                     FontSize="13"
+                                     FontWeight="Medium"
+                                     Foreground="{DynamicResource TextPrimaryBrush}"
+                                     VerticalAlignment="Center"
+                                     TextTrimming="CharacterEllipsis"
+                                     Margin="0,0,8,0" />
+                          <TextBlock Grid.Column="1"
+                                     Text="{Binding CategoryName}"
+                                     FontSize="12.5"
+                                     Foreground="{DynamicResource TextSecondaryBrush}"
+                                     VerticalAlignment="Center"
+                                     TextTrimming="CharacterEllipsis"
+                                     Margin="0,0,8,0" />
+                          <TextBlock Grid.Column="2"
+                                     Text="{Binding ModeLabel}"
+                                     FontSize="12"
+                                     Foreground="{DynamicResource TextSecondaryBrush}"
+                                     VerticalAlignment="Center"
+                                     TextTrimming="CharacterEllipsis"
+                                     Margin="0,0,8,0" />
+                          <TextBlock Grid.Column="3"
+                                     Text="{Binding PeriodLabel}"
+                                     FontSize="12.5"
+                                     Foreground="{DynamicResource TextSecondaryBrush}"
+                                     VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="4"
+                                     Text="{Binding AmountDisplay}"
+                                     FontSize="12.5"
+                                     FontWeight="SemiBold"
+                                     Foreground="{DynamicResource TextPrimaryBrush}"
+                                     TextAlignment="Right"
+                                     VerticalAlignment="Center"
+                                     Margin="0,0,10,0" />
+                          <TextBlock Grid.Column="5"
+                                     Text="{Binding NextDueDateDisplay}"
+                                     FontSize="12.5"
+                                     Foreground="{DynamicResource TextSecondaryBrush}"
+                                     VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="6"
+                                     Text="{Binding StatusText}"
+                                     FontSize="12"
+                                     FontWeight="SemiBold"
+                                     Foreground="{DynamicResource StatusOkForegroundBrush}"
+                                     IsVisible="{Binding IsActive}"
+                                     VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="6"
+                                     Text="{Binding StatusText}"
+                                     FontSize="12"
+                                     Foreground="{DynamicResource TextMutedBrush}"
+                                     IsVisible="{Binding !IsActive}"
+                                     VerticalAlignment="Center" />
+
+                          <StackPanel Grid.Column="7"
+                                      Orientation="Horizontal"
+                                      HorizontalAlignment="Right"
+                                      Spacing="4"
+                                      VerticalAlignment="Center">
+                            <Button Classes="secondary"
+                                    MinHeight="28"
+                                    Padding="8,3"
+                                    FontSize="11.5"
+                                    Content="{Binding ToggleLabel}"
+                                    Command="{Binding ToggleActiveCommand}" />
+                            <Button Classes="icon-btn"
+                                    Width="28"
+                                    Height="28"
+                                    ToolTip.Tip="Editar regla"
+                                    Command="{Binding EditCommand}">
+                              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Edit}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                        Width="14"
+                                        Height="14"
+                                        Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </Button>
+                            <Button Classes="icon-btn"
+                                    Width="28"
+                                    Height="28"
+                                    ToolTip.Tip="Eliminar regla"
+                                    Command="{Binding RequestDeleteCommand}">
+                              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Delete}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                        Width="14"
+                                        Height="14"
+                                        Foreground="{DynamicResource DangerTextBrush}" />
+                            </Button>
+                          </StackPanel>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </DockPanel>
+          </ScrollViewer>
+
+          <!-- Centered Empty State -->
+          <Grid IsVisible="{Binding IsEmpty}" Margin="32,56,32,32">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+              <TextBlock Text="Aún no hay gastos programados"
+                         FontSize="15"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextPrimaryBrush}"
+                         HorizontalAlignment="Center"
+                         TextAlignment="Center" />
+              <TextBlock Text="Agrega tus pagos de renta, internet o luz para que se registren solos o te avisen a tiempo."
+                         FontSize="12.5"
+                         Foreground="{DynamicResource TextMutedBrush}"
+                         HorizontalAlignment="Center"
+                         TextAlignment="Center" />
+            </StackPanel>
+          </Grid>
+        </Grid>
+      </Border>
+    </DockPanel>
+
+    <!-- Create / Edit Rule Modal -->
+    <Grid IsVisible="{Binding IsEditorOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Classes="card"
+              Width="480"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <TextBlock Text="{Binding EditorTitle}"
+                     FontSize="16"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource TextPrimaryBrush}" />
+
+          <StackPanel Spacing="5">
+            <TextBlock Classes="field-label" Text="Concepto *" Margin="0" />
+            <TextBox Classes="fluent-input"
+                     Text="{Binding EditorConcept}"
+                     MaxLength="150"
+                     PlaceholderText="Ej. Internet Telmex, Recibo de luz, Renta local..." />
+          </StackPanel>
+
+          <StackPanel Spacing="5">
+            <TextBlock Classes="field-label" Text="Comportamiento *" Margin="0" />
+            <ComboBox Classes="fluent-input"
+                      ItemsSource="{Binding ModeOptions}"
+                      SelectedItem="{Binding SelectedMode}"
+                      HorizontalAlignment="Stretch">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:RecurringModeOption">
+                  <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+
+          <Grid ColumnDefinitions="*,12,*">
+            <StackPanel Grid.Column="0" Spacing="5">
+              <TextBlock Classes="field-label" Text="Categoría" Margin="0" />
+              <ComboBox Classes="fluent-input"
+                        ItemsSource="{Binding CategoryOptions}"
+                        SelectedItem="{Binding SelectedCategory}"
+                        HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ExpenseCategoryOption">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Spacing="5">
+              <TextBlock Classes="field-label" Text="{Binding AmountFieldLabel}" Margin="0" />
+              <TextBox Classes="fluent-input"
+                       Text="{Binding EditorAmountText}"
+                       PlaceholderText="{Binding AmountPlaceholder}" />
+            </StackPanel>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,12,*">
+            <StackPanel Grid.Column="0" Spacing="5">
+              <TextBlock Classes="field-label" Text="Periodicidad *" Margin="0" />
+              <ComboBox Classes="fluent-input"
+                        ItemsSource="{Binding PeriodOptions}"
+                        SelectedItem="{Binding SelectedPeriod}"
+                        HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:RecurrencePeriodOption">
+                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Spacing="5">
+              <TextBlock Classes="field-label" Text="Próximo vencimiento *" Margin="0" />
+              <CalendarDatePicker SelectedDate="{Binding EditorNextDueDate}"
+                                  SelectedDateFormat="Custom"
+                                  CustomDateFormatString="dd/MM/yyyy"
+                                  HorizontalAlignment="Stretch"
+                                  Height="34" />
+            </StackPanel>
+          </Grid>
+
+          <StackPanel Spacing="5">
+            <TextBlock Classes="field-label" Text="Nota (opcional)" Margin="0" />
+            <TextBox Classes="fluent-input"
+                     Text="{Binding EditorNotes}"
+                     MaxLength="500"
+                     PlaceholderText="Referencia o detalle opcional..." />
+          </StackPanel>
+
+          <Border IsVisible="{Binding HasEditorError}"
+                  CornerRadius="6"
+                  Padding="10,8"
+                  Background="{DynamicResource DangerSoftBrush}">
+            <TextBlock Text="{Binding EditorError}"
+                       FontSize="12"
+                       Foreground="{DynamicResource DangerTextBrush}"
+                       TextWrapping="Wrap" />
+          </Border>
+
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+            <Button Classes="secondary" Content="Cancelar" Command="{Binding CancelEditorCommand}" />
+            <Button Classes="primary" Content="Guardar" IsEnabled="{Binding !IsSaving}" Command="{Binding SaveRuleCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Delete Confirmation Modal -->
+    <Grid IsVisible="{Binding IsDeleteConfirmOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Classes="card"
+              Width="400"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <TextBlock Text="{Binding DeleteConfirmTitle}"
+                     FontSize="16"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource TextPrimaryBrush}"
+                     TextWrapping="Wrap" />
+          <TextBlock Text="{Binding DeleteConfirmMessage}"
+                     FontSize="13"
+                     Foreground="{DynamicResource TextSecondaryBrush}"
+                     TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+            <Button Classes="secondary" Content="Cancelar" Command="{Binding CancelDeleteCommand}" />
+            <Button Classes="danger" Content="Eliminar" Command="{Binding ConfirmDeleteCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

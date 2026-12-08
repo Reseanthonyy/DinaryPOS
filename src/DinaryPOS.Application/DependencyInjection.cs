@@ -1,6 +1,13 @@
 using DinaryPOS.Application.Features.Categories.DeleteCategory;
 using DinaryPOS.Application.Features.Categories.GetCategories;
 using DinaryPOS.Application.Features.Categories.SaveCategory;
+using DinaryPOS.Application.Features.Expenses.DeleteExpense;
+using DinaryPOS.Application.Features.Expenses.DeleteExpenseCategory;
+using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
+using DinaryPOS.Application.Features.Expenses.GetExpenses;
+using DinaryPOS.Application.Features.Expenses.Recurring;
+using DinaryPOS.Application.Features.Expenses.SaveExpense;
+using DinaryPOS.Application.Features.Expenses.SaveExpenseCategory;
 using DinaryPOS.Application.Features.Inventory.AdjustStock;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProductById;
@@ -19,6 +26,9 @@ using DinaryPOS.Application.Features.Sales.PosCustomers;
 using DinaryPOS.Application.Features.SalesGroups.DeleteSalesGroup;
 using DinaryPOS.Application.Features.SalesGroups.GetSalesGroups;
 using DinaryPOS.Application.Features.SalesGroups.SaveSalesGroup;
+using DinaryPOS.Application.Features.Shrinkage.DeleteShrinkageDraft;
+using DinaryPOS.Application.Features.Shrinkage.GetShrinkages;
+using DinaryPOS.Application.Features.Shrinkage.SaveShrinkage;
 using DinaryPOS.Application.Features.Suppliers.DeleteSupplier;
 using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
 using DinaryPOS.Application.Features.Suppliers.SaveSupplier;
@@ -67,6 +77,26 @@ public static class DependencyInjection
         services.AddTransient<GetPurchasesHandler>();
         services.AddTransient<SavePurchaseHandler>();
         services.AddTransient<DeletePurchaseDraftHandler>();
+
+        // Expenses
+        services.AddTransient<GetExpenseCategoriesHandler>();
+        services.AddTransient<SaveExpenseCategoryHandler>();
+        services.AddTransient<DeleteExpenseCategoryHandler>();
+        services.AddTransient<GetExpensesHandler>();
+        services.AddTransient<SaveExpenseHandler>();
+        services.AddTransient<DeleteExpenseHandler>();
+        services.AddTransient<GetRecurringExpensesHandler>();
+        services.AddTransient<SaveRecurringExpenseHandler>();
+        services.AddTransient<DeleteRecurringExpenseHandler>();
+        services.AddTransient<ToggleRecurringExpenseHandler>();
+        services.AddTransient<ProcessDueRecurringExpensesHandler>();
+        services.AddTransient<ConfirmRecurringPaymentHandler>();
+        services.AddTransient<SkipRecurringPeriodHandler>();
+
+        // Shrinkage
+        services.AddTransient<GetShrinkagesHandler>();
+        services.AddTransient<SaveShrinkageHandler>();
+        services.AddTransient<DeleteShrinkageDraftHandler>();
 
         return services;
     }

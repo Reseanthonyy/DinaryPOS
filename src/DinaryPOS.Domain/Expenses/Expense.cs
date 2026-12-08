@@ -1,0 +1,127 @@
+using DinaryPOS.Domain.Common;
+
+namespace DinaryPOS.Domain.Expenses;
+
+/// <summary>
+/// Recorded operational store expense.
+/// </summary>
+public sealed class Expense : AuditableEntity
+{
+    private Expense()
+    {
+    }
+
+    public string Concept { get; private set; } = string.Empty;
+
+    public Guid? ExpenseCategoryId { get; private set; }
+
+    public decimal Amount { get; private set; }
+
+    public DateOnly ExpenseDate { get; private set; }
+
+    public ExpenseFrequency Frequency { get; private set; }
+
+    public string? Notes { get; private set; }
+
+    public Guid? RecurringExpenseId { get; private set; }
+
+    public DateOnly? RecurringPeriodDate { get; private set; }
+
+    public static Result<Expense> Create(
+        string concept,
+        Guid? expenseCategoryId,
+        decimal amount,
+        DateOnly expenseDate,
+        ExpenseFrequency frequency,
+        string? notes,
+        DateTimeOffset utcNow,
+        Guid? recurringExpenseId = null,
+        DateOnly? recurringPeriodDate = null)
+    {
+        var validation = ValidateInputs(concept, amount, notes);
+        if (validation.IsFailure)
+        {
+            return Result.Failure<Expense>(validation.Error);
+        }
+
+        var (cleanConcept, normalizedAmount, cleanNotes) = validation.Value;
+
+        var expense = new Expense
+        {
+            Concept = cleanConcept,
+            ExpenseCategoryId = expenseCategoryId,
+            Amount = normalizedAmount,
+            ExpenseDate = expenseDate,
+            Frequency = frequency,
+            Notes = cleanNotes,
+            RecurringExpenseId = recurringExpenseId,
+            RecurringPeriodDate = recurringPeriodDate,
+            CreatedAtUtc = utcNow,
+            UpdatedAtUtc = utcNow,
+        };
+
+        return Result.Success(expense);
+    }
+
+    public Result Update(
+        string concept,
+        Guid? expenseCategoryId,
+        decimal amount,
+        DateOnly expenseDate,
+        ExpenseFrequency frequency,
+        string? notes,
+        DateTimeOffset utcNow)
+    {
+        var validation = ValidateInputs(concept, amount, notes);
+        if (validation.IsFailure)
+        {
+            return Result.Failure(validation.Error);
+        }
+
+        var (cleanConcept, normalizedAmount, cleanNotes) = validation.Value;
+
+        Concept = cleanConcept;
+        ExpenseCategoryId = expenseCategoryId;
+        Amount = normalizedAmount;
+        ExpenseDate = expenseDate;
+        Frequency = frequency;
+        Notes = cleanNotes;
+        MarkUpdated(utcNow);
+        return Result.Success();
+    }
+
+    private static Result<(string Concept, decimal Amount, string? Notes)> ValidateInputs(
+        string? concept,
+        decimal amount,
+        string? notes)
+    {
+        var cleanConcept = concept?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(cleanConcept))
+        {
+            return Result.Failure<(string, decimal, string?)>(
+                DomainError.Validation("Expense.EmptyConcept", "El concepto del gasto es obligatorio."));
+        }
+
+        if (cleanConcept.Length > 150)
+        {
+            return Result.Failure<(string, decimal, string?)>(
+                DomainError.Validation("Expense.ConceptTooLong", "El concepto no puede exceder 150 caracteres."));
+        }
+
+        var roundedAmount = Math.Round(amount, 2, MidpointRounding.AwayFromZero);
+        if (roundedAmount <= 0m)
+        {
+            return Result.Failure<(string, decimal, string?)>(
+                DomainError.Validation("Expense.InvalidAmount", "El monto del gasto debe ser mayor a cero."));
+        }
+
+        var cleanNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        if (cleanNotes is not null && cleanNotes.Length > 500)
+        {
+            return Result.Failure<(string, decimal, string?)>(
+                DomainError.Validation("Expense.NotesTooLong", "La nota no puede exceder 500 caracteres."));
+        }
+
+        return Result.Success((cleanConcept, roundedAmount, cleanNotes));
+    }
+}

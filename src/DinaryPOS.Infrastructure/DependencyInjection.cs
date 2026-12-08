@@ -36,6 +36,8 @@ public static class DependencyInjection
         services.AddTransient<ISaleRepository, SaleRepository>();
         services.AddTransient<ICustomerRepository, CustomerRepository>();
         services.AddTransient<IPurchaseRepository, PurchaseRepository>();
+        services.AddTransient<IExpenseRepository, ExpenseRepository>();
+        services.AddTransient<IShrinkageRepository, ShrinkageRepository>();
 
         return services;
     }

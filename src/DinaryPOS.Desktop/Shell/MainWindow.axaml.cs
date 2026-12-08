@@ -27,13 +27,13 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (DataContext is MainWindowViewModel vm && vm.HasPendingPurchaseAutoSave)
+        if (DataContext is MainWindowViewModel vm && vm.HasPendingAutoSave)
         {
             e.Cancel = true;
             _isAutoSavingBeforeClose = true;
             try
             {
-                await vm.AutoSavePendingPurchaseDraftAsync();
+                await vm.AutoSavePendingDraftsAsync();
             }
             catch (Exception ex) when (ex is DbException or InvalidOperationException or OperationCanceledException)
             {
