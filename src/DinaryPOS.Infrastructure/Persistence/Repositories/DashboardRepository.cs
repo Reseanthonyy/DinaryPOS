@@ -107,7 +107,7 @@ internal sealed class DashboardRepository : IDashboardRepository
                     }
 
                     decimal? activeProfit = null;
-                    if (item.PurchasePriceSnapshot.HasValue)
+                    if (item.PurchasePriceSnapshot is > 0m)
                     {
                         var lineProfit = item.ReturnedQuantity > 0m || !item.Profit.HasValue
                             ? SalePricingCalculator.RoundCurrency(
@@ -339,7 +339,7 @@ internal sealed class DashboardRepository : IDashboardRepository
                 var prevMonthStart = from.AddMonths(-1);
                 var prevDays = Math.Min(todayDate.Day, DateTime.DaysInMonth(prevMonthStart.Year, prevMonthStart.Month));
                 var fromDate = DateOnly.FromDateTime(from);
-                var toDate = DateOnly.FromDateTime(todayDate);
+                var toDate = new DateOnly(todayDate.Year, todayDate.Month, DateTime.DaysInMonth(todayDate.Year, todayDate.Month));
                 var monthName = EsMxCulture.TextInfo.ToTitleCase(fromDate.ToString("MMMM yyyy", EsMxCulture));
                 var label = $"Este mes · {monthName}";
                 return (from, toExcl, prevMonthStart, prevMonthStart.AddDays(prevDays), fromDate, toDate, label);

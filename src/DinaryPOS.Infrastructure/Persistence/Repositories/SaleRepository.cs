@@ -340,7 +340,7 @@ internal sealed class SaleRepository : ISaleRepository
                 s.RefundedAmount,
                 s.TotalProfit,
                 s.Items.Count,
-                s.Items.Count(i => !i.IsReturned && i.PurchasePriceSnapshot == null),
+                s.Items.Count(i => !i.IsReturned && (i.PurchasePriceSnapshot == null || i.PurchasePriceSnapshot <= 0m)),
                 s.Notes))
             .ToListAsync(cancellationToken);
 

@@ -24,8 +24,10 @@ Documento vivo con las decisiones de negocio confirmadas por el dueño del produ
 
 ## Dinero, Ganancias y Reportes de Ventas
 
-- **Ganancia real neta (incluyendo pérdidas):** Si un producto se vende por debajo de su costo (ej. costo `$20`, venta `$15`), genera ganancia negativa (`-$5`) y **resta** de la ganancia neta total del reporte.
-- **Tickets cancelados en reportes:** Los tickets cancelados permanecen visibles en la tabla de ventas para auditoría (etiqueta `Cancelado` y total tachado), pero se excluyen de los totales del resumen (`Tickets`, `Total vendido`, `Ganancia registrada`).
+- **IVA y base de utilidad:** Las **Ventas** muestran el total cobrado al cliente (incluyendo IVA cuando aplica), mientras que la **Utilidad bruta** y el porcentaje de **Rentabilidad bruta (`%`)** se calculan sobre el **Subtotal sin IVA** menos el costo registrado.
+- **Costo `null` o `$0.00` tratados como "sin costo registrado":** Tanto los productos sin precio de compra (`null`) como aquellos con costo `$0.00` se excluyen del cálculo de utilidad (`Profit = null`) y del denominador de rentabilidad bruta (`%`), contabilizándose en el aviso de artículos sin costo para evitar márgenes artificiales del `100%`.
+- **Ganancia real neta (incluyendo pérdidas):** Si un producto con costo `> $0.00` se vende por debajo de su costo (ej. costo `$20`, venta `$15`), genera ganancia negativa (`-$5`) y **resta** de la ganancia neta total del reporte.
+- **Devoluciones y cancelaciones en fechas posteriores:** Toda devolución parcial o cancelación ajusta el ticket original en su fecha de venta (conservando la coincidencia exacta por fecha entre Tablero y Reporte de Ventas). Los tickets cancelados permanecen visibles en el historial para auditoría (etiqueta `Cancelado` y total tachado), pero se excluyen de los totales del resumen (`Tickets`, `Total vendido`, `Ganancia registrada`).
 - **Búsqueda en reportes:** Al filtrar el reporte por texto, los totales del resumen se recalculan únicamente sobre las ventas visibles que coinciden con el filtro.
 - **Filtros por fecha:**
   - `Hoy` respeta la medianoche en hora local (aunque en UTC ya sea el día siguiente).
@@ -83,10 +85,10 @@ Documento vivo con las decisiones de negocio confirmadas por el dueño del produ
 
 ## Tablero e Inteligencia de Negocios
 
-- **Periodos del Tablero:** Soporta `Hoy` (medianoche local a fin del día), `7 días` (hoy más los 6 días calendario previos) y `Este mes` (del día 1 del mes local actual hasta hoy).
-- **Ventas del periodo:** Suma `Sale.Total` de ventas con `Status == Completed` (neto de devoluciones parciales; excluye canceladas), mostrando número de tickets, ticket promedio y variación porcentual contra el periodo inmediato anterior equivalente.
-- **Rentabilidad bruta (`%`):** Se calcula como `(Utilidad bruta / Subtotal activo con costo registrado) × 100` (a 1 decimal), acompañada del monto de utilidad bruta en moneda y un aviso cuando existan renglones vendidos sin precio de compra registrado.
-- **Gastos del periodo:** Suma `Expense.Amount` cuya `ExpenseDate` cae dentro del periodo seleccionado; si existen mermas concluidas en ese rango (`TotalCostLoss > $0`), muestra su referencia informativa en el subtítulo.
+- **Periodos del Tablero:** Soporta `Hoy` (medianoche local a fin del día), `7 días` (hoy más los 6 días calendario previos) y `Este mes` (del día 1 del mes local actual hasta hoy en ventas/compras/mermas, y del día 1 al último día del mes en Gastos para coincidir con Historial de Gastos).
+- **Ventas del periodo y comparación:** Suma `Sale.Total` cobrado de ventas con `Status == Completed` (neto de devoluciones parciales; excluye canceladas), mostrando número de tickets, ticket promedio y variación porcentual contra el periodo inmediato anterior equivalente (`Este mes` compara **MTD vs. MTD**, es decir, mismos días transcurridos del mes anterior acotados al fin de mes en meses cortos como febrero).
+- **Rentabilidad bruta (`%`):** Se calcula sobre Subtotal sin IVA como `(Utilidad bruta / Subtotal activo con costo > $0.00) × 100` (a 1 decimal), acompañada del monto de utilidad bruta en moneda y un aviso cuando existan renglones vendidos con costo `null` o `$0.00`.
+- **Gastos del periodo:** Suma `Expense.Amount` cuya `ExpenseDate` cae dentro del periodo seleccionado (`1..fin de mes` en `Este mes`); si existen mermas concluidas en ese rango (`TotalCostLoss > $0`), muestra su referencia informativa aparte en el subtítulo sin sumarla al total de Gastos.
 - **Valor del inventario a costo:** Suma `CurrentStock × PurchasePrice` únicamente para productos activos con `CurrentStock > 0` y `PurchasePrice > 0`, evitando que existencias en negativo resten valor patrimonial al resto del inventario.
 - **Gráfica Ventas vs. Compras:** Compara el flujo de ingresos por ventas completadas (`SoldAtUtc`) contra egresos por compras concluidas (`PurchaseStatus.Completed`, usando `CompletedAtUtc ?? UpdatedAtUtc`), agrupado por hora en `Hoy` y por día calendario en `7 días` y `Este mes`.
 - **Desabasto / bajo stock priorizado por rotación:** Lista productos activos con `CurrentStock <= 0` o `(MinStock > 0 && CurrentStock <= MinStock)`, ordenados primero por mayor cantidad de unidades vendidas en los últimos 30 días (desempate por menor existencia y nombre) para atender primero los faltantes que más afectan la venta diaria.

@@ -415,4 +415,39 @@ public sealed class SaleTests
         Assert.Equal(148m, sale.RefundedAmount);
         Assert.Equal(SaleStatus.Cancelled, sale.Status);
     }
+
+    [Fact]
+    public void Create_AndPartialReturn_WhenPurchasePriceIsZero_ShouldTreatAsMissingCostWithNullProfit()
+    {
+        var pricedId = Guid.CreateVersion7();
+        var zeroCostId = Guid.CreateVersion7();
+
+        var saleResult = Sale.Create(
+            folio: 10,
+            soldAtUtc: Now,
+            itemDrafts:
+            [
+                MakeDraft("Producto con costo", qty: 2m, unitPrice: 20m, purchasePrice: 10m, productId: pricedId),
+                MakeDraft("Producto costo cero", qty: 1m, unitPrice: 15m, purchasePrice: 0m, productId: zeroCostId),
+            ],
+            cashAmount: 55m,
+            cardAmount: 0m,
+            transferAmount: 0m);
+
+        Assert.True(saleResult.IsSuccess);
+        var sale = saleResult.Value;
+        var pricedLine = sale.Items.Single(i => i.ProductId == pricedId);
+        var zeroCostLine = sale.Items.Single(i => i.ProductId == zeroCostId);
+
+        Assert.Equal(20.00m, pricedLine.Profit);
+        Assert.Null(zeroCostLine.Profit);
+        Assert.Equal(20.00m, sale.TotalProfit);
+
+        // Partial return on pricedLine keeps zeroCostLine Profit == null
+        var ret = sale.ReturnItem(pricedLine.Id, Now.AddMinutes(5), quantityToReturn: 1m);
+        Assert.True(ret.IsSuccess);
+        Assert.Equal(35.00m, sale.Total);
+        Assert.Equal(10.00m, sale.TotalProfit);
+        Assert.Null(zeroCostLine.Profit);
+    }
 }

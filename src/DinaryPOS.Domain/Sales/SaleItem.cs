@@ -94,7 +94,7 @@ public sealed class SaleItem : Entity
         => SalePricingCalculator.CalculateLine(ActiveQuantity, UnitPrice, DiscountPercent, TaxRate);
 
     internal decimal? GetActiveProfit(SaleLineAmounts activeAmounts)
-        => PurchasePriceSnapshot.HasValue
+        => PurchasePriceSnapshot is > 0m
             ? SalePricingCalculator.RoundCurrency(
                 activeAmounts.Subtotal - SalePricingCalculator.RoundCurrency(PurchasePriceSnapshot.Value * ActiveQuantity))
             : null;
@@ -142,7 +142,7 @@ public sealed class SaleItem : Entity
             ? SalePricingCalculator.RoundCurrency(draft.PurchasePriceSnapshot.Value)
             : null;
 
-        decimal? profit = purchaseSnapshot.HasValue
+        decimal? profit = purchaseSnapshot is > 0m
             ? SalePricingCalculator.RoundCurrency(
                 amounts.Subtotal - SalePricingCalculator.RoundCurrency(purchaseSnapshot.Value * amounts.NormalizedQuantity))
             : null;
