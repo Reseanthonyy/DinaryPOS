@@ -214,29 +214,55 @@
                   </Grid>
                 </StackPanel>
 
-                <!-- Quick Pay + Detailed Pay Buttons -->
-                <Grid ColumnDefinitions="*,10,1.25*" Margin="0,2,0,0">
-                  <Button Grid.Column="0"
+                <!-- Checkout & Pending Actions: Cotizar + Por pagar (left) | Pago + Pago rápido (right) -->
+                <Grid RowDefinitions="Auto,8,Auto"
+                      ColumnDefinitions="*,8,*,14,1.35*"
+                      Margin="0,2,0,0">
+                  <Button Grid.Row="0"
+                          Grid.Column="0"
                           Classes="secondary"
                           Height="40"
-                          IsEnabled="{Binding HasLines}"
-                          Command="{Binding $parent[UserControl].((vm:PosViewModel)DataContext).QuickPayCommand}"
-                          ToolTip.Tip="Registrar venta en efectivo exacto sin diálogo (F11)">
-                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                      <TextBlock Text="Pago rápido" FontWeight="SemiBold" FontSize="13.5" />
-                      <TextBlock Text="F11" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
-                    </StackPanel>
-                  </Button>
+                          HorizontalAlignment="Stretch"
+                          IsEnabled="False"
+                          ToolTip.ShowOnDisabled="True"
+                          ToolTip.Tip="Próximamente"
+                          Content="Cotizar" />
 
-                  <Button Grid.Column="2"
+                  <Button Grid.Row="0"
+                          Grid.Column="2"
+                          Classes="secondary"
+                          Height="40"
+                          HorizontalAlignment="Stretch"
+                          IsEnabled="False"
+                          ToolTip.ShowOnDisabled="True"
+                          ToolTip.Tip="Próximamente"
+                          Content="Por pagar" />
+
+                  <Button Grid.Row="0"
+                          Grid.Column="4"
                           Classes="primary"
                           Height="40"
+                          HorizontalAlignment="Stretch"
                           IsEnabled="{Binding HasLines}"
                           Command="{Binding $parent[UserControl].((vm:PosViewModel)DataContext).OpenPaymentModalCommand}"
                           ToolTip.Tip="Abrir cobro con cambio y métodos de pago (F12)">
                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                       <TextBlock Text="Pago" FontWeight="Bold" FontSize="14.5" Foreground="White" />
                       <TextBlock Text="F12" FontSize="11" Foreground="#CCFBF1" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+
+                  <Button Grid.Row="2"
+                          Grid.Column="4"
+                          Classes="secondary"
+                          Height="40"
+                          HorizontalAlignment="Stretch"
+                          IsEnabled="{Binding HasLines}"
+                          Command="{Binding $parent[UserControl].((vm:PosViewModel)DataContext).QuickPayCommand}"
+                          ToolTip.Tip="Registrar venta en efectivo exacto sin diálogo (F11)">
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                      <TextBlock Text="Pago rápido" FontWeight="SemiBold" FontSize="13.5" />
+                      <TextBlock Text="F11" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
                     </StackPanel>
                   </Button>
                 </Grid>
@@ -370,23 +396,36 @@
         <!-- RIGHT PANEL: Autocomplete Search Dropdown + Assigned Sales Groups Only -->
         <Grid Grid.Column="2" RowDefinitions="Auto,*">
 
-          <!-- Barcode / Name Search Box -->
-          <TextBox x:Name="PosSearchBox"
-                   Grid.Row="0"
-                   Classes="fluent-input"
-                   Text="{Binding SearchText}"
-                   PlaceholderText="Escanear código de barras o escribir nombre del producto... (F2)"
-                   Height="38"
-                   FontSize="13.5"
-                   Margin="0,0,0,10">
-            <TextBox.InnerLeftContent>
-              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Search}, Converter={x:Static common:PathGeometryConverter.Instance}}"
-                        Width="15"
-                        Height="15"
-                        Margin="10,0,4,0"
-                        Foreground="{DynamicResource TextMutedBrush}" />
-            </TextBox.InnerLeftContent>
-          </TextBox>
+          <!-- Mode Toggle (Lupa <-> Código de barras) + Barcode / Name Search Box -->
+          <Grid Grid.Row="0" ColumnDefinitions="Auto,6,*" Margin="0,0,0,10">
+            <Button Grid.Column="0"
+                    Classes="filter-chip"
+                    Classes.active="{Binding IsBarcodeScannerMode}"
+                    Width="38"
+                    Height="38"
+                    Padding="0"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    Command="{Binding ToggleSearchModeCommand}"
+                    ToolTip.Tip="{Binding SearchModeToolTip}">
+              <PathIcon Data="{Binding SearchModeIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="16"
+                        Height="16" />
+            </Button>
+
+            <TextBox x:Name="PosSearchBox"
+                     Grid.Column="2"
+                     Classes="fluent-input"
+                     Classes.scanner-mode="{Binding IsBarcodeScannerMode}"
+                     Classes.not-found="{Binding HasSearchNotFoundNotice}"
+                     Text="{Binding SearchText}"
+                     PlaceholderText="{Binding SearchPlaceholderText}"
+                     IsReadOnly="{Binding IsBarcodeScannerMode}"
+                     Focusable="{Binding IsManualSearchMode}"
+                     IsHitTestVisible="{Binding IsManualSearchMode}"
+                     Height="38"
+                     FontSize="13.5" />
+          </Grid>
 
           <!-- Below Search: Sales Groups Grid + Floating Search Dropdown Overlay -->
           <Grid Grid.Row="1">
@@ -521,45 +560,102 @@
                     ZIndex="20"
                     BorderBrush="{DynamicResource BorderStrongBrush}"
                     ClipToBounds="True">
-              <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <ItemsControl ItemsSource="{Binding SearchResults}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:PosProductCardViewModel">
-                      <Button Classes="subtle-btn"
-                              HorizontalAlignment="Stretch"
-                              HorizontalContentAlignment="Stretch"
-                              Padding="12,8"
-                              CornerRadius="0"
-                              Command="{Binding TapCommand}">
-                        <Grid ColumnDefinitions="*,Auto">
-                          <StackPanel Grid.Column="0" Spacing="1" Margin="0,0,10,0">
-                            <TextBlock Text="{Binding Name}"
-                                       FontSize="13"
-                                       FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimaryBrush}"
-                                       TextTrimming="CharacterEllipsis" />
-                            <TextBlock IsVisible="{Binding HasBarcode}"
-                                       Text="{Binding Barcode}"
-                                       FontSize="11"
-                                       Foreground="{DynamicResource TextMutedBrush}" />
-                          </StackPanel>
-                          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <TextBlock Classes="numeric"
-                                       Text="{Binding PriceText}"
-                                       FontSize="13.5"
-                                       FontWeight="Bold"
-                                       Foreground="{DynamicResource AccentForegroundBrush}" />
-                            <TextBlock Text="{Binding UnitBadgeText}"
-                                       FontSize="11"
-                                       Foreground="{DynamicResource TextMutedBrush}"
-                                       VerticalAlignment="Center" />
-                          </StackPanel>
-                        </Grid>
-                      </Button>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </ScrollViewer>
+              <Grid>
+                <ScrollViewer IsVisible="{Binding HasSearchResults}"
+                              VerticalScrollBarVisibility="Auto">
+                  <ItemsControl x:Name="SearchResultsItemsControl"
+                                ItemsSource="{Binding SearchResults}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:PosProductCardViewModel">
+                        <Button Classes="search-result-item"
+                                Classes.highlighted="{Binding IsHighlighted}"
+                                PointerEntered="OnSearchResultPointerEntered"
+                                Command="{Binding TapCommand}">
+                          <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0" Spacing="1" Margin="0,0,10,0">
+                              <TextBlock Text="{Binding Name}"
+                                         FontSize="13"
+                                         FontWeight="SemiBold"
+                                         Foreground="{DynamicResource TextPrimaryBrush}"
+                                         TextTrimming="CharacterEllipsis" />
+                              <TextBlock IsVisible="{Binding HasBarcode}"
+                                         Text="{Binding Barcode}"
+                                         FontSize="11"
+                                         Foreground="{DynamicResource TextMutedBrush}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                              <TextBlock Classes="numeric"
+                                         Text="{Binding PriceText}"
+                                         FontSize="13.5"
+                                         FontWeight="Bold"
+                                         Foreground="{DynamicResource AccentForegroundBrush}" />
+                              <TextBlock Text="{Binding UnitBadgeText}"
+                                         FontSize="11"
+                                         Foreground="{DynamicResource TextMutedBrush}"
+                                         VerticalAlignment="Center" />
+                            </StackPanel>
+                          </Grid>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+
+                <Border IsVisible="{Binding IsSearchEmptyResult}"
+                        Padding="14,11">
+                  <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <PathIcon Data="{Binding Source={x:Static common:AppIcons.Search}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                              Width="13"
+                              Height="13"
+                              Foreground="{DynamicResource TextMutedBrush}"
+                              VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding SearchEmptyResultMessage}"
+                               FontSize="12.5"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" />
+                  </StackPanel>
+                </Border>
+              </Grid>
+            </Border>
+
+            <!-- Contextual Not-Found Notice directly below Search/Scanner bar (non-blocking, auto-dismiss) -->
+            <Border IsVisible="{Binding HasSearchNotFoundNotice}"
+                    VerticalAlignment="Top"
+                    Margin="0,-6,0,0"
+                    ZIndex="25"
+                    CornerRadius="6"
+                    Padding="12,8"
+                    Background="{DynamicResource DangerSoftBrush}"
+                    BorderBrush="{DynamicResource DangerTextBrush}"
+                    BorderThickness="1">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <PathIcon Grid.Column="0"
+                          Data="{Binding Source={x:Static common:AppIcons.Shrinkage}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                          Width="14"
+                          Height="14"
+                          Margin="0,0,8,0"
+                          Foreground="{DynamicResource DangerTextBrush}"
+                          VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1"
+                           Text="{Binding SearchNotFoundMessage}"
+                           FontSize="12.5"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource DangerTextBrush}"
+                           TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center" />
+                <Button Grid.Column="2"
+                        Classes="icon-btn-danger"
+                        Width="22"
+                        Height="22"
+                        Margin="8,0,0,0"
+                        Command="{Binding DismissSearchNotFoundNoticeCommand}"
+                        ToolTip.Tip="Ocultar aviso">
+                  <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                            Width="9"
+                            Height="9" />
+                </Button>
+              </Grid>
             </Border>
           </Grid>
         </Grid>

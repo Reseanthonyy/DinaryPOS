@@ -26,6 +26,9 @@ public sealed partial class PosViewModel : PageViewModelBase
     private PosProductDto? _bulkTargetProduct;
     private PosCartLine? _bulkEditingLine;
     private PosCartLine? _priceEditingLine;
+    private int _highlightedSearchIndex = -1;
+    private bool _hasUserMovedSearchSelection;
+    private int _notFoundNoticeVersion;
 
     [ObservableProperty]
     private PosTicketTab? _activeTicket;
@@ -34,7 +37,24 @@ public sealed partial class PosViewModel : PageViewModelBase
     private string _searchText = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsManualSearchMode))]
+    [NotifyPropertyChangedFor(nameof(SearchModeIconData))]
+    [NotifyPropertyChangedFor(nameof(SearchPlaceholderText))]
+    [NotifyPropertyChangedFor(nameof(SearchModeToolTip))]
+    private bool _isBarcodeScannerMode;
+
+    [ObservableProperty]
     private bool _isSearchDropdownOpen;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSearchNotFoundNotice))]
+    private string? _searchNotFoundMessage;
+
+    [ObservableProperty]
+    private bool _isSearchEmptyResult;
+
+    [ObservableProperty]
+    private string _searchEmptyResultMessage = string.Empty;
 
     [ObservableProperty]
     private bool _isLoadingCatalog;
@@ -216,18 +236,48 @@ public sealed partial class PosViewModel : PageViewModelBase
 
     public string PaymentTotalText => ActiveTicket?.TotalText ?? "$0.00";
 
+    public bool IsManualSearchMode => !IsBarcodeScannerMode;
+
+    public string SearchModeIconData => IsBarcodeScannerMode ? AppIcons.Barcode : AppIcons.Search;
+
+    public string SearchPlaceholderText => IsBarcodeScannerMode
+        ? "Modo escáner activo — escanea un código de barras..."
+        : "Buscar producto por nombre o código... (F2)";
+
+    public string SearchModeToolTip => IsBarcodeScannerMode
+        ? "Modo escáner activo: lectura automática sin escritura manual (clic para volver a búsqueda manual)"
+        : "Modo búsqueda manual (clic para cambiar a escáner de código de barras)";
+
+    public int HighlightedSearchIndex => _highlightedSearchIndex;
+
+    public bool CanAdjustLastAddedLine => ActiveTicket?.HasLastAddedLine == true;
+
+    public bool HasSearchNotFoundNotice => !string.IsNullOrWhiteSpace(SearchNotFoundMessage);
+
     public event EventHandler? FocusSearchRequested;
+
+    public event EventHandler? ClearSearchFocusRequested;
+
+    public event EventHandler<int>? HighlightedSearchIndexChanged;
 
     public override void OnNavigatedTo()
     {
+        IsBarcodeScannerMode = false;
+        ClearSearchNotFoundNotice();
+        ClearSearchSilent();
         _ = LoadGroupCatalogAsync();
-        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+        RequestSearchFocusIfManual();
     }
 
     partial void OnSearchTextChanged(string value)
     {
-        if (!_suppressSearchReload)
+        if (!_suppressSearchReload && IsManualSearchMode)
         {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                ClearSearchNotFoundNotice();
+            }
+
             _ = DebouncedSearchDropdownAsync(value);
         }
     }
@@ -258,14 +308,96 @@ public sealed partial class PosViewModel : PageViewModelBase
         var tab = CreateTicketTab();
         _session.Tickets.Add(tab);
         SelectTicket(tab);
-        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+        RequestSearchFocusIfManual();
     }
 
     [RelayCommand]
     private void ClearActiveTicket()
     {
         ActiveTicket?.Clear();
-        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+        RequestSearchFocusIfManual();
+    }
+
+    [RelayCommand]
+    private void ToggleSearchMode()
+    {
+        IsBarcodeScannerMode = !IsBarcodeScannerMode;
+        ClearSearchNotFoundNotice();
+        ClearSearchSilent();
+
+        if (IsManualSearchMode)
+        {
+            RequestSearchFocusIfManual();
+        }
+        else
+        {
+            ClearSearchFocusRequested?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    [RelayCommand]
+    private void MoveSearchSelectionDown()
+    {
+        if (!IsSearchDropdownOpen || SearchResults.Count == 0)
+        {
+            return;
+        }
+
+        var next = _highlightedSearchIndex < 0
+            ? 0
+            : Math.Min(_highlightedSearchIndex + 1, SearchResults.Count - 1);
+        SetHighlightedSearchIndex(next, userInitiated: true);
+    }
+
+    [RelayCommand]
+    private void MoveSearchSelectionUp()
+    {
+        if (!IsSearchDropdownOpen || SearchResults.Count == 0)
+        {
+            return;
+        }
+
+        var prev = _highlightedSearchIndex <= 0
+            ? 0
+            : _highlightedSearchIndex - 1;
+        SetHighlightedSearchIndex(prev, userInitiated: true);
+    }
+
+    public void HighlightSearchResult(PosProductCardViewModel item)
+    {
+        var index = SearchResults.IndexOf(item);
+        if (index >= 0 && index != _highlightedSearchIndex)
+        {
+            SetHighlightedSearchIndex(index, userInitiated: true);
+        }
+    }
+
+    [RelayCommand]
+    private void IncrementLastAddedLine() => ActiveTicket?.IncrementLastAddedLine();
+
+    [RelayCommand]
+    private void DecrementLastAddedLine() => ActiveTicket?.DecrementLastAddedLine();
+
+    [RelayCommand]
+    private void DismissSearchNotFoundNotice() => ClearSearchNotFoundNotice();
+
+    public async Task SubmitScannedBarcodeAsync(string rawBarcode)
+    {
+        var trimmed = rawBarcode?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            return;
+        }
+
+        var exact = await _getCatalog.FindByBarcodeAsync(trimmed);
+        if (exact is not null)
+        {
+            ClearSearchNotFoundNotice();
+            HandleProductTap(exact);
+            return;
+        }
+
+        ShowSearchNotFoundNotice($"Código no encontrado: {trimmed}");
     }
 
     [RelayCommand]
@@ -275,14 +407,43 @@ public sealed partial class PosViewModel : PageViewModelBase
     private void CloseSearchDropdown()
     {
         IsSearchDropdownOpen = false;
+        IsSearchEmptyResult = false;
+        SearchEmptyResultMessage = string.Empty;
+        _hasUserMovedSearchSelection = false;
+        SetHighlightedSearchIndex(-1, userInitiated: false);
     }
 
     [RelayCommand]
     private async Task SubmitSearchAsync()
     {
+        if (IsBarcodeScannerMode)
+        {
+            return;
+        }
+
         var text = SearchText?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(text))
         {
+            return;
+        }
+
+        if (IsSearchDropdownOpen &&
+            SearchResults.Count > 0 &&
+            _highlightedSearchIndex >= 0 &&
+            _highlightedSearchIndex < SearchResults.Count)
+        {
+            if (_hasUserMovedSearchSelection)
+            {
+                var chosen = SearchResults[_highlightedSearchIndex].Product;
+                ClearSearchSilent();
+                HandleProductTap(chosen);
+                return;
+            }
+
+            var exactMatch = await _getCatalog.FindByBarcodeAsync(text);
+            var selected = exactMatch ?? SearchResults[_highlightedSearchIndex].Product;
+            ClearSearchSilent();
+            HandleProductTap(selected);
             return;
         }
 
@@ -309,7 +470,12 @@ public sealed partial class PosViewModel : PageViewModelBase
         {
             ClearSearchSilent();
             HandleProductTap(directMatches[0]);
+            return;
         }
+
+        ClearSearchSilent();
+        ShowSearchNotFoundNotice($"Sin resultados para \"{text}\"");
+        RequestSearchFocusIfManual();
     }
 
     // --- Bulk Calculator Modal ---
@@ -329,7 +495,7 @@ public sealed partial class PosViewModel : PageViewModelBase
         _bulkTargetProduct = null;
         _bulkEditingLine = null;
         BulkError = null;
-        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+        RequestSearchFocusIfManual();
     }
 
     [RelayCommand]
@@ -383,7 +549,7 @@ public sealed partial class PosViewModel : PageViewModelBase
         IsBulkModalOpen = false;
         _bulkTargetProduct = null;
         _bulkEditingLine = null;
-        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+        RequestSearchFocusIfManual();
     }
 
     // --- Line Price / Discount % Modal (Pencil Icon) ---
@@ -407,7 +573,7 @@ public sealed partial class PosViewModel : PageViewModelBase
         IsLinePriceModalOpen = false;
         _priceEditingLine = null;
         LinePriceError = null;
-        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+        RequestSearchFocusIfManual();
     }
 
     [RelayCommand]
@@ -440,7 +606,7 @@ public sealed partial class PosViewModel : PageViewModelBase
 
         IsLinePriceModalOpen = false;
         _priceEditingLine = null;
-        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+        RequestSearchFocusIfManual();
     }
 
     // --- Ticket Notes Modal ("Comentarios en ticket") ---
@@ -456,7 +622,7 @@ public sealed partial class PosViewModel : PageViewModelBase
     private void CancelNotesModal()
     {
         IsNotesModalOpen = false;
-        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+        RequestSearchFocusIfManual();
     }
 
     [RelayCommand]
@@ -470,7 +636,7 @@ public sealed partial class PosViewModel : PageViewModelBase
         }
 
         IsNotesModalOpen = false;
-        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+        RequestSearchFocusIfManual();
     }
 
     // --- Customers / Sellers / Tables Modal ---
@@ -492,7 +658,7 @@ public sealed partial class PosViewModel : PageViewModelBase
     {
         IsAssignModalOpen = false;
         CustomerError = null;
-        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+        RequestSearchFocusIfManual();
     }
 
     [RelayCommand]
@@ -504,7 +670,7 @@ public sealed partial class PosViewModel : PageViewModelBase
         }
 
         IsAssignModalOpen = false;
-        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+        RequestSearchFocusIfManual();
     }
 
     [RelayCommand]
@@ -528,7 +694,7 @@ public sealed partial class PosViewModel : PageViewModelBase
         }
 
         IsAssignModalOpen = false;
-        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+        RequestSearchFocusIfManual();
     }
 
     private async Task DebouncedLoadCustomerOptionsAsync()
@@ -574,7 +740,7 @@ public sealed partial class PosViewModel : PageViewModelBase
         }
 
         IsAssignModalOpen = false;
-        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+        RequestSearchFocusIfManual();
     }
 
     // --- Payment Modal ---
@@ -601,7 +767,7 @@ public sealed partial class PosViewModel : PageViewModelBase
     {
         IsPaymentModalOpen = false;
         PaymentError = null;
-        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+        RequestSearchFocusIfManual();
     }
 
     [RelayCommand]
@@ -690,7 +856,13 @@ public sealed partial class PosViewModel : PageViewModelBase
 
         if (IsSearchDropdownOpen)
         {
-            IsSearchDropdownOpen = false;
+            CloseSearchDropdown();
+            return true;
+        }
+
+        if (HasSearchNotFoundNotice)
+        {
+            ClearSearchNotFoundNotice();
             return true;
         }
 
@@ -776,7 +948,7 @@ public sealed partial class PosViewModel : PageViewModelBase
                 isError: false);
 
             await LoadGroupCatalogAsync();
-            FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+            RequestSearchFocusIfManual();
         }
         finally
         {
@@ -786,6 +958,7 @@ public sealed partial class PosViewModel : PageViewModelBase
 
     private void HandleProductTap(PosProductDto product)
     {
+        ClearSearchNotFoundNotice();
         IsSearchDropdownOpen = false;
 
         if (ActiveTicket is null)
@@ -800,7 +973,7 @@ public sealed partial class PosViewModel : PageViewModelBase
         }
 
         ActiveTicket.AddOrIncrement(product, 1m);
-        FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+        RequestSearchFocusIfManual();
     }
 
     private void HandleSearchResultTap(PosProductDto product)
@@ -882,19 +1055,23 @@ public sealed partial class PosViewModel : PageViewModelBase
         if (string.IsNullOrWhiteSpace(trimmed))
         {
             SearchResults.Clear();
+            _hasUserMovedSearchSelection = false;
+            SetHighlightedSearchIndex(-1, userInitiated: false);
+            IsSearchEmptyResult = false;
+            SearchEmptyResultMessage = string.Empty;
             IsSearchDropdownOpen = false;
             OnPropertyChanged(nameof(HasSearchResults));
             return;
         }
 
         await Task.Delay(180);
-        if (version != _searchVersion)
+        if (version != _searchVersion || IsBarcodeScannerMode)
         {
             return;
         }
 
         var matches = await _getCatalog.SearchAsync(trimmed, limit: 12);
-        if (version != _searchVersion)
+        if (version != _searchVersion || IsBarcodeScannerMode)
         {
             return;
         }
@@ -905,8 +1082,22 @@ public sealed partial class PosViewModel : PageViewModelBase
             SearchResults.Add(new PosProductCardViewModel(product, HandleSearchResultTap));
         }
 
+        _hasUserMovedSearchSelection = false;
+        SetHighlightedSearchIndex(SearchResults.Count > 0 ? 0 : -1, userInitiated: false);
         OnPropertyChanged(nameof(HasSearchResults));
-        IsSearchDropdownOpen = SearchResults.Count > 0;
+
+        if (SearchResults.Count > 0)
+        {
+            IsSearchEmptyResult = false;
+            SearchEmptyResultMessage = string.Empty;
+        }
+        else
+        {
+            IsSearchEmptyResult = true;
+            SearchEmptyResultMessage = $"Sin resultados para \"{trimmed}\"";
+        }
+
+        IsSearchDropdownOpen = true;
     }
 
     private async Task LoadGroupCatalogAsync()
@@ -1030,8 +1221,61 @@ public sealed partial class PosViewModel : PageViewModelBase
         SearchText = string.Empty;
         _suppressSearchReload = false;
         SearchResults.Clear();
+        _hasUserMovedSearchSelection = false;
+        _highlightedSearchIndex = -1;
+        IsSearchEmptyResult = false;
+        SearchEmptyResultMessage = string.Empty;
         IsSearchDropdownOpen = false;
         OnPropertyChanged(nameof(HasSearchResults));
+    }
+
+    private void ShowSearchNotFoundNotice(string message)
+    {
+        var version = ++_notFoundNoticeVersion;
+        SearchNotFoundMessage = message;
+        _ = AutoDismissSearchNotFoundNoticeAsync(version);
+    }
+
+    private void ClearSearchNotFoundNotice()
+    {
+        _notFoundNoticeVersion++;
+        SearchNotFoundMessage = null;
+    }
+
+    private async Task AutoDismissSearchNotFoundNoticeAsync(int version)
+    {
+        await Task.Delay(3500);
+        if (_notFoundNoticeVersion == version)
+        {
+            SearchNotFoundMessage = null;
+        }
+    }
+
+    private void SetHighlightedSearchIndex(int index, bool userInitiated)
+    {
+        _highlightedSearchIndex = index;
+        if (userInitiated)
+        {
+            _hasUserMovedSearchSelection = true;
+        }
+
+        for (var i = 0; i < SearchResults.Count; i++)
+        {
+            SearchResults[i].IsHighlighted = i == index;
+        }
+
+        if (index >= 0)
+        {
+            HighlightedSearchIndexChanged?.Invoke(this, index);
+        }
+    }
+
+    private void RequestSearchFocusIfManual()
+    {
+        if (IsManualSearchMode)
+        {
+            FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private void SetFeedback(string message, bool isError)

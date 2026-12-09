@@ -187,6 +187,7 @@ public sealed partial class PosTicketTab : ObservableObject
     private readonly Action<PosTicketTab> _onClose;
     private readonly Action<PosCartLine> _onEditLineQuantity;
     private readonly Action<PosCartLine> _onEditLinePrice;
+    private readonly List<PosCartLine> _recencyHistory = [];
 
     [ObservableProperty]
     private bool _isActive;
@@ -256,24 +257,31 @@ public sealed partial class PosTicketTab : ObservableObject
 
     public string TabBadgeText => HasLines ? TotalText : "Vacío";
 
+    public PosCartLine? LastAddedLine => _recencyHistory.Count > 0 ? _recencyHistory[^1] : null;
+
+    public bool HasLastAddedLine => LastAddedLine is not null;
+
     public void AddOrIncrement(PosProductDto product, decimal quantity)
     {
         var existing = Lines.FirstOrDefault(l => l.ProductId == product.Id);
         if (existing is not null)
         {
             existing.SetQuantity(existing.Quantity + quantity);
+            MarkAsMostRecent(existing);
             NotifyTotalsChanged();
             return;
         }
 
-        Lines.Add(new PosCartLine(
+        var newLine = new PosCartLine(
             product,
             quantity,
             onChanged: _ => NotifyTotalsChanged(),
             onRemove: RemoveLine,
             onEditQuantity: _onEditLineQuantity,
-            onEditPrice: _onEditLinePrice));
+            onEditPrice: _onEditLinePrice);
 
+        Lines.Add(newLine);
+        MarkAsMostRecent(newLine);
         NotifyTotalsChanged();
     }
 
@@ -281,6 +289,7 @@ public sealed partial class PosTicketTab : ObservableObject
     {
         if (Lines.Remove(line))
         {
+            _recencyHistory.Remove(line);
             NotifyTotalsChanged();
         }
     }
@@ -288,9 +297,38 @@ public sealed partial class PosTicketTab : ObservableObject
     public void Clear()
     {
         Lines.Clear();
+        _recencyHistory.Clear();
         AssignedCustomer = null;
         Notes = null;
         NotifyTotalsChanged();
+    }
+
+    public bool IncrementLastAddedLine()
+    {
+        if (LastAddedLine is null)
+        {
+            return false;
+        }
+
+        LastAddedLine.IncrementCommand.Execute(null);
+        return true;
+    }
+
+    public bool DecrementLastAddedLine()
+    {
+        if (LastAddedLine is null)
+        {
+            return false;
+        }
+
+        LastAddedLine.DecrementCommand.Execute(null);
+        return true;
+    }
+
+    private void MarkAsMostRecent(PosCartLine line)
+    {
+        _recencyHistory.Remove(line);
+        _recencyHistory.Add(line);
     }
 
     public void NotifyTotalsChanged()
@@ -330,8 +368,11 @@ public sealed class PosSessionState
     public int TakeNextTicketNumber() => _nextTicketNumber++;
 }
 
-public sealed class PosProductCardViewModel
+public sealed partial class PosProductCardViewModel : ObservableObject
 {
+    [ObservableProperty]
+    private bool _isHighlighted;
+
     public PosProductCardViewModel(PosProductDto product, Action<PosProductDto> onTap)
     {
         Product = product;

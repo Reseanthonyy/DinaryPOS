@@ -172,6 +172,10 @@
         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     </Style>
 
+    <Style Selector="Button.secondary:disabled">
+        <Setter Property="Opacity" Value="0.5" />
+    </Style>
+
     <!-- Fluent filter toggle button -->
     <Style Selector="Button.filter-chip">
         <Setter Property="Background" Value="Transparent" />
@@ -341,6 +345,40 @@
         <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource AccentForegroundBrush}" />
         <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style Selector="TextBox.fluent-input.scanner-mode">
+        <Setter Property="Background" Value="{DynamicResource SurfaceMutedBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentForegroundBrush}" />
+    </Style>
+
+    <Style Selector="TextBox.fluent-input.not-found">
+        <Setter Property="BorderBrush" Value="{DynamicResource DangerTextBrush}" />
+    </Style>
+
+    <!-- POS Search dropdown items with keyboard/pointer synchronization -->
+    <Style Selector="Button.search-result-item">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="3,0,0,0" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="CornerRadius" Value="0" />
+        <Setter Property="Padding" Value="12,8" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <Style Selector="Button.search-result-item:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource NavHoverBrush}" />
+    </Style>
+
+    <Style Selector="Button.search-result-item.highlighted">
+        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentForegroundBrush}" />
+    </Style>
+
+    <Style Selector="Button.search-result-item.highlighted:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
     </Style>
 
     <Style Selector="ComboBox.fluent-input">

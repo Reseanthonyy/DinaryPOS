@@ -115,4 +115,49 @@ public sealed class PosCartModelsTests
         Assert.False(ticket.HasNotes);
         Assert.Equal("Vacío", ticket.TabBadgeText);
     }
+
+    [Fact]
+    public void Ticket_LastAddedLineRecencyAndPlusMinus_ShouldPromoteAndFallbackToPreviousLine()
+    {
+        var ticket = CreateTicket();
+        var soda = MakeProduct("Refresco", "pz", salePrice: 20m);
+        var chips = MakeProduct("Papas", "pz", salePrice: 15m);
+        var beans = MakeProduct("Frijol", "kg", salePrice: 40m);
+
+        Assert.False(ticket.HasLastAddedLine);
+        Assert.False(ticket.IncrementLastAddedLine());
+        Assert.False(ticket.DecrementLastAddedLine());
+
+        ticket.AddOrIncrement(soda, 1m);
+        ticket.AddOrIncrement(chips, 1m);
+        Assert.Same(chips, ticket.LastAddedLine!.Product);
+
+        // Re-adding soda promotes it to most recent
+        ticket.AddOrIncrement(soda, 1m);
+        Assert.Same(soda, ticket.LastAddedLine!.Product);
+        Assert.Equal(2m, ticket.LastAddedLine.Quantity);
+
+        // Increment/Decrement adjusts most recent line
+        Assert.True(ticket.IncrementLastAddedLine());
+        Assert.Equal(3m, ticket.LastAddedLine.Quantity);
+
+        ticket.DecrementLastAddedLine();
+        ticket.DecrementLastAddedLine();
+        Assert.Equal(1m, ticket.LastAddedLine.Quantity);
+
+        // Decrementing to 0 removes soda and falls back to chips
+        ticket.DecrementLastAddedLine();
+        Assert.Single(ticket.Lines);
+        Assert.Same(chips, ticket.LastAddedLine!.Product);
+
+        // Bulk line steps by 0.5 kg
+        ticket.AddOrIncrement(beans, 0.5m);
+        Assert.True(ticket.IncrementLastAddedLine());
+        Assert.Equal(1.0m, ticket.LastAddedLine!.Quantity);
+
+        // Clear resets recency tracking
+        ticket.Clear();
+        Assert.False(ticket.HasLastAddedLine);
+        Assert.Null(ticket.LastAddedLine);
+    }
 }

@@ -109,4 +109,7 @@ public static class AppIcons
 
     public const string Swap =
         "M6.99 11 3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z";
+
+    public const string Barcode =
+        "M2 5h2v14H2V5zm3 0h1v14H5V5zm2 0h2v14H7V5zm3 0h1v14h-1V5zm2 0h2v14h-2V5zm3 0h1v14h-1V5zm2 0h1v14h-1V5zm2 0h3v14h-3V5z";
 }
