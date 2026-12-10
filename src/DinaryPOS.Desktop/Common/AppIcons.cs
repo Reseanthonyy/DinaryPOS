@@ -107,6 +107,9 @@ public static class AppIcons
     public const string Upload =
         "M12 3 6.5 8.5l1.24 1.24 3.385-3.385V16h1.75V6.355l3.385 3.385L17.5 8.5 12 3zM4 18.25V20h16v-1.75H4z";
 
+    public const string Download =
+        "M12 15.5 6.5 10l1.24-1.24 3.385 3.385V3h1.75v9.145l3.385-3.385L17.5 10 12 15.5zM4 18.25V20h16v-1.75H4z";
+
     public const string Swap =
         "M6.99 11 3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z";
 

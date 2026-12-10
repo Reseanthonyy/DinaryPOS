@@ -76,6 +76,18 @@ public static class CatalogImportAnalyzer
             return CatalogImportField.Ignore;
         }
 
+        if (ContainsAny(key, "iva", "impuesto", "tax"))
+        {
+            return CatalogImportField.TaxRate;
+        }
+
+        if (ContainsAny(key, "mayoreo", "wholesale"))
+        {
+            return ContainsAny(key, "precio", "costo", "pvp", "price")
+                ? CatalogImportField.WholesalePrice
+                : CatalogImportField.WholesaleMinQuantity;
+        }
+
         if (ContainsAny(key, "codigo", "barras", "barcode", "sku", "upc", "ean"))
         {
             return CatalogImportField.Barcode;

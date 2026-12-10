@@ -245,13 +245,21 @@ internal sealed class CatalogImportRepository : ICatalogImportRepository
                             continue;
                         }
 
-                        var stock = request.ClampNegativeStockToZero && row.CurrentStock < 0m
-                            ? 0m
-                            : row.CurrentStock;
+                        decimal? parsedStock = null;
+                        if (row.CurrentStock.HasValue)
+                        {
+                            parsedStock = request.ClampNegativeStockToZero && row.CurrentStock.Value < 0m
+                                ? 0m
+                                : row.CurrentStock.Value;
+                        }
 
-                        var salePrice = Math.Max(0m, row.SalePrice);
+                        decimal? parsedSalePrice = row.SalePrice is >= 0m ? row.SalePrice.Value : null;
                         decimal? purchasePrice = row.PurchasePrice is >= 0m ? row.PurchasePrice : null;
                         decimal? minStock = row.MinStock is >= 0m ? row.MinStock : null;
+                        decimal? taxRate = row.TaxRate is >= 0m and <= 100m ? row.TaxRate : null;
+                        var hasValidWholesale = row.WholesaleMinQuantity is > 0m && row.WholesalePrice is >= 0m;
+                        decimal? wholesaleMinQty = hasValidWholesale ? row.WholesaleMinQuantity : null;
+                        decimal? wholesalePrice = hasValidWholesale ? row.WholesalePrice : null;
 
                         var existingProductId = Guid.Empty;
                         var hasExisting = cleanBarcode is not null &&
@@ -285,13 +293,13 @@ internal sealed class CatalogImportRepository : ICatalogImportRepository
                             }
                         }
 
-                        var unitId = defaultUnitId;
+                        Guid? resolvedUnitId = null;
                         if (!string.IsNullOrWhiteSpace(row.UnitNameOrSymbol))
                         {
                             var unitKey = CatalogImportAnalyzer.NormalizeKey(row.UnitNameOrSymbol);
                             if (unitMap.TryGetValue(unitKey, out var foundUnitId))
                             {
-                                unitId = foundUnitId;
+                                resolvedUnitId = foundUnitId;
                             }
                         }
 
@@ -302,17 +310,17 @@ internal sealed class CatalogImportRepository : ICatalogImportRepository
                                 Description: row.Description ?? existing.Description,
                                 LocationReference: row.LocationReference ?? existing.LocationReference,
                                 Barcode: cleanBarcode,
-                                CurrentStock: stock,
+                                CurrentStock: parsedStock ?? existing.CurrentStock,
                                 MinStock: minStock ?? existing.MinStock,
                                 MaxStock: existing.MaxStock,
-                                UnitOfMeasureId: unitId,
+                                UnitOfMeasureId: resolvedUnitId ?? existing.UnitOfMeasureId,
                                 CategoryId: categoryId ?? existing.CategoryId,
                                 SupplierId: supplierId ?? existing.SupplierId,
                                 PurchasePrice: purchasePrice ?? existing.PurchasePrice,
-                                SalePrice: salePrice,
-                                WholesaleMinQuantity: existing.WholesaleMinQuantity,
-                                WholesalePrice: existing.WholesalePrice,
-                                TaxRate: existing.TaxRate,
+                                SalePrice: parsedSalePrice ?? existing.SalePrice,
+                                WholesaleMinQuantity: hasValidWholesale ? wholesaleMinQty : existing.WholesaleMinQuantity,
+                                WholesalePrice: hasValidWholesale ? wholesalePrice : existing.WholesalePrice,
+                                TaxRate: taxRate ?? existing.TaxRate,
                                 ImagePath: existing.ImagePath);
 
                             var updateResult = existing.Update(updateData, utcNow);
@@ -332,17 +340,17 @@ internal sealed class CatalogImportRepository : ICatalogImportRepository
                                 Description: row.Description,
                                 LocationReference: row.LocationReference,
                                 Barcode: cleanBarcode,
-                                CurrentStock: stock,
+                                CurrentStock: parsedStock ?? 0m,
                                 MinStock: minStock,
                                 MaxStock: null,
-                                UnitOfMeasureId: unitId,
+                                UnitOfMeasureId: resolvedUnitId ?? defaultUnitId,
                                 CategoryId: categoryId,
                                 SupplierId: supplierId,
                                 PurchasePrice: purchasePrice,
-                                SalePrice: salePrice,
-                                WholesaleMinQuantity: null,
-                                WholesalePrice: null,
-                                TaxRate: null,
+                                SalePrice: parsedSalePrice ?? 0m,
+                                WholesaleMinQuantity: wholesaleMinQty,
+                                WholesalePrice: wholesalePrice,
+                                TaxRate: taxRate,
                                 ImagePath: null);
 
                             var createResult = Product.Create(createData, utcNow);

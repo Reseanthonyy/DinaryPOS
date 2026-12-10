@@ -48,13 +48,13 @@
                         Classes="secondary"
                         Height="34"
                         Margin="0,0,8,0"
-                        ToolTip.Tip="Importar productos desde Excel (.xlsx) o CSV"
+                        ToolTip.Tip="Importar o exportar catálogo de productos (Excel / CSV)"
                         Command="{Binding OpenImportCommand}">
                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                         <PathIcon Data="{Binding UploadIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
                                   Width="13"
                                   Height="13" />
-                        <TextBlock Text="Importar" VerticalAlignment="Center" />
+                        <TextBlock Text="Importar/Exportar" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
 

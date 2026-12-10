@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:DinaryPOS.Application.Features.Inventory.GetInventoryLookups"
              xmlns:common="using:DinaryPOS.Desktop.Common"
              xmlns:controls="using:DinaryPOS.Desktop.Controls"
              xmlns:vm="using:DinaryPOS.Desktop.Features.Inventory"
@@ -25,11 +26,11 @@
         </Button>
 
         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-          <TextBlock Text="Importar catálogo desde Excel o CSV"
+          <TextBlock Text="Importar / Exportar catálogo"
                      FontSize="17"
                      FontWeight="SemiBold"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
-          <TextBlock Text="Detecta encabezados, mapea columnas libremente y corrige anomalías antes de guardar."
+          <TextBlock Text="Importa productos desde Excel o CSV, o exporta tu catálogo actual listo para editar o respaldar."
                      FontSize="12"
                      Foreground="{DynamicResource TextMutedBrush}" />
         </StackPanel>
@@ -113,20 +114,137 @@
                            Foreground="{DynamicResource AccentForegroundBrush}" />
               </StackPanel>
 
-              <Button Grid.Column="1"
-                      Classes="primary"
-                      Height="36"
-                      IsEnabled="{Binding !IsBusy}"
-                      Command="{Binding PickFileCommand}">
-                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                  <PathIcon Data="{Binding Source={x:Static common:AppIcons.Upload}, Converter={x:Static common:PathGeometryConverter.Instance}}"
-                            Width="14"
-                            Height="14"
-                            Foreground="White" />
-                  <TextBlock Text="Elegir archivo (.xlsx / .csv)" VerticalAlignment="Center" />
-                </StackPanel>
-              </Button>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button Classes="secondary"
+                        Height="36"
+                        IsEnabled="{Binding !IsBusy}"
+                        ToolTip.Tip="Descargar plantilla .xlsx con ejemplo e instrucciones de columnas"
+                        Command="{Binding DownloadTemplateCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <PathIcon Data="{Binding Source={x:Static common:AppIcons.Download}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                              Width="14"
+                              Height="14" />
+                    <TextBlock Text="Descargar plantilla (.xlsx)" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+
+                <Button Classes="primary"
+                        Height="36"
+                        IsEnabled="{Binding !IsBusy}"
+                        Command="{Binding PickFileCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <PathIcon Data="{Binding Source={x:Static common:AppIcons.Upload}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                              Width="14"
+                              Height="14"
+                              Foreground="White" />
+                    <TextBlock Text="Elegir archivo (.xlsx / .csv)" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
             </Grid>
+          </Border>
+
+          <!-- Export Catalog Card (visible before selecting a file to import) -->
+          <Border Classes="card"
+                  Padding="18"
+                  IsVisible="{Binding !HasFileLoaded}">
+            <StackPanel Spacing="14">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Grid.Column="0"
+                            VerticalAlignment="Center"
+                            Spacing="4"
+                            Margin="0,0,20,0">
+                  <TextBlock Text="Exportar catálogo actual"
+                             FontSize="14.5"
+                             FontWeight="SemiBold"
+                             TextWrapping="Wrap"
+                             Foreground="{DynamicResource TextPrimaryBrush}" />
+                  <TextBlock Text="Genera un archivo .xlsx o .csv con los 14 campos del catálogo (compatible con Excel y re-importación)."
+                             FontSize="12.5"
+                             TextWrapping="Wrap"
+                             Foreground="{DynamicResource TextMutedBrush}" />
+                </StackPanel>
+
+                <Button Grid.Column="1"
+                        Classes="secondary"
+                        Height="36"
+                        IsEnabled="{Binding CanExportCatalog}"
+                        Command="{Binding ExportCatalogCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <PathIcon Data="{Binding Source={x:Static common:AppIcons.Download}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                              Width="14"
+                              Height="14" />
+                    <TextBlock Text="Exportar catálogo" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </Grid>
+
+              <WrapPanel Orientation="Horizontal">
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,18,4">
+                  <TextBlock Text="Formato:" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                  <ComboBox Classes="fluent-input"
+                            ItemsSource="{Binding ExportFormatOptions}"
+                            SelectedItem="{Binding SelectedExportFormat}"
+                            Width="150"
+                            Height="34">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:CatalogExportFormatOption">
+                        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,18,4">
+                  <TextBlock Text="Proveedor:" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                  <ComboBox Classes="fluent-input"
+                            ItemsSource="{Binding ExportSupplierOptions}"
+                            SelectedItem="{Binding SelectedExportSupplier}"
+                            Width="200"
+                            Height="34">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="app:LookupItemDto">
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,18,4">
+                  <TextBlock Text="Categoría:" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                  <ComboBox Classes="fluent-input"
+                            ItemsSource="{Binding ExportCategoryOptions}"
+                            SelectedItem="{Binding SelectedExportCategory}"
+                            Width="200"
+                            Height="34">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="app:LookupItemDto">
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </StackPanel>
+
+                <CheckBox IsChecked="{Binding ExportLowStockOnly}"
+                          Content="Solo stock bajo"
+                          FontSize="12.5"
+                          VerticalAlignment="Center"
+                          Margin="0,0,0,4" />
+              </WrapPanel>
+
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="{Binding ExportCountSummaryText}"
+                           IsVisible="{Binding !HasNoExportMatches}"
+                           FontSize="12.5"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource AccentForegroundBrush}" />
+                <TextBlock Text="{Binding ExportCountSummaryText}"
+                           IsVisible="{Binding HasNoExportMatches}"
+                           FontSize="12.5"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource WarningTextBrush}" />
+              </StackPanel>
+            </StackPanel>
           </Border>
 
           <Border Classes="card" Padding="16" IsVisible="{Binding HasFileLoaded}">

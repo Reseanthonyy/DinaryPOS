@@ -11,6 +11,7 @@ using DinaryPOS.Application.Features.Expenses.SaveExpense;
 using DinaryPOS.Application.Features.Expenses.SaveExpenseCategory;
 using DinaryPOS.Application.Features.Inventory.AdjustStock;
 using DinaryPOS.Application.Features.Inventory.BulkUpdateProducts;
+using DinaryPOS.Application.Features.Inventory.ExportProducts;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProductById;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
@@ -52,6 +53,7 @@ public static class DependencyInjection
         services.AddTransient<AdjustStockHandler>();
         services.AddTransient<QuickCreateLookupHandler>();
         services.AddTransient<ImportProductsHandler>();
+        services.AddTransient<ExportProductsHandler>();
         services.AddTransient<BulkUpdateProductsHandler>();
 
         // Categories

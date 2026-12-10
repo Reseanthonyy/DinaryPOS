@@ -1,9 +1,13 @@
+using DinaryPOS.Application.Abstractions.Export;
 using DinaryPOS.Application.Abstractions.Import;
 using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Features.Inventory.ExportProducts;
+using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.ImportProducts;
 using DinaryPOS.Desktop.Features.Inventory;
 using DinaryPOS.Desktop.Services;
 using DinaryPOS.Domain.Common;
+using DinaryPOS.Domain.Inventory;
 using Xunit;
 
 namespace DinaryPOS.Desktop.Tests;
@@ -13,7 +17,36 @@ public sealed class CatalogImportViewModelTests
     private sealed class FakeFilePickerService : ICatalogFilePickerService
     {
         public string? NextPath { get; set; }
+        public string? NextExportPath { get; set; }
+        public (string SuggestedName, TabularExportFormat Format)? LastExportRequest { get; private set; }
+
         public Task<string?> PickCatalogFileAsync() => Task.FromResult(NextPath);
+
+        public Task<string?> PickCatalogExportFileAsync(string suggestedFileName, TabularExportFormat format)
+        {
+            LastExportRequest = (suggestedFileName, format);
+            return Task.FromResult(NextExportPath);
+        }
+    }
+
+    private sealed class FakeTabularFileWriter : ITabularFileWriter
+    {
+        public string? LastFilePath { get; private set; }
+        public TabularExportFormat? LastFormat { get; private set; }
+        public TabularExportDocument? LastDocument { get; private set; }
+        public Result NextResult { get; set; } = Result.Success();
+
+        public Task<Result> WriteFileAsync(
+            string filePath,
+            TabularExportFormat format,
+            TabularExportDocument document,
+            CancellationToken cancellationToken = default)
+        {
+            LastFilePath = filePath;
+            LastFormat = format;
+            LastDocument = document;
+            return Task.FromResult(NextResult);
+        }
     }
 
     private sealed class FakeTabularFileReader : ITabularFileReader
@@ -65,22 +98,30 @@ public sealed class CatalogImportViewModelTests
     private static (
         CatalogImportViewModel ViewModel,
         FakeTabularFileReader Reader,
-        FakeCatalogImportRepository Repo) CreateHarness()
+        FakeCatalogImportRepository Repo,
+        FakeFilePickerService Picker,
+        FakeInventoryRepository InventoryRepo,
+        FakeTabularFileWriter Writer,
+        FakeToastService Toast) CreateHarness()
     {
         var reader = new FakeTabularFileReader();
         var picker = new FakeFilePickerService();
         var repo = new FakeCatalogImportRepository();
-        var handler = new ImportProductsHandler(repo, TimeProvider.System);
+        var inventoryRepo = new FakeInventoryRepository();
+        var writer = new FakeTabularFileWriter();
+        var importHandler = new ImportProductsHandler(repo, TimeProvider.System);
+        var exportHandler = new ExportProductsHandler(inventoryRepo, writer);
+        var lookupsHandler = new GetInventoryLookupsHandler(inventoryRepo);
         var toast = new FakeToastService();
 
-        var vm = new CatalogImportViewModel(reader, picker, handler, toast);
-        return (vm, reader, repo);
+        var vm = new CatalogImportViewModel(reader, picker, importHandler, exportHandler, lookupsHandler, toast);
+        return (vm, reader, repo, picker, inventoryRepo, writer, toast);
     }
 
     [Fact]
     public async Task AutoDetectTitleRowAndArbitraryColumnOrder_ShouldAutoMapAndIgnoreUnknownColumns()
     {
-        var (vm, reader, _) = CreateHarness();
+        var (vm, reader, _, _, _, _, _) = CreateHarness();
         reader.NextWorkbook = new TabularWorkbookData("mama.xlsx",
         [
             new TabularSheetData("Hoja1",
@@ -112,7 +153,7 @@ public sealed class CatalogImportViewModelTests
     [Fact]
     public async Task SeveritySorting_SwappedBarcodeAndName_Duplicates_AndInlineEditing_ShouldWorkSmoothly()
     {
-        var (vm, reader, repo) = CreateHarness();
+        var (vm, reader, repo, _, _, _, _) = CreateHarness();
         reader.NextWorkbook = new TabularWorkbookData("catalogo.csv",
         [
             new TabularSheetData("CSV",
@@ -189,7 +230,7 @@ public sealed class CatalogImportViewModelTests
     [Fact]
     public async Task LoadAndConfirmImport_ShouldReportProgressAndClearBusyStateAfterCompletion()
     {
-        var (vm, reader, _) = CreateHarness();
+        var (vm, reader, _, _, _, _, _) = CreateHarness();
         reader.NextWorkbook = new TabularWorkbookData("catalogo.csv",
         [
             new TabularSheetData("CSV",
@@ -229,7 +270,7 @@ public sealed class CatalogImportViewModelTests
     [Fact]
     public async Task Step3Pagination_ShouldShow25RowsPerPageAndImportAllValidRowsAcrossPages()
     {
-        var (vm, reader, repo) = CreateHarness();
+        var (vm, reader, repo, _, _, _, _) = CreateHarness();
         var sheetRows = new List<IReadOnlyList<string>>
         {
             PaginatedHeaders,
@@ -269,5 +310,204 @@ public sealed class CatalogImportViewModelTests
         Assert.Equal(4, vm.CurrentStep);
         Assert.NotNull(repo.LastImportedBatch);
         Assert.Equal(30, repo.LastImportedBatch!.Rows.Count);
+    }
+
+    [Fact]
+    public async Task ExportCatalog_WithFormatAndFilters_ShouldInvokeHandlerAndShowToast()
+    {
+        var (vm, _, _, picker, inventoryRepo, writer, toast) = CreateHarness();
+        var supplierA = new LookupItemDto(Guid.CreateVersion7(), "Proveedor A");
+        var supplierB = new LookupItemDto(Guid.CreateVersion7(), "Proveedor B");
+        inventoryRepo.Lookups = new([], [], [supplierA, supplierB], []);
+
+        var prodA = Product.Create(new ProductData(
+            Name: "Producto Alfa",
+            Description: null,
+            LocationReference: null,
+            Barcode: "7501001",
+            CurrentStock: 2m,
+            MinStock: 5m,
+            MaxStock: null,
+            UnitOfMeasureId: FakeInventoryRepository.DefaultUnitId,
+            CategoryId: null,
+            SupplierId: supplierA.Id,
+            PurchasePrice: 10m,
+            SalePrice: 15m,
+            WholesaleMinQuantity: null,
+            WholesalePrice: null,
+            TaxRate: null,
+            ImagePath: null), DateTimeOffset.UtcNow).Value;
+
+        var prodB = Product.Create(new ProductData(
+            Name: "Producto Beta",
+            Description: null,
+            LocationReference: null,
+            Barcode: "7501002",
+            CurrentStock: 20m,
+            MinStock: 5m,
+            MaxStock: null,
+            UnitOfMeasureId: FakeInventoryRepository.DefaultUnitId,
+            CategoryId: null,
+            SupplierId: supplierB.Id,
+            PurchasePrice: 10m,
+            SalePrice: 15m,
+            WholesaleMinQuantity: null,
+            WholesalePrice: null,
+            TaxRate: null,
+            ImagePath: null), DateTimeOffset.UtcNow).Value;
+
+        inventoryRepo.Products.Add(prodA);
+        inventoryRepo.Products.Add(prodB);
+
+        await vm.LoadExportLookupsAsync();
+        Assert.Equal(3, vm.ExportSupplierOptions.Count);
+
+        vm.SelectedExportFormat = vm.ExportFormatOptions[1]; // CSV
+        vm.SelectedExportSupplier = vm.ExportSupplierOptions.First(s => s.Id == supplierA.Id);
+        vm.ExportLowStockOnly = true;
+        picker.NextExportPath = "/tmp/export-test.csv";
+
+        await vm.ExportCatalogCommand.ExecuteAsync(null);
+
+        Assert.NotNull(picker.LastExportRequest);
+        Assert.Equal(TabularExportFormat.Csv, picker.LastExportRequest!.Value.Format);
+        Assert.Equal("/tmp/export-test.csv", writer.LastFilePath);
+        Assert.Equal(TabularExportFormat.Csv, writer.LastFormat);
+        Assert.NotNull(writer.LastDocument);
+        Assert.Single(writer.LastDocument!.Rows);
+        Assert.Equal("Producto Alfa", writer.LastDocument.Rows[0][1].Value);
+        Assert.False(vm.HasStepError);
+        Assert.False(vm.IsBusy);
+        Assert.False(toast.IsError);
+        Assert.Contains("1 producto", toast.Message);
+    }
+
+    [Fact]
+    public async Task ExportCatalog_WhenDialogCancelled_ShouldDoNothing()
+    {
+        var (vm, _, _, picker, _, writer, toast) = CreateHarness();
+        picker.NextExportPath = null;
+
+        await vm.ExportCatalogCommand.ExecuteAsync(null);
+
+        Assert.Null(writer.LastDocument);
+        Assert.False(vm.HasStepError);
+        Assert.Null(toast.Message);
+    }
+
+    [Fact]
+    public async Task ExportCatalog_WhenEmptyFilterFails_ShouldShowStepError()
+    {
+        var (vm, _, _, picker, _, writer, _) = CreateHarness();
+        picker.NextExportPath = "/tmp/vacio.xlsx";
+
+        await vm.ExportCatalogCommand.ExecuteAsync(null);
+
+        Assert.Null(writer.LastDocument);
+        Assert.True(vm.HasStepError);
+        Assert.Contains("No hay productos", vm.StepError);
+    }
+
+    [Fact]
+    public async Task PreviewValidation_TaxAndWholesaleFields_ShouldValidatePairAndRanges()
+    {
+        var (vm, reader, _, _, _, _, _) = CreateHarness();
+        reader.NextWorkbook = new TabularWorkbookData("completo.xlsx",
+        [
+            new TabularSheetData("Productos",
+            [
+                ["Código", "Nombre *", "Precio venta", "Existencias", "IVA %", "Mayoreo Mín.", "Precio Mayoreo"],
+                ["750101", "Producto IVA malo", "20", "5", "150", "", ""],
+                ["750102", "Producto Mayoreo cojo", "20", "5", "16", "6", ""],
+                ["750103", "Producto Completo", "25", "10", "16", "6", "21.50"],
+            ]),
+        ]);
+
+        await vm.LoadFromFilePathAsync("completo.xlsx");
+        vm.ContinueToMappingCommand.Execute(null);
+        await vm.BuildPreviewCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, vm.ErrorsCount);
+        Assert.Equal(1, vm.ReadyToImportCount);
+
+        var validRow = Assert.Single(vm.VisiblePreviewRows, r => r.BarcodeText == "750103");
+        Assert.True(validRow.IsValidRow);
+        Assert.NotNull(validRow.BuiltInput);
+        Assert.Equal(16m, validRow.BuiltInput!.TaxRate);
+        Assert.Equal(6m, validRow.BuiltInput.WholesaleMinQuantity);
+        Assert.Equal(21.50m, validRow.BuiltInput.WholesalePrice);
+    }
+
+    [Fact]
+    public async Task DownloadTemplate_ShouldRequestSavePathAndWriteTwoSheetTemplate()
+    {
+        var (vm, _, _, picker, _, writer, toast) = CreateHarness();
+        picker.NextExportPath = "/tmp/plantilla-catalogo-dinarypos.xlsx";
+
+        await vm.DownloadTemplateCommand.ExecuteAsync(null);
+
+        Assert.NotNull(picker.LastExportRequest);
+        Assert.Equal(TabularExportFormat.Xlsx, picker.LastExportRequest!.Value.Format);
+        Assert.Equal("/tmp/plantilla-catalogo-dinarypos.xlsx", writer.LastFilePath);
+        Assert.NotNull(writer.LastDocument);
+        Assert.Equal("Productos", writer.LastDocument!.SheetName);
+        Assert.NotNull(writer.LastDocument.AdditionalSheets);
+        var instructions = Assert.Single(writer.LastDocument.AdditionalSheets!);
+        Assert.Equal("Instrucciones", instructions.Name);
+        Assert.Contains("Plantilla descargada", toast.Message);
+    }
+
+    [Fact]
+    public async Task ExportLiveCountAndCategoryFilter_ShouldUpdateCountDisableWhenZeroAndPassCategoryId()
+    {
+        var (vm, _, _, picker, inventoryRepo, writer, _) = CreateHarness();
+        var catBeverages = new LookupItemDto(Guid.CreateVersion7(), "Bebidas");
+        var catSnacks = new LookupItemDto(Guid.CreateVersion7(), "Botanas");
+        inventoryRepo.Lookups = new([], [catBeverages, catSnacks], [], []);
+
+        var soda = Product.Create(new ProductData(
+            Name: "Refresco",
+            Description: null,
+            LocationReference: null,
+            Barcode: "7505001",
+            CurrentStock: 10m,
+            MinStock: 2m,
+            MaxStock: null,
+            UnitOfMeasureId: FakeInventoryRepository.DefaultUnitId,
+            CategoryId: catBeverages.Id,
+            SupplierId: null,
+            PurchasePrice: 10m,
+            SalePrice: 18m,
+            WholesaleMinQuantity: null,
+            WholesalePrice: null,
+            TaxRate: null,
+            ImagePath: null), DateTimeOffset.UtcNow).Value;
+
+        inventoryRepo.Products.Add(soda);
+
+        await vm.LoadExportLookupsAsync();
+        Assert.Equal(1, vm.ExportMatchingCount);
+        Assert.True(vm.CanExportCatalog);
+        Assert.Equal("1 producto listo para exportar", vm.ExportCountSummaryText);
+
+        // Select empty category -> live count drops to 0 and disables export button
+        vm.SelectedExportCategory = vm.ExportCategoryOptions.First(c => c.Id == catSnacks.Id);
+        await Task.Delay(50);
+        Assert.Equal(0, vm.ExportMatchingCount);
+        Assert.False(vm.CanExportCatalog);
+        Assert.True(vm.HasNoExportMatches);
+
+        // Switch to Bebidas -> exports only that category
+        vm.SelectedExportCategory = vm.ExportCategoryOptions.First(c => c.Id == catBeverages.Id);
+        await Task.Delay(50);
+        Assert.Equal(1, vm.ExportMatchingCount);
+        Assert.True(vm.CanExportCatalog);
+
+        picker.NextExportPath = "/tmp/bebidas.xlsx";
+        await vm.ExportCatalogCommand.ExecuteAsync(null);
+
+        Assert.NotNull(writer.LastDocument);
+        Assert.Single(writer.LastDocument!.Rows);
+        Assert.Equal("Refresco", writer.LastDocument.Rows[0][1].Value);
     }
 }

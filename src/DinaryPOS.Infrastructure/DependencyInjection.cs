@@ -1,6 +1,8 @@
+using DinaryPOS.Application.Abstractions.Export;
 using DinaryPOS.Application.Abstractions.Import;
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Abstractions.Storage;
+using DinaryPOS.Infrastructure.Export;
 using DinaryPOS.Infrastructure.Import;
 using DinaryPOS.Infrastructure.Persistence;
 using DinaryPOS.Infrastructure.Persistence.Repositories;
@@ -44,6 +46,7 @@ public static class DependencyInjection
         services.AddTransient<ICatalogImportRepository, CatalogImportRepository>();
         services.AddTransient<IDashboardRepository, DashboardRepository>();
         services.AddSingleton<ITabularFileReader, TabularFileReader>();
+        services.AddSingleton<ITabularFileWriter, TabularFileWriter>();
 
         return services;
     }

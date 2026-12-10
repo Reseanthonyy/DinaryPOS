@@ -1,14 +1,23 @@
 using System.Collections.ObjectModel;
+using System.Data.Common;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DinaryPOS.Application.Abstractions.Export;
 using DinaryPOS.Application.Abstractions.Import;
+using DinaryPOS.Application.Features.Inventory.ExportProducts;
+using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.ImportProducts;
 using DinaryPOS.Desktop.Common;
 using DinaryPOS.Desktop.Controls;
 using DinaryPOS.Desktop.Services;
 
 namespace DinaryPOS.Desktop.Features.Inventory;
+
+public sealed record CatalogExportFormatOption(TabularExportFormat Format, string Label)
+{
+    public override string ToString() => Label;
+}
 
 public sealed record CatalogImportFieldOption(CatalogImportField Field, string Label)
 {
@@ -135,7 +144,10 @@ public sealed partial class CatalogImportPreviewRowViewModel : ObservableObject
         string minStockText,
         string? unitNameOrSymbol,
         string? description,
-        Action<CatalogImportPreviewRowViewModel> onEdited)
+        Action<CatalogImportPreviewRowViewModel> onEdited,
+        string taxRateText = "",
+        string wholesaleMinQtyText = "",
+        string wholesalePriceText = "")
     {
         SourceRowNumber = sourceRowNumber;
         _barcodeText = barcode ?? string.Empty;
@@ -151,6 +163,9 @@ public sealed partial class CatalogImportPreviewRowViewModel : ObservableObject
         MinStockText = minStockText;
         UnitNameOrSymbol = string.IsNullOrWhiteSpace(unitNameOrSymbol) ? null : unitNameOrSymbol.Trim();
         Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        TaxRateText = taxRateText;
+        WholesaleMinQtyText = wholesaleMinQtyText;
+        WholesalePriceText = wholesalePriceText;
         _onEdited = onEdited;
     }
 
@@ -171,6 +186,12 @@ public sealed partial class CatalogImportPreviewRowViewModel : ObservableObject
     public string? UnitNameOrSymbol { get; }
 
     public string? Description { get; }
+
+    public string TaxRateText { get; }
+
+    public string WholesaleMinQtyText { get; }
+
+    public string WholesalePriceText { get; }
 
     public string SupplierDisplay => string.IsNullOrWhiteSpace(SupplierName) ? "Sin proveedor" : SupplierName;
 
@@ -275,10 +296,19 @@ public sealed partial class CatalogImportPreviewRowViewModel : ObservableObject
             }
         }
 
-        var parsedSale = 0m;
+        ExistingProductBarcodeInfo? existingInfo = null;
+        var isExistingInSnapshot = normalizedBarcode is not null &&
+                                   existingSnapshot.ActiveBarcodes.TryGetValue(normalizedBarcode, out existingInfo);
+        var isUpdatingExisting = isExistingInSnapshot && duplicateMode == DuplicateBarcodeMode.UpdateExisting;
+
+        decimal? parsedSale = null;
         if (string.IsNullOrWhiteSpace(SalePriceText))
         {
-            warnings.Add("P. Venta vacío → $0.00");
+            if (!isUpdatingExisting)
+            {
+                parsedSale = 0m;
+                warnings.Add("P. Venta vacío → $0.00");
+            }
         }
         else if (!CatalogImportAnalyzer.TryParseDecimalCell(SalePriceText, out var s))
         {
@@ -293,7 +323,7 @@ public sealed partial class CatalogImportPreviewRowViewModel : ObservableObject
             parsedSale = Math.Round(s, 2, MidpointRounding.AwayFromZero);
         }
 
-        var parsedStock = 0m;
+        decimal? parsedStock = null;
         if (!string.IsNullOrWhiteSpace(StockText))
         {
             if (!CatalogImportAnalyzer.TryParseDecimalCell(StockText, out var st))
@@ -337,10 +367,50 @@ public sealed partial class CatalogImportPreviewRowViewModel : ObservableObject
             }
         }
 
+        decimal? parsedTaxRate = null;
+        if (!string.IsNullOrWhiteSpace(TaxRateText))
+        {
+            if (!CatalogImportAnalyzer.TryParseDecimalCell(TaxRateText, out var tax) || tax < 0m || tax > 100m)
+            {
+                errors.Add("IVA % inválido (0–100)");
+            }
+            else
+            {
+                parsedTaxRate = Math.Round(tax, 2, MidpointRounding.AwayFromZero);
+            }
+        }
+
+        decimal? parsedWholesaleMinQty = null;
+        decimal? parsedWholesalePrice = null;
+        var hasWholesaleQtyText = !string.IsNullOrWhiteSpace(WholesaleMinQtyText);
+        var hasWholesalePriceText = !string.IsNullOrWhiteSpace(WholesalePriceText);
+        if (hasWholesaleQtyText != hasWholesalePriceText)
+        {
+            errors.Add("Mayoreo requiere cantidad mínima y precio");
+        }
+        else if (hasWholesaleQtyText && hasWholesalePriceText)
+        {
+            if (!CatalogImportAnalyzer.TryParseDecimalCell(WholesaleMinQtyText, out var wQty) || wQty <= 0m)
+            {
+                errors.Add("Mayoreo mín. inválido (> 0)");
+            }
+            else
+            {
+                parsedWholesaleMinQty = Math.Round(wQty, 4, MidpointRounding.AwayFromZero);
+            }
+
+            if (!CatalogImportAnalyzer.TryParseDecimalCell(WholesalePriceText, out var wPrice) || wPrice < 0m)
+            {
+                errors.Add("Precio mayoreo inválido");
+            }
+            else
+            {
+                parsedWholesalePrice = Math.Round(wPrice, 2, MidpointRounding.AwayFromZero);
+            }
+        }
+
         var skippedAsExisting = false;
-        if (errors.Count == 0 &&
-            normalizedBarcode is not null &&
-            existingSnapshot.ActiveBarcodes.TryGetValue(normalizedBarcode, out var existingInfo))
+        if (errors.Count == 0 && isExistingInSnapshot && existingInfo is not null)
         {
             if (duplicateMode == DuplicateBarcodeMode.SkipExisting)
             {
@@ -377,7 +447,10 @@ public sealed partial class CatalogImportPreviewRowViewModel : ObservableObject
                     CurrentStock: parsedStock,
                     MinStock: parsedMinStock,
                     UnitNameOrSymbol: UnitNameOrSymbol,
-                    Description: Description);
+                    Description: Description,
+                    TaxRate: parsedTaxRate,
+                    WholesaleMinQuantity: parsedWholesaleMinQty,
+                    WholesalePrice: parsedWholesalePrice);
 
             if (warnings.Count > 0)
             {
@@ -409,6 +482,8 @@ public sealed partial class CatalogImportViewModel : PageViewModelBase
     private readonly ITabularFileReader _fileReader;
     private readonly ICatalogFilePickerService _filePicker;
     private readonly ImportProductsHandler _importHandler;
+    private readonly ExportProductsHandler _exportHandler;
+    private readonly GetInventoryLookupsHandler _lookupsHandler;
     private readonly IToastService _toast;
 
     private TabularWorkbookData? _workbook;
@@ -424,6 +499,8 @@ public sealed partial class CatalogImportViewModel : PageViewModelBase
     private Dictionary<string, int> _newSupplierRefCounts = new(StringComparer.Ordinal);
     private Dictionary<string, int> _newCategoryRefCounts = new(StringComparer.Ordinal);
     private bool _suppressPreviewReeval;
+    private bool _suppressExportCountRefresh;
+    private int _exportCountVersion;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsStep1))]
@@ -470,6 +547,7 @@ public sealed partial class CatalogImportViewModel : PageViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanImport))]
+    [NotifyPropertyChangedFor(nameof(CanExportCatalog))]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -516,16 +594,53 @@ public sealed partial class CatalogImportViewModel : PageViewModelBase
     [ObservableProperty]
     private int _finalTotalSkippedCount;
 
+    [ObservableProperty]
+    private CatalogExportFormatOption _selectedExportFormat;
+
+    [ObservableProperty]
+    private LookupItemDto? _selectedExportSupplier;
+
+    [ObservableProperty]
+    private LookupItemDto? _selectedExportCategory;
+
+    [ObservableProperty]
+    private bool _exportLowStockOnly;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanExportCatalog))]
+    [NotifyPropertyChangedFor(nameof(ExportCountSummaryText))]
+    [NotifyPropertyChangedFor(nameof(HasNoExportMatches))]
+    private int _exportMatchingCount;
+
     public CatalogImportViewModel(
         ITabularFileReader fileReader,
         ICatalogFilePickerService filePicker,
         ImportProductsHandler importHandler,
+        ExportProductsHandler exportHandler,
+        GetInventoryLookupsHandler lookupsHandler,
         IToastService toast)
     {
         _fileReader = fileReader;
         _filePicker = filePicker;
         _importHandler = importHandler;
+        _exportHandler = exportHandler;
+        _lookupsHandler = lookupsHandler;
         _toast = toast;
+
+        ExportFormatOptions =
+        [
+            new(TabularExportFormat.Xlsx, "Excel (.xlsx)"),
+            new(TabularExportFormat.Csv, "CSV (.csv)"),
+        ];
+        _selectedExportFormat = ExportFormatOptions[0];
+
+        var allSuppliers = new LookupItemDto(Guid.Empty, "Todos los proveedores");
+        ExportSupplierOptions.Add(allSuppliers);
+        _selectedExportSupplier = allSuppliers;
+
+        var allCategories = new LookupItemDto(Guid.Empty, "Todas las categorías");
+        ExportCategoryOptions.Add(allCategories);
+        _selectedExportCategory = allCategories;
 
         FieldOptions =
         [
@@ -541,6 +656,9 @@ public sealed partial class CatalogImportViewModel : PageViewModelBase
             new(CatalogImportField.MinStock, "Existencias mínimas"),
             new(CatalogImportField.UnitOfMeasure, "Unidad de medida"),
             new(CatalogImportField.Description, "Descripción"),
+            new(CatalogImportField.TaxRate, "IVA (%)"),
+            new(CatalogImportField.WholesaleMinQuantity, "Mayoreo mínimo"),
+            new(CatalogImportField.WholesalePrice, "Precio mayoreo"),
         ];
 
         DuplicateModeOptions =
@@ -565,11 +683,17 @@ public sealed partial class CatalogImportViewModel : PageViewModelBase
 
     public override string ModuleKey => "catalog-import";
 
-    public override string Title => "Importar catálogo";
+    public override string Title => "Importar / Exportar catálogo";
 
-    public override string Subtitle => "Carga productos desde archivos .xlsx o .csv con mapeo flexible de columnas.";
+    public override string Subtitle => "Carga o exporta tu catálogo de productos en formato Excel (.xlsx) o CSV.";
 
     public override string IconData => AppIcons.Upload;
+
+    public IReadOnlyList<CatalogExportFormatOption> ExportFormatOptions { get; }
+
+    public ObservableCollection<LookupItemDto> ExportSupplierOptions { get; } = [];
+
+    public ObservableCollection<LookupItemDto> ExportCategoryOptions { get; } = [];
 
     public IReadOnlyList<CatalogImportFieldOption> FieldOptions { get; }
 
@@ -593,6 +717,14 @@ public sealed partial class CatalogImportViewModel : PageViewModelBase
     public bool HasStepError => !string.IsNullOrWhiteSpace(StepError);
     public bool HasNewLookupsHint => HasNewLookups && !string.IsNullOrWhiteSpace(NewLookupsHint);
     public bool CanImport => !IsBusy && ReadyToImportCount > 0;
+    public bool CanExportCatalog => !IsBusy && ExportMatchingCount > 0;
+    public bool HasNoExportMatches => ExportMatchingCount == 0;
+    public string ExportCountSummaryText => ExportMatchingCount switch
+    {
+        0 => "Ningún producto coincide con el filtro actual",
+        1 => "1 producto listo para exportar",
+        _ => $"{ExportMatchingCount:N0} productos listos para exportar",
+    };
     public bool IsPreviewEmpty => VisiblePreviewRows.Count == 0;
     public bool IsAllFilterActive => ActiveFilterMode == "all";
     public bool IsIssuesFilterActive => ActiveFilterMode == "issues";
@@ -612,11 +744,120 @@ public sealed partial class CatalogImportViewModel : PageViewModelBase
         ClampNegativeStockToZero = true;
         SelectedDuplicateMode = DuplicateModeOptions[0];
         SelectedSortOrder = SortOrderOptions[0];
+
+        _suppressExportCountRefresh = true;
+        try
+        {
+            SelectedExportFormat = ExportFormatOptions[0];
+            SelectedExportSupplier = ExportSupplierOptions.FirstOrDefault();
+            SelectedExportCategory = ExportCategoryOptions.FirstOrDefault();
+            ExportLowStockOnly = false;
+        }
+        finally
+        {
+            _suppressExportCountRefresh = false;
+        }
+
         FinalSummary = null;
         ResetProgress();
         SheetOptions.Clear();
         SampleFileLines.Clear();
         ColumnMappings.Clear();
+        _ = LoadExportLookupsAsync();
+    }
+
+    public async Task LoadExportLookupsAsync()
+    {
+        try
+        {
+            var lookups = await _lookupsHandler.HandleAsync();
+            var previousSupplierId = SelectedExportSupplier?.Id ?? Guid.Empty;
+            var previousCategoryId = SelectedExportCategory?.Id ?? Guid.Empty;
+
+            _suppressExportCountRefresh = true;
+            try
+            {
+                ExportSupplierOptions.Clear();
+                var allSuppliers = new LookupItemDto(Guid.Empty, "Todos los proveedores");
+                ExportSupplierOptions.Add(allSuppliers);
+                foreach (var supplier in lookups.Suppliers)
+                {
+                    ExportSupplierOptions.Add(supplier);
+                }
+
+                SelectedExportSupplier = ExportSupplierOptions.FirstOrDefault(s => s.Id == previousSupplierId) ?? allSuppliers;
+
+                ExportCategoryOptions.Clear();
+                var allCategories = new LookupItemDto(Guid.Empty, "Todas las categorías");
+                ExportCategoryOptions.Add(allCategories);
+                foreach (var category in lookups.Categories)
+                {
+                    ExportCategoryOptions.Add(category);
+                }
+
+                SelectedExportCategory = ExportCategoryOptions.FirstOrDefault(c => c.Id == previousCategoryId) ?? allCategories;
+            }
+            finally
+            {
+                _suppressExportCountRefresh = false;
+            }
+
+            await RefreshExportMatchingCountAsync();
+        }
+        catch (Exception ex) when (ex is DbException or InvalidOperationException or OperationCanceledException)
+        {
+            // Keep default filter options if lookup loading fails
+        }
+    }
+
+    public async Task RefreshExportMatchingCountAsync()
+    {
+        var version = ++_exportCountVersion;
+        try
+        {
+            var supplierId = SelectedExportSupplier is { Id: var sid } && sid != Guid.Empty ? sid : (Guid?)null;
+            var categoryId = SelectedExportCategory is { Id: var cid } && cid != Guid.Empty ? cid : (Guid?)null;
+            var count = await _exportHandler.CountMatchingAsync(new ExportProductsFilter(
+                SupplierId: supplierId,
+                CategoryId: categoryId,
+                LowStockOnly: ExportLowStockOnly));
+
+            if (version == _exportCountVersion)
+            {
+                ExportMatchingCount = count;
+            }
+        }
+        catch (Exception ex) when (ex is DbException or InvalidOperationException or OperationCanceledException)
+        {
+            if (version == _exportCountVersion)
+            {
+                ExportMatchingCount = 0;
+            }
+        }
+    }
+
+    partial void OnSelectedExportSupplierChanged(LookupItemDto? value)
+    {
+        if (!_suppressExportCountRefresh)
+        {
+            _ = RefreshExportMatchingCountAsync();
+        }
+    }
+
+    partial void OnSelectedExportCategoryChanged(LookupItemDto? value)
+    {
+        if (!_suppressExportCountRefresh)
+        {
+            _ = RefreshExportMatchingCountAsync();
+        }
+    }
+
+    partial void OnExportLowStockOnlyChanged(bool value)
+    {
+        if (!_suppressExportCountRefresh)
+        {
+            _ = RefreshExportMatchingCountAsync();
+        }
     }
 
     partial void OnSelectedSheetChanged(SheetSelectionOption? value)
@@ -682,6 +923,99 @@ public sealed partial class CatalogImportViewModel : PageViewModelBase
         }
 
         await LoadFromFilePathAsync(path);
+    }
+
+    [RelayCommand]
+    private async Task DownloadTemplateAsync()
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        StepError = null;
+        var filePath = await _filePicker.PickCatalogExportFileAsync(
+            "plantilla-catalogo-dinarypos",
+            TabularExportFormat.Xlsx);
+        if (string.IsNullOrWhiteSpace(filePath))
+        {
+            return;
+        }
+
+        IsBusy = true;
+        ApplyProgress(new CatalogImportProgress("Generando plantilla...", 0, 0, IsIndeterminate: true));
+        ProgressDetail = Path.GetFileName(filePath);
+        try
+        {
+            var result = await _exportHandler.ExportTemplateAsync(filePath);
+            if (result.IsFailure)
+            {
+                StepError = result.Error.Message;
+                return;
+            }
+
+            _toast.ShowSuccess($"Plantilla descargada · {Path.GetFileName(filePath)}");
+        }
+        finally
+        {
+            ResetProgress();
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ExportCatalogAsync()
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        StepError = null;
+        var format = SelectedExportFormat.Format;
+        var suggestedName = $"catalogo-productos-{DateTime.Now:yyyy-MM-dd}";
+        var filePath = await _filePicker.PickCatalogExportFileAsync(suggestedName, format);
+        if (string.IsNullOrWhiteSpace(filePath))
+        {
+            return;
+        }
+
+        var supplierId = SelectedExportSupplier is { Id: var id } && id != Guid.Empty
+            ? id
+            : (Guid?)null;
+        var categoryId = SelectedExportCategory is { Id: var cid } && cid != Guid.Empty
+            ? cid
+            : (Guid?)null;
+
+        IsBusy = true;
+        ApplyProgress(new CatalogImportProgress("Exportando catálogo...", 0, 0, IsIndeterminate: true));
+        ProgressDetail = Path.GetFileName(filePath);
+        try
+        {
+            var result = await _exportHandler.HandleAsync(new ExportProductsRequest(
+                FilePath: filePath,
+                Format: format,
+                SupplierId: supplierId,
+                LowStockOnly: ExportLowStockOnly,
+                CategoryId: categoryId));
+
+            if (result.IsFailure)
+            {
+                StepError = result.Error.Message;
+                return;
+            }
+
+            var exported = result.Value;
+            var label = exported.ExportedCount == 1
+                ? "1 producto"
+                : $"{exported.ExportedCount:N0} productos";
+            _toast.ShowSuccess($"Catálogo exportado ({label}) · {exported.FileName}");
+        }
+        finally
+        {
+            ResetProgress();
+            IsBusy = false;
+        }
     }
 
     public async Task LoadFromFilePathAsync(string filePath)
@@ -875,7 +1209,10 @@ public sealed partial class CatalogImportViewModel : PageViewModelBase
                         minStockText: GetCell(CatalogImportField.MinStock),
                         unitNameOrSymbol: GetCell(CatalogImportField.UnitOfMeasure),
                         description: GetCell(CatalogImportField.Description),
-                        onEdited: OnPreviewRowEdited);
+                        onEdited: OnPreviewRowEdited,
+                        taxRateText: GetCell(CatalogImportField.TaxRate),
+                        wholesaleMinQtyText: GetCell(CatalogImportField.WholesaleMinQuantity),
+                        wholesalePriceText: GetCell(CatalogImportField.WholesalePrice));
 
                     builtRows.Add(previewRow);
 

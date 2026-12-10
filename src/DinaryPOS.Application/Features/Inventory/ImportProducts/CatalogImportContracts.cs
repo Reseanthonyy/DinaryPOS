@@ -14,6 +14,9 @@ public enum CatalogImportField
     MinStock = 9,
     UnitOfMeasure = 10,
     Description = 11,
+    TaxRate = 12,
+    WholesaleMinQuantity = 13,
+    WholesalePrice = 14,
 }
 
 public enum DuplicateBarcodeMode
@@ -63,11 +66,14 @@ public sealed record ImportProductRowInput(
     string? CategoryName,
     string? LocationReference,
     decimal? PurchasePrice,
-    decimal SalePrice,
-    decimal CurrentStock,
+    decimal? SalePrice,
+    decimal? CurrentStock,
     decimal? MinStock,
     string? UnitNameOrSymbol,
-    string? Description);
+    string? Description,
+    decimal? TaxRate = null,
+    decimal? WholesaleMinQuantity = null,
+    decimal? WholesalePrice = null);
 
 public sealed record ImportProductsBatchRequest(
     DuplicateBarcodeMode Mode,
