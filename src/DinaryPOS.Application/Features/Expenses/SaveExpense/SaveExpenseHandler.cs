@@ -1,4 +1,5 @@
 using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Abstractions.Security;
 using DinaryPOS.Domain.Common;
 using DinaryPOS.Domain.Expenses;
 
@@ -11,23 +12,40 @@ public sealed record SaveExpenseRequest(
     decimal Amount,
     DateOnly ExpenseDate,
     ExpenseFrequency Frequency,
-    string? Notes);
+    string? Notes,
+    Guid? UserId = null,
+    string? UserNameSnapshot = null);
 
 public sealed class SaveExpenseHandler
 {
     private readonly IExpenseRepository _repository;
     private readonly TimeProvider _timeProvider;
+    private readonly ICurrentUserService? _currentUserService;
 
     public SaveExpenseHandler(
         IExpenseRepository repository,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        ICurrentUserService? currentUserService = null)
     {
         _repository = repository;
         _timeProvider = timeProvider;
+        _currentUserService = currentUserService;
     }
 
     public Task<Result<Guid>> HandleAsync(
         SaveExpenseRequest request,
         CancellationToken cancellationToken = default)
-        => _repository.SaveExpenseAsync(request, _timeProvider.GetUtcNow(), cancellationToken);
+    {
+        var effectiveRequest = request;
+        if (effectiveRequest.UserId is null && _currentUserService?.CurrentUser is { } currentUser)
+        {
+            effectiveRequest = effectiveRequest with
+            {
+                UserId = currentUser.Id,
+                UserNameSnapshot = currentUser.FullName,
+            };
+        }
+
+        return _repository.SaveExpenseAsync(effectiveRequest, _timeProvider.GetUtcNow(), cancellationToken);
+    }
 }

@@ -6,7 +6,9 @@ public enum AppThemePreference
     Dark,
 }
 
-public sealed record UserPreferences(AppThemePreference Theme = AppThemePreference.Light);
+public sealed record UserPreferences(
+    AppThemePreference Theme = AppThemePreference.Light,
+    Guid? RememberedUserId = null);
 
 public interface IUserPreferencesStorage
 {

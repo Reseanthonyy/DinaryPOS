@@ -3,7 +3,6 @@ using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Features.Dashboard.GetDashboardSummary;
 using DinaryPOS.Domain.Purchases;
 using DinaryPOS.Domain.Sales;
-using DinaryPOS.Domain.Shrinkage;
 using Microsoft.EntityFrameworkCore;
 
 namespace DinaryPOS.Infrastructure.Persistence.Repositories;
@@ -187,16 +186,6 @@ internal sealed class DashboardRepository : IDashboardRepository
         var expensesTotal = SalePricingCalculator.RoundCurrency(rawExpenses.Sum());
         var expensesCount = rawExpenses.Count;
 
-        var rawShrinkages = await db.Shrinkages
-            .AsNoTracking()
-            .Where(s => s.Status == ShrinkageStatus.Completed &&
-                (s.CompletedAtUtc ?? s.UpdatedAtUtc) >= fromUtc &&
-                (s.CompletedAtUtc ?? s.UpdatedAtUtc) < toUtc)
-            .Select(s => s.TotalCostLoss)
-            .ToListAsync(cancellationToken);
-
-        var shrinkageCostLossTotal = SalePricingCalculator.RoundCurrency(rawShrinkages.Sum());
-
         var activeProducts = await db.Products
             .AsNoTracking()
             .Where(p => p.IsActive)
@@ -301,7 +290,6 @@ internal sealed class DashboardRepository : IDashboardRepository
             ItemsWithoutCostCount: itemsWithoutCostCount,
             ExpensesTotal: expensesTotal,
             ExpensesCount: expensesCount,
-            ShrinkageCostLossTotal: shrinkageCostLossTotal,
             InventoryValueAtCost: inventoryValueAtCost,
             ActiveProductsCount: activeProducts.Count,
             LowStockTotalCount: lowStockCandidates.Count,

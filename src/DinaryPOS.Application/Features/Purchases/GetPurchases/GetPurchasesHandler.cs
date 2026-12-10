@@ -17,7 +17,8 @@ public sealed record PurchaseSummaryDto(
     bool AveragePurchasePrice,
     int ItemsCount,
     decimal TotalUnitsReceived,
-    decimal Total);
+    decimal Total,
+    string? UserName = null);
 
 public sealed record PurchaseDetailItemDto(
     Guid Id,
@@ -51,7 +52,8 @@ public sealed record PurchaseDetailDto(
     string? Notes,
     bool AveragePurchasePrice,
     decimal Total,
-    IReadOnlyList<PurchaseDetailItemDto> Items);
+    IReadOnlyList<PurchaseDetailItemDto> Items,
+    string? UserName = null);
 
 public sealed class GetPurchasesHandler
 {

@@ -274,7 +274,9 @@ internal sealed class SaleRepository : ISaleRepository
             customerId: request.CustomerId,
             customerNameSnapshot: customerNameSnapshot,
             notes: request.Notes,
-            isExactCashPayment: request.IsQuickPayExact);
+            isExactCashPayment: request.IsQuickPayExact,
+            userId: request.UserId,
+            userNameSnapshot: request.UserNameSnapshot);
 
         if (saleResult.IsFailure)
         {
@@ -322,6 +324,12 @@ internal sealed class SaleRepository : ISaleRepository
             query = query.Where(s => s.SoldAtUtc <= toUtc);
         }
 
+        if (filter.UserId.HasValue)
+        {
+            var userId = filter.UserId.Value;
+            query = query.Where(s => s.UserId == userId);
+        }
+
         var rows = await query
             .OrderBy(s => s.SoldAtUtc)
             .ThenBy(s => s.Folio)
@@ -341,7 +349,9 @@ internal sealed class SaleRepository : ISaleRepository
                 s.TotalProfit,
                 s.Items.Count,
                 s.Items.Count(i => !i.IsReturned && (i.PurchasePriceSnapshot == null || i.PurchasePriceSnapshot <= 0m)),
-                s.Notes))
+                s.Notes,
+                s.UserNameSnapshot,
+                s.UserId))
             .ToListAsync(cancellationToken);
 
         if (!string.IsNullOrWhiteSpace(filter.SearchText))
@@ -351,6 +361,7 @@ internal sealed class SaleRepository : ISaleRepository
                 SearchTextHelper.Matches(r.FolioDisplay, term) ||
                 SearchTextHelper.Matches(r.Folio.ToString(CultureInfo.InvariantCulture), term) ||
                 SearchTextHelper.Matches(r.CustomerName, term) ||
+                SearchTextHelper.Matches(r.UserName, term) ||
                 SearchTextHelper.Matches(r.Notes, term))
                 .ToList();
         }
@@ -423,7 +434,8 @@ internal sealed class SaleRepository : ISaleRepository
             sale.RefundedAmount,
             sale.TotalProfit,
             sale.Notes,
-            items);
+            items,
+            sale.UserNameSnapshot);
     }
 
     public async Task<Result> CancelSaleAsync(

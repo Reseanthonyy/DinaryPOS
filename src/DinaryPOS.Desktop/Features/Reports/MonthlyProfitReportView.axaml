@@ -1,0 +1,331 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:DinaryPOS.Desktop.Common"
+             xmlns:controls="using:DinaryPOS.Desktop.Controls"
+             xmlns:vm="using:DinaryPOS.Desktop.Features.Reports"
+             x:Class="DinaryPOS.Desktop.Features.Reports.MonthlyProfitReportView"
+             x:DataType="vm:MonthlyProfitReportViewModel">
+
+  <Grid>
+    <DockPanel Margin="24,18" LastChildFill="True">
+
+      <!-- Compact Summary Strip -->
+      <WrapPanel DockPanel.Dock="Top"
+                 Orientation="Horizontal"
+                 Margin="0,0,0,12">
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,4">
+          <TextBlock Text="Meses:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
+          <TextBlock Classes="numeric" Text="{Binding MonthsCount}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,4">
+          <TextBlock Text="Ingresos:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
+          <TextBlock Classes="numeric" Text="{Binding TotalRevenueText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentForegroundBrush}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,4">
+          <TextBlock Text="Costo vendido:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
+          <TextBlock Classes="numeric" Text="{Binding TotalCostText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,4">
+          <TextBlock Text="Gastos:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
+          <TextBlock Classes="numeric" Text="{Binding TotalExpensesText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+        </StackPanel>
+        <StackPanel IsVisible="{Binding HasTaxSummary}" Orientation="Horizontal" Spacing="6" Margin="0,0,18,4">
+          <TextBlock Text="IVA:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
+          <TextBlock Classes="numeric" Text="{Binding TotalTaxText}" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,4">
+          <TextBlock Text="Ganancia neta:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
+          <Panel>
+            <TextBlock Classes="numeric" IsVisible="{Binding !IsTotalNetProfitNegative}" Text="{Binding TotalNetProfitText}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource StatusOkForegroundBrush}" />
+            <TextBlock Classes="numeric" IsVisible="{Binding IsTotalNetProfitNegative}" Text="{Binding TotalNetProfitText}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource DangerTextBrush}" />
+          </Panel>
+          <TextBlock IsVisible="{Binding HasItemsWithoutCost}"
+                     Text="{Binding ItemsWithoutCostNote}"
+                     FontSize="11.5"
+                     Foreground="{DynamicResource TextMutedBrush}"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+      </WrapPanel>
+
+      <!-- Monthly Profit Table Card -->
+      <Border Classes="card" ClipToBounds="True">
+        <Grid>
+          <DockPanel LastChildFill="True" IsVisible="{Binding HasRows}">
+            <!-- Reusable Pagination Footer -->
+            <controls:PaginationBar DockPanel.Dock="Bottom"
+                                    DataContext="{Binding Pagination}" />
+
+            <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollBarVisibility="Disabled">
+              <DockPanel LastChildFill="True" MinWidth="860">
+                <!-- Header -->
+                <Border DockPanel.Dock="Top"
+                        Background="{DynamicResource SurfaceMutedBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        BorderThickness="0,0,0,1"
+                        Padding="14,10">
+                  <Grid ColumnDefinitions="54,140,1*,1*,1.2*,0.85*,1.05*">
+                    <TextBlock Grid.Column="0" Classes="table-header" Text="#" />
+                    <TextBlock Grid.Column="1" Classes="table-header" Text="Mes" />
+                    <TextBlock Grid.Column="2" Classes="table-header" Text="Ingresos" TextAlignment="Right" Margin="0,0,12,0" />
+                    <TextBlock Grid.Column="3" Classes="table-header" Text="Costo de lo vendido" TextAlignment="Right" Margin="0,0,12,0" />
+                    <TextBlock Grid.Column="4" Classes="table-header" Text="Gastos" TextAlignment="Right" Margin="0,0,12,0" />
+                    <TextBlock Grid.Column="5" Classes="table-header" Text="IVA" TextAlignment="Right" Margin="0,0,12,0" />
+                    <TextBlock Grid.Column="6" Classes="table-header" Text="Ganancia neta" TextAlignment="Right" />
+                  </Grid>
+                </Border>
+
+                <!-- Rows -->
+                <ScrollViewer IsVisible="{Binding HasRows}"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                  <ItemsControl ItemsSource="{Binding VisibleRows}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:MonthlyProfitRowViewModel">
+                        <Border Classes="table-row" Padding="14,10">
+                          <Grid ColumnDefinitions="54,140,1*,1*,1.2*,0.85*,1.05*">
+                            <TextBlock Grid.Column="0"
+                                       Classes="numeric"
+                                       Text="{Binding RowNumber}"
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       VerticalAlignment="Center" />
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                              <TextBlock Classes="numeric"
+                                         Text="{Binding YearMonthLabel}"
+                                         FontSize="13"
+                                         FontWeight="SemiBold"
+                                         Foreground="{DynamicResource AccentForegroundBrush}" />
+                              <TextBlock IsVisible="{Binding HasItemsWithoutCost}"
+                                         Text="{Binding ItemsWithoutCostBadge}"
+                                         FontSize="11"
+                                         Foreground="{DynamicResource TextMutedBrush}" />
+                            </StackPanel>
+
+                            <TextBlock Grid.Column="2"
+                                       Classes="numeric"
+                                       Text="{Binding RevenueText}"
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       TextAlignment="Right"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,12,0" />
+
+                            <TextBlock Grid.Column="3"
+                                       Classes="numeric"
+                                       Text="{Binding CostText}"
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       TextAlignment="Right"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,12,0" />
+
+                            <StackPanel Grid.Column="4"
+                                        Orientation="Horizontal"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center"
+                                        Spacing="6"
+                                        Margin="0,0,12,0">
+                              <TextBlock Classes="numeric"
+                                         Text="{Binding ExpensesText}"
+                                         FontSize="12.5"
+                                         Foreground="{DynamicResource TextSecondaryBrush}"
+                                         VerticalAlignment="Center" />
+                              <Button Classes="icon-btn"
+                                      Width="26"
+                                      Height="26"
+                                      Command="{Binding ViewExpensesCommand}"
+                                      ToolTip.Tip="Ver desglose de gastos del mes">
+                                <PathIcon Data="{Binding Source={x:Static common:AppIcons.Eye}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                          Width="14"
+                                          Height="14" />
+                              </Button>
+                            </StackPanel>
+
+                            <TextBlock Grid.Column="5"
+                                       Classes="numeric"
+                                       Text="{Binding TaxText}"
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       TextAlignment="Right"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,12,0" />
+
+                            <Panel Grid.Column="6" VerticalAlignment="Center">
+                              <TextBlock Classes="numeric"
+                                         IsVisible="{Binding !IsNetProfitNegative}"
+                                         Text="{Binding NetProfitText}"
+                                         FontSize="13"
+                                         FontWeight="SemiBold"
+                                         Foreground="{DynamicResource StatusOkForegroundBrush}"
+                                         TextAlignment="Right" />
+                              <TextBlock Classes="numeric"
+                                         IsVisible="{Binding IsNetProfitNegative}"
+                                         Text="{Binding NetProfitText}"
+                                         FontSize="13"
+                                         FontWeight="SemiBold"
+                                         Foreground="{DynamicResource DangerTextBrush}"
+                                         TextAlignment="Right" />
+                            </Panel>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </DockPanel>
+            </ScrollViewer>
+          </DockPanel>
+
+          <!-- Empty State -->
+          <Grid IsVisible="{Binding IsEmpty}" Margin="32,56,32,32">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+              <TextBlock Text="Aún no hay movimientos mensuales para mostrar"
+                         FontSize="15"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextPrimaryBrush}"
+                         HorizontalAlignment="Center" />
+              <TextBlock Text="Cuando registres ventas o gastos operativos, aquí verás tu utilidad mes a mes."
+                         FontSize="12.5"
+                         Foreground="{DynamicResource TextMutedBrush}"
+                         HorizontalAlignment="Center" />
+            </StackPanel>
+          </Grid>
+        </Grid>
+      </Border>
+    </DockPanel>
+
+    <!-- Monthly Expense Breakdown Modal (Eye Button) -->
+    <Grid IsVisible="{Binding IsExpenseDetailOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Classes="card"
+              Width="760"
+              MaxHeight="600"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <DockPanel LastChildFill="True">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+            <StackPanel Grid.Column="0" Spacing="2">
+              <TextBlock Text="{Binding ExpenseDetailTitle}"
+                         FontSize="16.5"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextPrimaryBrush}" />
+              <TextBlock Text="{Binding ExpenseDetailCountText}"
+                         FontSize="12"
+                         Foreground="{DynamicResource TextMutedBrush}" />
+            </StackPanel>
+            <Button Grid.Column="1"
+                    Classes="icon-btn"
+                    Command="{Binding CloseExpenseDetailCommand}"
+                    ToolTip.Tip="Cerrar">
+              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="12"
+                        Height="12" />
+            </Button>
+          </Grid>
+
+          <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,14,0,0">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Text="Total de gastos del mes:"
+                         FontSize="13"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextSecondaryBrush}" />
+              <TextBlock Classes="numeric"
+                         Text="{Binding ExpenseDetailTotalText}"
+                         FontSize="16"
+                         FontWeight="Bold"
+                         Foreground="{DynamicResource AccentForegroundBrush}" />
+            </StackPanel>
+            <Button Grid.Column="1"
+                    Classes="secondary"
+                    Content="Cerrar"
+                    Command="{Binding CloseExpenseDetailCommand}" />
+          </Grid>
+
+          <Border Classes="card" ClipToBounds="True">
+            <DockPanel LastChildFill="True">
+              <Border DockPanel.Dock="Top"
+                      Background="{DynamicResource SurfaceMutedBrush}"
+                      BorderBrush="{DynamicResource BorderSubtleBrush}"
+                      BorderThickness="0,0,0,1"
+                      Padding="12,8">
+                <Grid ColumnDefinitions="96,135,*,125,105">
+                  <TextBlock Grid.Column="0" Classes="table-header" Text="Fecha" />
+                  <TextBlock Grid.Column="1" Classes="table-header" Text="Categoría" />
+                  <TextBlock Grid.Column="2" Classes="table-header" Text="Concepto" />
+                  <TextBlock Grid.Column="3" Classes="table-header" Text="Usuario" />
+                  <TextBlock Grid.Column="4" Classes="table-header" Text="Importe" TextAlignment="Right" />
+                </Grid>
+              </Border>
+
+              <Grid>
+                <Grid IsVisible="{Binding IsExpenseDetailEmpty}" Margin="24,40">
+                  <TextBlock Text="No hay gastos registrados en este mes."
+                             FontSize="13"
+                             Foreground="{DynamicResource TextMutedBrush}"
+                             HorizontalAlignment="Center"
+                             VerticalAlignment="Center" />
+                </Grid>
+
+                <ScrollViewer IsVisible="{Binding HasExpenseDetails}" VerticalScrollBarVisibility="Auto">
+                  <ItemsControl ItemsSource="{Binding ExpenseDetails}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:MonthlyExpenseDetailItemViewModel">
+                        <Border Classes="table-row" Padding="12,9">
+                          <Grid ColumnDefinitions="96,135,*,125,105">
+                            <TextBlock Grid.Column="0"
+                                       Classes="numeric"
+                                       Text="{Binding DateDisplay}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding CategoryName}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       Margin="0,0,8,0" />
+                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0" Spacing="1">
+                              <TextBlock Text="{Binding Concept}"
+                                         FontSize="12.5"
+                                         FontWeight="Medium"
+                                         Foreground="{DynamicResource TextPrimaryBrush}"
+                                         TextTrimming="CharacterEllipsis" />
+                              <TextBlock IsVisible="{Binding HasNotes}"
+                                         Text="{Binding Notes}"
+                                         FontSize="11"
+                                         Foreground="{DynamicResource TextMutedBrush}"
+                                         TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="3"
+                                       Text="{Binding UserDisplay}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       Margin="0,0,8,0" />
+                            <TextBlock Grid.Column="4"
+                                       Classes="numeric"
+                                       Text="{Binding AmountText}"
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       TextAlignment="Right"
+                                       VerticalAlignment="Center" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </Grid>
+            </DockPanel>
+          </Border>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

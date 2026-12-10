@@ -1,4 +1,5 @@
 using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Abstractions.Security;
 using DinaryPOS.Domain.Common;
 using DinaryPOS.Domain.Sales;
 
@@ -17,7 +18,9 @@ public sealed record CompleteSaleRequest(
     decimal TransferAmount,
     Guid? CustomerId = null,
     string? Notes = null,
-    bool IsQuickPayExact = false);
+    bool IsQuickPayExact = false,
+    Guid? UserId = null,
+    string? UserNameSnapshot = null);
 
 public sealed record CompletedSaleDto(
     Guid SaleId,
@@ -31,13 +34,16 @@ public sealed class CompleteSaleHandler
 {
     private readonly ISaleRepository _saleRepository;
     private readonly TimeProvider _timeProvider;
+    private readonly ICurrentUserService? _currentUserService;
 
     public CompleteSaleHandler(
         ISaleRepository saleRepository,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        ICurrentUserService? currentUserService = null)
     {
         _saleRepository = saleRepository;
         _timeProvider = timeProvider;
+        _currentUserService = currentUserService;
     }
 
     public Task<Result<CompletedSaleDto>> HandleAsync(
@@ -50,6 +56,16 @@ public sealed class CompleteSaleHandler
                 DomainError.Validation("Sale.EmptyItems", "Agrega al menos un producto antes de cobrar.")));
         }
 
-        return _saleRepository.CompleteSaleAsync(request, _timeProvider.GetUtcNow(), cancellationToken);
+        var effectiveRequest = request;
+        if (effectiveRequest.UserId is null && _currentUserService?.CurrentUser is { } currentUser)
+        {
+            effectiveRequest = effectiveRequest with
+            {
+                UserId = currentUser.Id,
+                UserNameSnapshot = currentUser.FullName,
+            };
+        }
+
+        return _saleRepository.CompleteSaleAsync(effectiveRequest, _timeProvider.GetUtcNow(), cancellationToken);
     }
 }

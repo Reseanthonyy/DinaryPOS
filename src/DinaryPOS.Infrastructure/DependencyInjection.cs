@@ -1,11 +1,13 @@
 using DinaryPOS.Application.Abstractions.Export;
 using DinaryPOS.Application.Abstractions.Import;
 using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Abstractions.Security;
 using DinaryPOS.Application.Abstractions.Storage;
 using DinaryPOS.Infrastructure.Export;
 using DinaryPOS.Infrastructure.Import;
 using DinaryPOS.Infrastructure.Persistence;
 using DinaryPOS.Infrastructure.Persistence.Repositories;
+using DinaryPOS.Infrastructure.Security;
 using DinaryPOS.Infrastructure.Storage;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -34,6 +36,8 @@ public static class DependencyInjection
         services.AddSingleton<IDatabaseInitializer, DatabaseInitializer>();
         services.AddSingleton<IProductImageStorage>(_ => new LocalProductImageStorage(dataDirectory));
         services.AddSingleton<IUserPreferencesStorage>(_ => new LocalUserPreferencesStorage(dataDirectory));
+        services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
+        services.AddTransient<IUserRepository, UserRepository>();
         services.AddTransient<IInventoryRepository, InventoryRepository>();
         services.AddTransient<ICategoryRepository, CategoryRepository>();
         services.AddTransient<ISupplierRepository, SupplierRepository>();
@@ -42,9 +46,9 @@ public static class DependencyInjection
         services.AddTransient<ICustomerRepository, CustomerRepository>();
         services.AddTransient<IPurchaseRepository, PurchaseRepository>();
         services.AddTransient<IExpenseRepository, ExpenseRepository>();
-        services.AddTransient<IShrinkageRepository, ShrinkageRepository>();
         services.AddTransient<ICatalogImportRepository, CatalogImportRepository>();
         services.AddTransient<IDashboardRepository, DashboardRepository>();
+        services.AddTransient<IMonthlyProfitRepository, MonthlyProfitRepository>();
         services.AddSingleton<ITabularFileReader, TabularFileReader>();
         services.AddSingleton<ITabularFileWriter, TabularFileWriter>();
 

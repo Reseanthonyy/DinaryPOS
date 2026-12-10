@@ -193,19 +193,20 @@
         <Grid>
           <ScrollViewer HorizontalScrollBarVisibility="Auto"
                         VerticalScrollBarVisibility="Disabled">
-            <DockPanel LastChildFill="True" MinWidth="780">
+            <DockPanel LastChildFill="True" MinWidth="870">
               <Border DockPanel.Dock="Top"
                       Background="{DynamicResource SurfaceMutedBrush}"
                       BorderBrush="{DynamicResource BorderSubtleBrush}"
                       BorderThickness="0,0,0,1"
                       Padding="14,10">
-                <Grid ColumnDefinitions="100,2*,150,135,110,118">
+                <Grid ColumnDefinitions="96,1.8*,135,125,120,105,114">
                   <TextBlock Grid.Column="0" Classes="table-header" Text="Fecha" />
                   <TextBlock Grid.Column="1" Classes="table-header" Text="Concepto" />
                   <TextBlock Grid.Column="2" Classes="table-header" Text="Categoría" />
-                  <TextBlock Grid.Column="3" Classes="table-header" Text="Clasificación" />
-                  <TextBlock Grid.Column="4" Classes="table-header" Text="Monto" TextAlignment="Right" Margin="0,0,10,0" />
-                  <TextBlock Grid.Column="5" Classes="table-header" Text="Acciones" TextAlignment="Right" />
+                  <TextBlock Grid.Column="3" Classes="table-header" Text="Usuario" />
+                  <TextBlock Grid.Column="4" Classes="table-header" Text="Clasificación" />
+                  <TextBlock Grid.Column="5" Classes="table-header" Text="Monto" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="6" Classes="table-header" Text="Acciones" TextAlignment="Right" />
                 </Grid>
               </Border>
 
@@ -216,7 +217,7 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:ExpenseRowViewModel">
                       <Border Classes="table-row" Padding="14,10">
-                        <Grid ColumnDefinitions="100,2*,150,135,110,118">
+                        <Grid ColumnDefinitions="96,1.8*,135,125,120,105,114">
                           <TextBlock Grid.Column="0"
                                      Classes="numeric"
                                      Text="{Binding DateDisplay}"
@@ -245,7 +246,15 @@
                                      TextTrimming="CharacterEllipsis"
                                      Margin="0,0,8,0" />
 
-                          <Border Grid.Column="3"
+                          <TextBlock Grid.Column="3"
+                                     Text="{Binding UserDisplay}"
+                                     FontSize="12.5"
+                                     Foreground="{DynamicResource TextSecondaryBrush}"
+                                     VerticalAlignment="Center"
+                                     TextTrimming="CharacterEllipsis"
+                                     Margin="0,0,8,0" />
+
+                          <Border Grid.Column="4"
                                   HorizontalAlignment="Left"
                                   VerticalAlignment="Center"
                                   CornerRadius="4"
@@ -257,7 +266,7 @@
                                        Foreground="{DynamicResource TagForegroundBrush}" />
                           </Border>
 
-                          <TextBlock Grid.Column="4"
+                          <TextBlock Grid.Column="5"
                                      Classes="numeric"
                                      Text="{Binding AmountText}"
                                      FontSize="13"
@@ -267,7 +276,7 @@
                                      VerticalAlignment="Center"
                                      Margin="0,0,10,0" />
 
-                          <StackPanel Grid.Column="5"
+                          <StackPanel Grid.Column="6"
                                       Orientation="Horizontal"
                                       HorizontalAlignment="Right"
                                       Spacing="4"

@@ -60,11 +60,20 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserNameSnapshot")
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ExpenseCategoryId");
 
                     b.HasIndex("ExpenseDate");
+
+                    b.HasIndex("UserId");
 
                     b.HasIndex("RecurringExpenseId", "RecurringPeriodDate")
                         .IsUnique();
@@ -461,6 +470,13 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserNameSnapshot")
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CompletedAtUtc");
@@ -469,6 +485,8 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("SupplierId");
+
+                    b.HasIndex("UserId");
 
                     b.HasIndex("Status", "UpdatedAtUtc");
 
@@ -656,6 +674,13 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserNameSnapshot")
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CustomerId");
@@ -664,6 +689,8 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("SoldAtUtc");
+
+                    b.HasIndex("UserId");
 
                     b.ToTable("Sales", (string)null);
                 });
@@ -756,116 +783,61 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                     b.ToTable("SaleItems", (string)null);
                 });
 
-            modelBuilder.Entity("DinaryPOS.Domain.Shrinkage.Shrinkage", b =>
+            modelBuilder.Entity("DinaryPOS.Domain.Users.User", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime?>("CompletedAtUtc")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("TEXT");
 
-                    b.Property<long>("Folio")
+                    b.Property<string>("Email")
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("Status")
+                    b.Property<DateTime?>("LastLoginAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NormalizedUsername")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Role")
                         .HasColumnType("INTEGER");
-
-                    b.Property<decimal>("TotalCostLoss")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("TEXT");
-
-                    b.Property<decimal>("TotalSaleValueLoss")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("TEXT");
-
-                    b.Property<decimal>("TotalUnits")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("TEXT");
 
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("CompletedAtUtc");
+                    b.HasIndex("FullName");
 
-                    b.HasIndex("Folio")
+                    b.HasIndex("NormalizedUsername")
                         .IsUnique();
 
-                    b.HasIndex("Status", "UpdatedAtUtc");
+                    b.HasIndex("Role", "IsActive");
 
-                    b.ToTable("Shrinkages", (string)null);
-                });
-
-            modelBuilder.Entity("DinaryPOS.Domain.Shrinkage.ShrinkageItem", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<decimal?>("ActualStockDeducted")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("BarcodeSnapshot")
-                        .HasMaxLength(80)
-                        .HasColumnType("TEXT");
-
-                    b.Property<decimal?>("PreviousStockSnapshot")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("ProductId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("ProductName")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
-
-                    b.Property<decimal>("Quantity")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("ShrinkageId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("SupplierNameSnapshot")
-                        .HasMaxLength(150)
-                        .HasColumnType("TEXT");
-
-                    b.Property<decimal>("TotalCostLoss")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("TEXT");
-
-                    b.Property<decimal>("TotalSaleValueLoss")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("TEXT");
-
-                    b.Property<decimal>("UnitCostSnapshot")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("TEXT");
-
-                    b.Property<decimal>("UnitSalePriceSnapshot")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("UnitSymbol")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ProductId");
-
-                    b.HasIndex("ShrinkageId");
-
-                    b.ToTable("ShrinkageItems", (string)null);
+                    b.ToTable("Users", (string)null);
                 });
 
             modelBuilder.Entity("DinaryPOS.Domain.Expenses.Expense", b =>
@@ -878,6 +850,11 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                     b.HasOne("DinaryPOS.Domain.Expenses.RecurringExpense", null)
                         .WithMany()
                         .HasForeignKey("RecurringExpenseId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("DinaryPOS.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 
@@ -933,6 +910,14 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                     b.Navigation("SalesGroup");
                 });
 
+            modelBuilder.Entity("DinaryPOS.Domain.Purchases.Purchase", b =>
+                {
+                    b.HasOne("DinaryPOS.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("DinaryPOS.Domain.Purchases.PurchaseItem", b =>
                 {
                     b.HasOne("DinaryPOS.Domain.Purchases.Purchase", null)
@@ -942,20 +927,19 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("DinaryPOS.Domain.Sales.Sale", b =>
+                {
+                    b.HasOne("DinaryPOS.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("DinaryPOS.Domain.Sales.SaleItem", b =>
                 {
                     b.HasOne("DinaryPOS.Domain.Sales.Sale", null)
                         .WithMany("Items")
                         .HasForeignKey("SaleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("DinaryPOS.Domain.Shrinkage.ShrinkageItem", b =>
-                {
-                    b.HasOne("DinaryPOS.Domain.Shrinkage.Shrinkage", null)
-                        .WithMany("Items")
-                        .HasForeignKey("ShrinkageId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -976,11 +960,6 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("DinaryPOS.Domain.Sales.Sale", b =>
-                {
-                    b.Navigation("Items");
-                });
-
-            modelBuilder.Entity("DinaryPOS.Domain.Shrinkage.Shrinkage", b =>
                 {
                     b.Navigation("Items");
                 });

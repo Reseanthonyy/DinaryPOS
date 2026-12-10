@@ -47,7 +47,6 @@ public sealed record DashboardSummaryDto(
     int ItemsWithoutCostCount,
     decimal ExpensesTotal,
     int ExpensesCount,
-    decimal ShrinkageCostLossTotal,
     decimal InventoryValueAtCost,
     int ActiveProductsCount,
     int LowStockTotalCount,

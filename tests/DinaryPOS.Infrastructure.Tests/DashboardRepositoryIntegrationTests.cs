@@ -7,7 +7,6 @@ using DinaryPOS.Application.Features.Purchases.SavePurchase;
 using DinaryPOS.Application.Features.Reports.CancelSale;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
-using DinaryPOS.Application.Features.Shrinkage.SaveShrinkage;
 using DinaryPOS.Domain.Expenses;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -100,7 +99,6 @@ public sealed class DashboardRepositoryIntegrationTests : IAsyncLifetime
         var completeSale = _services.GetRequiredService<CompleteSaleHandler>();
         var cancelSale = _services.GetRequiredService<CancelSaleHandler>();
         var saveExpense = _services.GetRequiredService<SaveExpenseHandler>();
-        var saveShrinkage = _services.GetRequiredService<SaveShrinkageHandler>();
         var dashboard = _services.GetRequiredService<GetDashboardSummaryHandler>();
 
         var prodA = await CreateProductAsync("Leche 1L", stock: 10m, minStock: 3m, purchasePrice: 10m, salePrice: 20m);
@@ -132,7 +130,7 @@ public sealed class DashboardRepositoryIntegrationTests : IAsyncLifetime
         Assert.True(cancelledRes.IsSuccess);
         Assert.True((await cancelSale.CancelTicketAsync(cancelledRes.Value.SaleId)).IsSuccess);
 
-        // Today expense ($120) and shrinkage (1*A => $10 cost loss)
+        // Today expense ($120)
         Assert.True((await saveExpense.HandleAsync(new SaveExpenseRequest(
             Id: null,
             Concept: "Luz",
@@ -142,13 +140,8 @@ public sealed class DashboardRepositoryIntegrationTests : IAsyncLifetime
             Frequency: ExpenseFrequency.OneTime,
             Notes: null))).IsSuccess);
 
-        Assert.True((await saveShrinkage.HandleAsync(new SaveShrinkageRequest(
-            ShrinkageId: null,
-            CompleteNow: true,
-            Items: [new(prodA, 1m)]))).IsSuccess);
-
-        // Final stocks: A = 10 - 5 - 2 - 1 + 1 - 1 = 2 (low stock vs min 3); Negativo = -2 (ignored in value)
-        // InventoryValueAtCost = 2 * $10 = $20.00
+        // Final stocks: A = 10 - 5 - 2 - 1 + 1 = 3 (low stock vs min 3); Negativo = -2 (ignored in value)
+        // InventoryValueAtCost = 3 * $10 = $30.00
         var summary = await dashboard.HandleAsync(DashboardPeriod.Today);
 
         Assert.Equal(70m, summary.SalesTotal);
@@ -161,8 +154,7 @@ public sealed class DashboardRepositoryIntegrationTests : IAsyncLifetime
         Assert.Equal(1, summary.ItemsWithoutCostCount);
         Assert.Equal(120m, summary.ExpensesTotal);
         Assert.Equal(1, summary.ExpensesCount);
-        Assert.Equal(10m, summary.ShrinkageCostLossTotal);
-        Assert.Equal(20m, summary.InventoryValueAtCost);
+        Assert.Equal(30m, summary.InventoryValueAtCost);
         Assert.Equal(3, summary.ActiveProductsCount);
     }
 

@@ -1,4 +1,5 @@
 using DinaryPOS.Domain.Sales;
+using DinaryPOS.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -33,9 +34,16 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
         builder.Property(s => s.TotalProfit).HasPrecision(18, 2);
 
         builder.Property(s => s.CustomerNameSnapshot).HasMaxLength(150);
+        builder.Property(s => s.UserNameSnapshot).HasMaxLength(150);
         builder.Property(s => s.Notes).HasMaxLength(500);
 
         builder.HasIndex(s => s.CustomerId);
+        builder.HasIndex(s => s.UserId);
+
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(s => s.UserId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasMany(s => s.Items)
             .WithOne()

@@ -1,4 +1,5 @@
 using DinaryPOS.Domain.Expenses;
+using DinaryPOS.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -21,6 +22,9 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
         builder.Property(e => e.Notes)
             .HasMaxLength(500);
 
+        builder.Property(e => e.UserNameSnapshot)
+            .HasMaxLength(150);
+
         builder.Property(e => e.CreatedAtUtc)
             .HasConversion(
                 v => v.UtcDateTime,
@@ -33,6 +37,7 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
 
         builder.HasIndex(e => e.ExpenseDate);
         builder.HasIndex(e => e.ExpenseCategoryId);
+        builder.HasIndex(e => e.UserId);
         builder.HasIndex(e => new { e.RecurringExpenseId, e.RecurringPeriodDate })
             .IsUnique();
 
@@ -44,6 +49,11 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
         builder.HasOne<RecurringExpense>()
             .WithMany()
             .HasForeignKey(e => e.RecurringExpenseId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }

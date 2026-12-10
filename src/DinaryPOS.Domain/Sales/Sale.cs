@@ -47,6 +47,10 @@ public sealed class Sale : Entity
 
     public string? CustomerNameSnapshot { get; private set; }
 
+    public Guid? UserId { get; private set; }
+
+    public string? UserNameSnapshot { get; private set; }
+
     public string? Notes { get; private set; }
 
     public IReadOnlyCollection<SaleItem> Items => _items.AsReadOnly();
@@ -63,7 +67,9 @@ public sealed class Sale : Entity
         Guid? customerId = null,
         string? customerNameSnapshot = null,
         string? notes = null,
-        bool isExactCashPayment = false)
+        bool isExactCashPayment = false,
+        Guid? userId = null,
+        string? userNameSnapshot = null)
     {
         if (folio <= 0)
         {
@@ -97,6 +103,8 @@ public sealed class Sale : Entity
             Status = SaleStatus.Completed,
             CustomerId = customerId,
             CustomerNameSnapshot = string.IsNullOrWhiteSpace(customerNameSnapshot) ? null : customerNameSnapshot.Trim(),
+            UserId = userId,
+            UserNameSnapshot = string.IsNullOrWhiteSpace(userNameSnapshot) ? null : userNameSnapshot.Trim(),
             Notes = cleanNotes,
         };
 

@@ -130,6 +130,10 @@ public sealed class CompletedPurchaseRowViewModel
         ? "Sin proveedor"
         : Dto.SupplierName;
 
+    public string UserDisplay => string.IsNullOrWhiteSpace(Dto.UserName)
+        ? "—"
+        : Dto.UserName;
+
     public string ItemsDisplay => Dto.ItemsCount == 1
         ? $"1 prod. ({Dto.TotalUnitsReceived.ToString("0.####", CultureInfo.InvariantCulture)} u.)"
         : $"{Dto.ItemsCount} prod. ({Dto.TotalUnitsReceived.ToString("0.####", CultureInfo.InvariantCulture)} u.)";
@@ -160,6 +164,10 @@ public sealed class PurchaseDetailModalViewModel
     public string SupplierDisplay => string.IsNullOrWhiteSpace(Dto.SupplierName)
         ? "Sin proveedor"
         : Dto.SupplierName;
+
+    public string UserDisplay => string.IsNullOrWhiteSpace(Dto.UserName)
+        ? "—"
+        : Dto.UserName;
 
     public bool HasNotes => !string.IsNullOrWhiteSpace(Dto.Notes);
 

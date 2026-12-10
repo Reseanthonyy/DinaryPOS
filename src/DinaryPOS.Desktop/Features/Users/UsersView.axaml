@@ -1,0 +1,380 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:DinaryPOS.Desktop.Common"
+             xmlns:vm="using:DinaryPOS.Desktop.Features.Users"
+             x:Class="DinaryPOS.Desktop.Features.Users.UsersView"
+             x:DataType="vm:UsersViewModel">
+
+  <Grid>
+    <!-- Main Users Workspace -->
+    <DockPanel Margin="24,18" LastChildFill="True">
+
+      <!-- Toolbar: Search, Status Filter Chips, Count & Primary CTA -->
+      <Grid DockPanel.Dock="Top"
+            ColumnDefinitions="*,Auto,Auto,Auto"
+            Margin="0,0,0,14">
+        <TextBox Grid.Column="0"
+                 Classes="fluent-input"
+                 Text="{Binding SearchText}"
+                 PlaceholderText="Buscar usuario por nombre, usuario o correo..."
+                 Height="34"
+                 Margin="0,0,12,0">
+          <TextBox.InnerLeftContent>
+            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Search}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                      Width="14"
+                      Height="14"
+                      Margin="10,0,4,0"
+                      Foreground="{DynamicResource TextMutedBrush}" />
+          </TextBox.InnerLeftContent>
+        </TextBox>
+
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,12,0">
+          <Button Classes="filter-chip" Classes.active="{Binding IsAllStatusSelected}" Command="{Binding SetStatusFilterCommand}" CommandParameter="all" Content="Todos" />
+          <Button Classes="filter-chip" Classes.active="{Binding IsActiveStatusSelected}" Command="{Binding SetStatusFilterCommand}" CommandParameter="active" Content="Activos" />
+          <Button Classes="filter-chip" Classes.active="{Binding IsInactiveStatusSelected}" Command="{Binding SetStatusFilterCommand}" CommandParameter="inactive" Content="Inactivos" />
+        </StackPanel>
+
+        <TextBlock Grid.Column="2"
+                   Text="{Binding CountSummary}"
+                   FontSize="12.5"
+                   Foreground="{DynamicResource TextMutedBrush}"
+                   VerticalAlignment="Center"
+                   Margin="0,0,12,0" />
+
+        <Button Grid.Column="3"
+                Classes="primary"
+                Height="34"
+                Command="{Binding NewUserCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Plus}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                      Width="13"
+                      Height="13"
+                      Foreground="White" />
+            <TextBlock Text="Nuevo usuario" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </Grid>
+
+      <!-- Users Table Card -->
+      <Border Classes="card" ClipToBounds="True">
+        <DockPanel LastChildFill="True">
+          <!-- Table Header -->
+          <Border DockPanel.Dock="Top"
+                  Background="{DynamicResource SurfaceMutedBrush}"
+                  BorderBrush="{DynamicResource BorderSubtleBrush}"
+                  BorderThickness="0,0,0,1"
+                  Padding="16,10">
+            <Grid ColumnDefinitions="1.6*,1.1*,130,105,140,145">
+              <TextBlock Grid.Column="0" Classes="table-header" Text="Nombre y correo" />
+              <TextBlock Grid.Column="1" Classes="table-header" Text="Usuario" />
+              <TextBlock Grid.Column="2" Classes="table-header" Text="Rol" />
+              <TextBlock Grid.Column="3" Classes="table-header" Text="Estado" />
+              <TextBlock Grid.Column="4" Classes="table-header" Text="Último acceso" />
+              <TextBlock Grid.Column="5" Classes="table-header" Text="Acciones" HorizontalAlignment="Right" />
+            </Grid>
+          </Border>
+
+          <Grid>
+            <!-- Empty State -->
+            <Grid IsVisible="{Binding IsEmpty}" Margin="32">
+              <StackPanel HorizontalAlignment="Center"
+                          VerticalAlignment="Center"
+                          Spacing="8"
+                          MaxWidth="380">
+                <TextBlock Text="No hay usuarios para mostrar"
+                           FontSize="15"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextPrimaryBrush}"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center" />
+                <TextBlock Text="Crea cuentas adicionales para tus cajeros o limpia el filtro de búsqueda."
+                           FontSize="12.5"
+                           Foreground="{DynamicResource TextMutedBrush}"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center" />
+              </StackPanel>
+            </Grid>
+
+            <!-- Rows -->
+            <ScrollViewer IsVisible="{Binding HasUsers}">
+              <ItemsControl ItemsSource="{Binding Users}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:UserRowViewModel">
+                    <Border Classes="table-row" Padding="16,12">
+                      <Grid ColumnDefinitions="1.6*,1.1*,130,105,140,145">
+                        <!-- Full name & Email -->
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,12,0">
+                          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding FullName}"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       TextTrimming="CharacterEllipsis" />
+                            <Border IsVisible="{Binding IsCurrentUser}"
+                                    CornerRadius="4"
+                                    Padding="6,1"
+                                    Background="{DynamicResource AccentSoftBrush}">
+                              <TextBlock Text="Tú"
+                                         FontSize="10.5"
+                                         FontWeight="SemiBold"
+                                         Foreground="{DynamicResource AccentForegroundBrush}" />
+                            </Border>
+                          </StackPanel>
+                          <TextBlock IsVisible="{Binding HasEmail}"
+                                     Text="{Binding EmailDisplay}"
+                                     FontSize="12"
+                                     Foreground="{DynamicResource TextMutedBrush}"
+                                     TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+
+                        <!-- Username -->
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding UsernameDisplay}"
+                                   FontSize="13"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,12,0"
+                                   TextTrimming="CharacterEllipsis" />
+
+                        <!-- Role badge -->
+                        <Panel Grid.Column="2" HorizontalAlignment="Left" VerticalAlignment="Center">
+                          <Border IsVisible="{Binding IsAdministrator}"
+                                  CornerRadius="4"
+                                  Padding="8,3"
+                                  Background="{DynamicResource AccentSoftBrush}">
+                            <TextBlock Text="Administrador"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AccentForegroundBrush}" />
+                          </Border>
+                          <Border IsVisible="{Binding !IsAdministrator}"
+                                  CornerRadius="4"
+                                  Padding="8,3"
+                                  Background="{DynamicResource TagBackgroundBrush}">
+                            <TextBlock Text="Cajero"
+                                       FontSize="11.5"
+                                       FontWeight="Medium"
+                                       Foreground="{DynamicResource TagForegroundBrush}" />
+                          </Border>
+                        </Panel>
+
+                        <!-- Active status badge -->
+                        <Panel Grid.Column="3" HorizontalAlignment="Left" VerticalAlignment="Center">
+                          <Border IsVisible="{Binding IsActive}"
+                                  CornerRadius="4"
+                                  Padding="8,3"
+                                  Background="{DynamicResource StatusOkBackgroundBrush}">
+                            <TextBlock Text="Activo"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource StatusOkForegroundBrush}" />
+                          </Border>
+                          <Border IsVisible="{Binding !IsActive}"
+                                  CornerRadius="4"
+                                  Padding="8,3"
+                                  Background="{DynamicResource DangerSoftBrush}">
+                            <TextBlock Text="Inactivo"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource DangerTextBrush}" />
+                          </Border>
+                        </Panel>
+
+                        <!-- Last login -->
+                        <TextBlock Grid.Column="4"
+                                   Classes="numeric"
+                                   Text="{Binding LastLoginDisplay}"
+                                   FontSize="12.5"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,10,0" />
+
+                        <!-- Actions -->
+                        <StackPanel Grid.Column="5"
+                                    Orientation="Horizontal"
+                                    Spacing="6"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center">
+                          <Button Classes="icon-btn"
+                                  Command="{Binding EditCommand}"
+                                  ToolTip.Tip="Editar usuario">
+                            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Edit}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                      Width="14"
+                                      Height="14" />
+                          </Button>
+                          <Button Classes="secondary"
+                                  MinHeight="28"
+                                  Padding="9,3"
+                                  FontSize="11.5"
+                                  Content="{Binding ToggleActionLabel}"
+                                  Command="{Binding ToggleActiveCommand}" />
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Grid>
+        </DockPanel>
+      </Border>
+    </DockPanel>
+
+    <!-- Slide-Over Drawer for Create / Edit -->
+    <Grid IsVisible="{Binding IsEditorOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Width="450"
+              HorizontalAlignment="Right"
+              Background="{DynamicResource CardBackgroundBrush}"
+              BorderBrush="{DynamicResource BorderSubtleBrush}"
+              BorderThickness="1,0,0,0">
+        <DockPanel LastChildFill="True">
+          <Border DockPanel.Dock="Top"
+                  Padding="24,18,18,14"
+                  BorderBrush="{DynamicResource BorderSubtleBrush}"
+                  BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="2">
+                <TextBlock Text="{Binding EditorTitle}"
+                           FontSize="17"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                <TextBlock Text="Los campos marcados con * son obligatorios."
+                           FontSize="12"
+                           Foreground="{DynamicResource TextMutedBrush}" />
+              </StackPanel>
+              <Button Grid.Column="1"
+                      Classes="icon-btn"
+                      Command="{Binding CancelEditorCommand}"
+                      ToolTip.Tip="Cerrar">
+                <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                          Width="13"
+                          Height="13" />
+              </Button>
+            </Grid>
+          </Border>
+
+          <Border DockPanel.Dock="Bottom"
+                  Padding="24,14"
+                  BorderBrush="{DynamicResource BorderSubtleBrush}"
+                  BorderThickness="0,1,0,0"
+                  Background="{DynamicResource SurfaceMutedBrush}">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+              <Button Classes="secondary"
+                      Content="Cancelar"
+                      Command="{Binding CancelEditorCommand}" />
+              <Button Classes="primary"
+                      Content="Guardar usuario"
+                      Command="{Binding SaveUserCommand}"
+                      IsEnabled="{Binding !IsSaving}" />
+            </StackPanel>
+          </Border>
+
+          <ScrollViewer Padding="24,20">
+            <StackPanel Spacing="14">
+              <Border IsVisible="{Binding HasEditorError}"
+                      CornerRadius="6"
+                      Padding="12,10"
+                      Background="{DynamicResource DangerSoftBrush}">
+                <TextBlock Text="{Binding EditorError}"
+                           FontSize="12.5"
+                           Foreground="{DynamicResource DangerTextBrush}"
+                           TextWrapping="Wrap" />
+              </Border>
+
+              <StackPanel>
+                <TextBlock Classes="field-label" Text="Nombre completo *" />
+                <TextBox Classes="fluent-input"
+                         Text="{Binding EditorFullName}"
+                         MaxLength="120"
+                         PlaceholderText="Ej. María López" />
+              </StackPanel>
+
+              <Grid ColumnDefinitions="*,12,*">
+                <StackPanel Grid.Column="0">
+                  <TextBlock Classes="field-label" Text="Usuario *" />
+                  <TextBox Classes="fluent-input"
+                           Text="{Binding EditorUsername}"
+                           MaxLength="40"
+                           PlaceholderText="Ej. maria" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Classes="field-label" Text="Rol *" />
+                  <ComboBox Classes="fluent-input"
+                            ItemsSource="{Binding RoleOptions}"
+                            SelectedItem="{Binding SelectedEditorRole}"
+                            HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:UserRoleOption">
+                        <TextBlock Text="{Binding Label}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </StackPanel>
+              </Grid>
+
+              <StackPanel>
+                <TextBlock Classes="field-label" Text="Correo electrónico (opcional)" />
+                <TextBox Classes="fluent-input"
+                         Text="{Binding EditorEmail}"
+                         MaxLength="150"
+                         PlaceholderText="usuario@tienda.com" />
+              </StackPanel>
+
+              <StackPanel>
+                <TextBlock Classes="field-label" Text="{Binding PasswordLabel}" />
+                <TextBox Classes="fluent-input"
+                         Text="{Binding EditorPassword}"
+                         PasswordChar="•"
+                         MaxLength="128"
+                         PlaceholderText="{Binding PasswordPlaceholder}" />
+              </StackPanel>
+
+              <StackPanel>
+                <TextBlock Classes="field-label" Text="Confirmar contraseña" />
+                <TextBox Classes="fluent-input"
+                         Text="{Binding EditorConfirmPassword}"
+                         PasswordChar="•"
+                         MaxLength="128"
+                         PlaceholderText="Repite la contraseña" />
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+
+    <!-- Activate / Deactivate Confirmation Overlay -->
+    <Grid IsVisible="{Binding IsToggleConfirmOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Classes="card"
+              Width="420"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <TextBlock Text="{Binding ToggleConfirmTitle}"
+                     FontSize="16"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource TextPrimaryBrush}"
+                     TextWrapping="Wrap" />
+          <TextBlock Text="{Binding ToggleConfirmMessage}"
+                     FontSize="13"
+                     Foreground="{DynamicResource TextSecondaryBrush}"
+                     TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal"
+                      HorizontalAlignment="Right"
+                      Spacing="8"
+                      Margin="0,6,0,0">
+            <Button Classes="secondary"
+                    Content="Cancelar"
+                    Command="{Binding CancelToggleConfirmCommand}" />
+            <Button Classes="primary"
+                    Content="{Binding ToggleConfirmButtonText}"
+                    Command="{Binding ConfirmToggleActiveCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

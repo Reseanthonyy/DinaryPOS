@@ -4,19 +4,29 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DinaryPOS.Application.Features.Reports.CancelSale;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
+using DinaryPOS.Application.Features.Users;
 using DinaryPOS.Desktop.Common;
 using DinaryPOS.Desktop.Services;
 using DinaryPOS.Domain.Sales;
 
 namespace DinaryPOS.Desktop.Features.Reports;
 
+public sealed record UserFilterOption(Guid? Id, string Label)
+{
+    public override string ToString() => Label;
+}
+
 public sealed partial class SalesReportViewModel : PageViewModelBase
 {
+    private static readonly UserFilterOption AllUsersOption = new(null, "Todos los usuarios");
+
     private readonly GetSalesReportHandler _handler;
     private readonly CancelSaleHandler _cancelSale;
     private readonly IToastService _toast;
+    private readonly GetUsersHandler? _getUsers;
     private List<SaleReportRowDto> _loadedRows = [];
     private int _loadVersion;
+    private bool _suppressFilterReload;
     private Guid? _pendingActionSaleId;
     private Guid? _pendingReturnItemId;
     private decimal _pendingReturnMaxQuantity;
@@ -25,6 +35,9 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
 
     [ObservableProperty]
     private string _searchText = string.Empty;
+
+    [ObservableProperty]
+    private UserFilterOption? _selectedUserFilter = AllUsersOption;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsTodaySelected))]
@@ -44,6 +57,7 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     [NotifyPropertyChangedFor(nameof(FolioHeader))]
     [NotifyPropertyChangedFor(nameof(DateHeader))]
     [NotifyPropertyChangedFor(nameof(CustomerHeader))]
+    [NotifyPropertyChangedFor(nameof(UserHeader))]
     [NotifyPropertyChangedFor(nameof(SubtotalHeader))]
     [NotifyPropertyChangedFor(nameof(TaxHeader))]
     [NotifyPropertyChangedFor(nameof(DiscountHeader))]
@@ -54,6 +68,7 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     [NotifyPropertyChangedFor(nameof(FolioHeader))]
     [NotifyPropertyChangedFor(nameof(DateHeader))]
     [NotifyPropertyChangedFor(nameof(CustomerHeader))]
+    [NotifyPropertyChangedFor(nameof(UserHeader))]
     [NotifyPropertyChangedFor(nameof(SubtotalHeader))]
     [NotifyPropertyChangedFor(nameof(TaxHeader))]
     [NotifyPropertyChangedFor(nameof(DiscountHeader))]
@@ -117,11 +132,13 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     public SalesReportViewModel(
         GetSalesReportHandler handler,
         CancelSaleHandler cancelSale,
-        IToastService toast)
+        IToastService toast,
+        GetUsersHandler? getUsers = null)
     {
         _handler = handler;
         _cancelSale = cancelSale;
         _toast = toast;
+        _getUsers = getUsers;
     }
 
     public override string ModuleKey => "reports-sales";
@@ -135,6 +152,8 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     public override string StatusLabel => "Activo";
 
     public ObservableCollection<SaleReportItemViewModel> Sales { get; } = [];
+
+    public ObservableCollection<UserFilterOption> UserFilterOptions { get; } = [AllUsersOption];
 
     public bool IsTodaySelected => DatePreset == "today";
 
@@ -162,6 +181,8 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
 
     public string CustomerHeader => FormatHeader("Cliente", "customer");
 
+    public string UserHeader => FormatHeader("Usuario", "user");
+
     public string SubtotalHeader => FormatHeader("Subtotal", "subtotal");
 
     public string TaxHeader => FormatHeader("IVA", "tax");
@@ -172,10 +193,24 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
 
     public override void OnNavigatedTo()
     {
-        _ = LoadAsync();
+        _ = RefreshAllAsync();
     }
 
-    partial void OnSearchTextChanged(string value) => _ = DebouncedLoadAsync();
+    partial void OnSearchTextChanged(string value)
+    {
+        if (!_suppressFilterReload)
+        {
+            _ = DebouncedLoadAsync();
+        }
+    }
+
+    partial void OnSelectedUserFilterChanged(UserFilterOption? value)
+    {
+        if (!_suppressFilterReload)
+        {
+            _ = LoadAsync();
+        }
+    }
 
     partial void OnCustomFromDateChanged(DateTime? value)
     {
@@ -359,6 +394,43 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
         await LoadAsync();
     }
 
+    private async Task RefreshAllAsync()
+    {
+        await LoadUserFilterOptionsAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadUserFilterOptionsAsync()
+    {
+        if (_getUsers is null)
+        {
+            return;
+        }
+
+        var users = await _getUsers.GetFilterOptionsAsync();
+        var previousSelectedId = SelectedUserFilter?.Id;
+
+        _suppressFilterReload = true;
+        try
+        {
+            UserFilterOptions.Clear();
+            UserFilterOptions.Add(AllUsersOption);
+            foreach (var u in users)
+            {
+                var label = u.IsActive ? u.FullName : $"{u.FullName} (Inactivo)";
+                UserFilterOptions.Add(new UserFilterOption(u.Id, label));
+            }
+
+            SelectedUserFilter = previousSelectedId.HasValue
+                ? UserFilterOptions.FirstOrDefault(o => o.Id == previousSelectedId.Value) ?? AllUsersOption
+                : AllUsersOption;
+        }
+        finally
+        {
+            _suppressFilterReload = false;
+        }
+    }
+
     private async Task LoadAsync()
     {
         var version = ++_loadVersion;
@@ -366,7 +438,7 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
         try
         {
             var (fromUtc, toUtc) = ResolveDateRange(DatePreset, CustomFromDate, CustomToDate);
-            var report = await _handler.HandleAsync(new SalesReportFilter(SearchText, fromUtc, toUtc));
+            var report = await _handler.HandleAsync(new SalesReportFilter(SearchText, fromUtc, toUtc, SelectedUserFilter?.Id));
             if (version != _loadVersion)
             {
                 return;
@@ -412,6 +484,9 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
             "customer" => IsSortAscending
                 ? _loadedRows.OrderBy(r => string.IsNullOrWhiteSpace(r.CustomerName) ? "Público en general" : r.CustomerName, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.Folio)
                 : _loadedRows.OrderByDescending(r => string.IsNullOrWhiteSpace(r.CustomerName) ? "Público en general" : r.CustomerName, StringComparer.CurrentCultureIgnoreCase).ThenByDescending(r => r.Folio),
+            "user" => IsSortAscending
+                ? _loadedRows.OrderBy(r => string.IsNullOrWhiteSpace(r.UserName) ? "—" : r.UserName, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.Folio)
+                : _loadedRows.OrderByDescending(r => string.IsNullOrWhiteSpace(r.UserName) ? "—" : r.UserName, StringComparer.CurrentCultureIgnoreCase).ThenByDescending(r => r.Folio),
             "subtotal" => IsSortAscending
                 ? _loadedRows.OrderBy(r => r.Subtotal).ThenBy(r => r.Folio)
                 : _loadedRows.OrderByDescending(r => r.Subtotal).ThenByDescending(r => r.Folio),
@@ -510,6 +585,10 @@ public sealed class SaleReportItemViewModel
         ? "Público en general"
         : Dto.CustomerName;
 
+    public string UserDisplay => string.IsNullOrWhiteSpace(Dto.UserName)
+        ? "—"
+        : Dto.UserName;
+
     public string SubtotalText => $"${Dto.Subtotal.ToString("N2", CultureInfo.InvariantCulture)}";
 
     public string TaxText => $"${Dto.TaxTotal.ToString("N2", CultureInfo.InvariantCulture)}";
@@ -553,6 +632,10 @@ public sealed class SaleDetailViewModel
     public string CustomerDisplay => string.IsNullOrWhiteSpace(Dto.CustomerName)
         ? "Público en general"
         : Dto.CustomerName;
+
+    public string UserDisplay => string.IsNullOrWhiteSpace(Dto.UserName)
+        ? "—"
+        : Dto.UserName;
 
     public string SubtotalText => $"${Dto.Subtotal.ToString("N2", CultureInfo.InvariantCulture)}";
 

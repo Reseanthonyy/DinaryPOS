@@ -18,7 +18,8 @@ public sealed record ExpenseDto(
     DateOnly ExpenseDate,
     ExpenseFrequency Frequency,
     string? Notes,
-    Guid? RecurringExpenseId);
+    Guid? RecurringExpenseId,
+    string? UserName = null);
 
 public sealed record ExpensesQueryResult(
     IReadOnlyList<ExpenseDto> Rows,

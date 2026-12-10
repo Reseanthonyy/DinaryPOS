@@ -10,8 +10,8 @@ using DinaryPOS.Desktop.Features.Purchases;
 using DinaryPOS.Desktop.Features.Reports;
 using DinaryPOS.Desktop.Features.SalesGroups;
 using DinaryPOS.Desktop.Features.Settings;
-using DinaryPOS.Desktop.Features.Shrinkage;
 using DinaryPOS.Desktop.Features.Suppliers;
+using DinaryPOS.Desktop.Features.Users;
 
 namespace DinaryPOS.Desktop.Common;
 
@@ -29,6 +29,7 @@ public sealed class ViewLocator : IDataTemplate
         [typeof(CatalogImportViewModel)] = () => new CatalogImportView(),
         [typeof(CategoriesViewModel)] = () => new CategoriesView(),
         [typeof(SuppliersViewModel)] = () => new SuppliersView(),
+        [typeof(UsersViewModel)] = () => new UsersView(),
         [typeof(SalesGroupsViewModel)] = () => new SalesGroupsView(),
         [typeof(CashRegisterViewModel)] = () => new CashRegisterView(),
         [typeof(ReportsViewModel)] = () => new ReportsView(),
@@ -37,6 +38,7 @@ public sealed class ViewLocator : IDataTemplate
         [typeof(SalesByCustomerReportViewModel)] = () => new ReportsView(),
         [typeof(ProfitByProductReportViewModel)] = () => new ReportsView(),
         [typeof(ProfitByCustomerReportViewModel)] = () => new ReportsView(),
+        [typeof(MonthlyProfitReportViewModel)] = () => new MonthlyProfitReportView(),
         [typeof(PurchasesHubViewModel)] = () => new PurchasesHubView(),
         [typeof(PurchaseDraftsViewModel)] = () => new PurchaseDraftsView(),
         [typeof(PurchaseCreateViewModel)] = () => new PurchaseCreateView(),
@@ -45,10 +47,6 @@ public sealed class ViewLocator : IDataTemplate
         [typeof(ExpenseHistoryViewModel)] = () => new ExpenseHistoryView(),
         [typeof(RecurringExpensesViewModel)] = () => new RecurringExpensesView(),
         [typeof(ExpenseCategoriesViewModel)] = () => new ExpenseCategoriesView(),
-        [typeof(ShrinkageHubViewModel)] = () => new ShrinkageHubView(),
-        [typeof(ShrinkageDraftsViewModel)] = () => new ShrinkageDraftsView(),
-        [typeof(ShrinkageCreateViewModel)] = () => new ShrinkageCreateView(),
-        [typeof(CompletedShrinkagesViewModel)] = () => new CompletedShrinkagesView(),
         [typeof(SettingsViewModel)] = () => new SettingsView(),
     };
 

@@ -63,7 +63,6 @@ public sealed class DashboardViewModelTests
         ItemsWithoutCostCount: 1,
         ExpensesTotal: 350.00m,
         ExpensesCount: 2,
-        ShrinkageCostLossTotal: 45.00m,
         InventoryValueAtCost: 18420.00m,
         ActiveProductsCount: 120,
         LowStockTotalCount: 2,

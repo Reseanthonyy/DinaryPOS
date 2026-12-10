@@ -6,7 +6,8 @@ namespace DinaryPOS.Application.Features.Reports.GetSalesReport;
 public sealed record SalesReportFilter(
     string? SearchText = null,
     DateTimeOffset? FromUtc = null,
-    DateTimeOffset? ToUtc = null);
+    DateTimeOffset? ToUtc = null,
+    Guid? UserId = null);
 
 public sealed record SaleReportRowDto(
     Guid Id,
@@ -24,7 +25,9 @@ public sealed record SaleReportRowDto(
     decimal? TotalProfit,
     int ItemCount,
     int ItemsWithoutCostCount,
-    string? Notes);
+    string? Notes,
+    string? UserName = null,
+    Guid? UserId = null);
 
 public sealed record SalesReportSummaryDto(
     int ActiveTicketsCount,
@@ -79,7 +82,8 @@ public sealed record SaleDetailDto(
     decimal RefundedAmount,
     decimal? TotalProfit,
     string? Notes,
-    IReadOnlyList<SaleDetailItemDto> Items);
+    IReadOnlyList<SaleDetailItemDto> Items,
+    string? UserName = null);
 
 public sealed class GetSalesReportHandler
 {

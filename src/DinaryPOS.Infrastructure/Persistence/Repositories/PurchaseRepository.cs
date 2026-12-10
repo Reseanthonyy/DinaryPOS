@@ -39,6 +39,7 @@ internal sealed class PurchaseRepository : IPurchaseRepository
                 p.CompletedAtUtc,
                 p.SupplierId,
                 p.SupplierNameSnapshot,
+                p.UserNameSnapshot,
                 p.Notes,
                 p.AveragePurchasePrice,
                 p.Total,
@@ -60,7 +61,8 @@ internal sealed class PurchaseRepository : IPurchaseRepository
             AveragePurchasePrice: p.AveragePurchasePrice,
             ItemsCount: p.Items.Count,
             TotalUnitsReceived: PurchasePricingCalculator.RoundQuantity(p.Items.Sum(i => i.Quantity + i.BonusQuantity)),
-            Total: p.Total))
+            Total: p.Total,
+            UserName: p.UserNameSnapshot))
             .ToList();
 
         if (!string.IsNullOrWhiteSpace(searchText))
@@ -70,6 +72,7 @@ internal sealed class PurchaseRepository : IPurchaseRepository
                 SearchTextHelper.Matches(s.FolioDisplay, term) ||
                 SearchTextHelper.Matches(s.Folio.ToString(CultureInfo.InvariantCulture), term) ||
                 SearchTextHelper.Matches(s.SupplierName, term) ||
+                SearchTextHelper.Matches(s.UserName, term) ||
                 SearchTextHelper.Matches(s.Notes, term))
                 .ToList();
         }
@@ -134,7 +137,8 @@ internal sealed class PurchaseRepository : IPurchaseRepository
             Notes: purchase.Notes,
             AveragePurchasePrice: purchase.AveragePurchasePrice,
             Total: purchase.Total,
-            Items: items);
+            Items: items,
+            UserName: purchase.UserNameSnapshot);
     }
 
     public async Task<Result<SavedPurchaseDto>> SavePurchaseAsync(
@@ -222,7 +226,9 @@ internal sealed class PurchaseRepository : IPurchaseRepository
                 notes: request.Notes,
                 averagePurchasePrice: request.AveragePurchasePrice,
                 itemDrafts: drafts,
-                utcNow: utcNow);
+                utcNow: utcNow,
+                userId: request.UserId,
+                userNameSnapshot: request.UserNameSnapshot);
 
             if (updateResult.IsFailure)
             {
@@ -249,7 +255,9 @@ internal sealed class PurchaseRepository : IPurchaseRepository
                 notes: request.Notes,
                 averagePurchasePrice: request.AveragePurchasePrice,
                 itemDrafts: drafts,
-                utcNow: utcNow);
+                utcNow: utcNow,
+                userId: request.UserId,
+                userNameSnapshot: request.UserNameSnapshot);
 
             if (createResult.IsFailure)
             {
@@ -289,7 +297,7 @@ internal sealed class PurchaseRepository : IPurchaseRepository
                 }
             }
 
-            var completeResult = purchase.Complete(utcNow);
+            var completeResult = purchase.Complete(utcNow, request.UserId, request.UserNameSnapshot);
             if (completeResult.IsFailure)
             {
                 return Result.Failure<SavedPurchaseDto>(completeResult.Error);

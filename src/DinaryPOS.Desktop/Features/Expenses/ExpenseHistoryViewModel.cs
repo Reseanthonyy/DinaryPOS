@@ -109,6 +109,10 @@ public sealed partial class ExpenseRowViewModel : ObservableObject
 
     public string CategoryName => Dto.CategoryName;
 
+    public string UserDisplay => string.IsNullOrWhiteSpace(Dto.UserName)
+        ? "—"
+        : Dto.UserName;
+
     public string AmountText => $"${Dto.Amount:N2}";
 
     public string FrequencyLabel => Dto.Frequency switch

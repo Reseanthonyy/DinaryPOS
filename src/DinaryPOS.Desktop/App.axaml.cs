@@ -42,9 +42,11 @@ public partial class App : Avalonia.Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var mainWindow = _serviceProvider.GetRequiredService<MainWindow>();
-            mainWindow.DataContext = _serviceProvider.GetRequiredService<MainWindowViewModel>();
+            var shellViewModel = _serviceProvider.GetRequiredService<MainWindowViewModel>();
+            mainWindow.DataContext = shellViewModel;
             desktop.MainWindow = mainWindow;
             desktop.Exit += (_, _) => _serviceProvider.Dispose();
+            _ = shellViewModel.InitializeSessionAsync();
         }
 
         base.OnFrameworkInitializationCompleted();

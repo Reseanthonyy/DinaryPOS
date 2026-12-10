@@ -27,6 +27,10 @@ public sealed class Expense : AuditableEntity
 
     public DateOnly? RecurringPeriodDate { get; private set; }
 
+    public Guid? UserId { get; private set; }
+
+    public string? UserNameSnapshot { get; private set; }
+
     public static Result<Expense> Create(
         string concept,
         Guid? expenseCategoryId,
@@ -36,7 +40,9 @@ public sealed class Expense : AuditableEntity
         string? notes,
         DateTimeOffset utcNow,
         Guid? recurringExpenseId = null,
-        DateOnly? recurringPeriodDate = null)
+        DateOnly? recurringPeriodDate = null,
+        Guid? userId = null,
+        string? userNameSnapshot = null)
     {
         var validation = ValidateInputs(concept, amount, notes);
         if (validation.IsFailure)
@@ -56,6 +62,8 @@ public sealed class Expense : AuditableEntity
             Notes = cleanNotes,
             RecurringExpenseId = recurringExpenseId,
             RecurringPeriodDate = recurringPeriodDate,
+            UserId = userId,
+            UserNameSnapshot = string.IsNullOrWhiteSpace(userNameSnapshot) ? null : userNameSnapshot.Trim(),
             CreatedAtUtc = utcNow,
             UpdatedAtUtc = utcNow,
         };

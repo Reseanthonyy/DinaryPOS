@@ -18,9 +18,14 @@ public sealed partial class NavigationItem : ObservableObject
 
     public IReadOnlyList<NavigationItem> Children { get; init; } = [];
 
+    public bool RequiresAdministrator { get; init; }
+
     public NavigationItem? Parent { get; internal set; }
 
     public int Level { get; internal set; }
+
+    [ObservableProperty]
+    private bool _isVisible = true;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowCompactIndicator))]

@@ -299,9 +299,7 @@ public sealed partial class DashboardViewModel : PageViewModelBase
         // KPI 3: Expenses
         ExpensesTotalText = FormatCurrency(summary.ExpensesTotal);
         var expenseWord = summary.ExpensesCount == 1 ? "gasto registrado" : "gastos registrados";
-        ExpensesSubtext = summary.ShrinkageCostLossTotal > 0m
-            ? $"{summary.ExpensesCount} {expenseWord} · Mermas {FormatCurrency(summary.ShrinkageCostLossTotal)}"
-            : $"{summary.ExpensesCount} {expenseWord}";
+        ExpensesSubtext = $"{summary.ExpensesCount} {expenseWord}";
 
         // KPI 4: Inventory Value
         InventoryValueText = FormatCurrency(summary.InventoryValueAtCost);

@@ -95,7 +95,7 @@ public static class AppIcons
     public const string Expenses =
         "M5 3h14a1 1 0 0 1 1 1v17l-2.5-1.5L15 21l-3-1.5L9 21l-2.5-1.5L4 21V4a1 1 0 0 1 1-1zm1 2v13.09l.5.3L9 19.62l3-1.5 3 1.5 2.5-1.23.5-.3V5H6zm2 3h8v1.75H8V8zm0 3.5h8v1.75H8V11.5zm0 3.5h5v1.75H8V15z";
 
-    public const string Shrinkage =
+    public const string Warning =
         "M12 2 2 19.5h20L12 2zm0 3.5L19 17.75H5L12 5.5zM11.125 9.5v4.5h1.75V9.5h-1.75zm0 5.75v1.75h1.75v-1.75h-1.75z";
 
     public const string Repeat =
@@ -115,4 +115,10 @@ public static class AppIcons
 
     public const string Barcode =
         "M2 5h2v14H2V5zm3 0h1v14H5V5zm2 0h2v14H7V5zm3 0h1v14h-1V5zm2 0h2v14h-2V5zm3 0h1v14h-1V5zm2 0h1v14h-1V5zm2 0h3v14h-3V5z";
+
+    public const string Users =
+        "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0-6.25A2.25 2.25 0 1 1 6.75 7 2.25 2.25 0 0 1 9 4.75zM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0-4.25A1.25 1.25 0 1 1 14.75 8 1.25 1.25 0 0 1 16 6.75zM2 19.25C2 15.9 5.05 13.5 9 13.5s7 2.4 7 5.75V21H2v-1.75zm1.75 0V19.25h10.5c-.22-2.08-2.42-4-5.25-4s-5.03 1.92-5.25 4zM17.5 19.25V21H22v-1.75c0-2.54-1.89-4.53-4.63-5.23l-.45 1.7c1.94.5 3.33 1.77 3.33 3.53h-2.75z";
+
+    public const string Logout =
+        "M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5v-1.75H5V4.75h5V3zm5.5 4.25-1.24 1.24 2.63 2.635H9v1.75h7.89l-2.63 2.635 1.24 1.24L20.75 12 15.5 7.25z";
 }

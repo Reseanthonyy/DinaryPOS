@@ -174,7 +174,8 @@ internal sealed class ExpenseRepository : IExpenseRepository
             ExpenseDate: e.ExpenseDate,
             Frequency: e.Frequency,
             Notes: e.Notes,
-            RecurringExpenseId: e.RecurringExpenseId))
+            RecurringExpenseId: e.RecurringExpenseId,
+            UserName: e.UserNameSnapshot))
             .ToList();
 
         if (!string.IsNullOrWhiteSpace(filter.SearchText))
@@ -183,6 +184,7 @@ internal sealed class ExpenseRepository : IExpenseRepository
             rows = rows.Where(r =>
                 SearchTextHelper.Matches(r.Concept, term) ||
                 SearchTextHelper.Matches(r.CategoryName, term) ||
+                SearchTextHelper.Matches(r.UserName, term) ||
                 SearchTextHelper.Matches(r.Notes, term))
                 .ToList();
         }
@@ -241,7 +243,9 @@ internal sealed class ExpenseRepository : IExpenseRepository
             request.ExpenseDate,
             request.Frequency,
             request.Notes,
-            utcNow);
+            utcNow,
+            userId: request.UserId,
+            userNameSnapshot: request.UserNameSnapshot);
 
         if (createResult.IsFailure)
         {
@@ -495,7 +499,9 @@ internal sealed class ExpenseRepository : IExpenseRepository
                         notes: rule.Notes,
                         utcNow: utcNow,
                         recurringExpenseId: rule.Id,
-                        recurringPeriodDate: dueDate);
+                        recurringPeriodDate: dueDate,
+                        userId: null,
+                        userNameSnapshot: "Automático");
 
                     if (createResult.IsSuccess)
                     {
@@ -581,7 +587,9 @@ internal sealed class ExpenseRepository : IExpenseRepository
             notes: effectiveNotes,
             utcNow: utcNow,
             recurringExpenseId: alreadyExists ? null : rule.Id,
-            recurringPeriodDate: alreadyExists ? null : periodDate);
+            recurringPeriodDate: alreadyExists ? null : periodDate,
+            userId: request.UserId,
+            userNameSnapshot: request.UserNameSnapshot);
 
         if (expenseResult.IsFailure)
         {

@@ -38,6 +38,12 @@ Documento vivo con las decisiones de negocio confirmadas por el dueño del produ
   - `Últimos 7 días` incluye hoy más los 6 días calendario anteriores.
   - Un rango personalizado invertido (`Desde > Hasta`) simplemente devuelve 0 resultados y resumen en `$0.00`.
 
+### Utilidad mensual
+
+- **Agrupación, orden y paginación:** Agrupa por mes calendario en hora local (`YYYY-MM`) todos los meses que tengan al menos 1 venta completada o 1 gasto registrado en `Herramientas > Gastos`, ordenados del mes más reciente arriba al más antiguo abajo. Muestra paginación reutilizable (`10 / 25 / 50 / 100 / Todos`, por defecto `25`) con numeración consecutiva `#` y barra superior de totales acumulados, sin filtros adicionales.
+- **Columnas y fórmulas contables:** Muestra `#`, `Mes`, `Ingresos` (total cobrado neto de devoluciones parciales, sin canceladas), `Costo de lo vendido`, `Gastos` (con botón de ojo para ver el desglose del mes: fecha de pago, categoría/grupo, concepto, usuario e importe), `IVA` y `Ganancia neta` (`Utilidad bruta registrada − Gastos`).
+- **Productos sin costo y separación de compras:** Los artículos vendidos sin costo registrado (`null` o `$0.00`) se excluyen de la ganancia neta mostrando un aviso discreto `(N sin costo)` debajo del mes, en consistencia con el Tablero y Reporte de Ventas. Las compras de mercancía para reventa entran exclusivamente vía `Costo de lo vendido` y nunca se duplican como `Gastos`.
+
 ## Compras y Abastecimiento
 
 - **Borradores vs. compras concluidas:**
@@ -60,16 +66,6 @@ Documento vivo con las decisiones de negocio confirmadas por el dueño del produ
   - **Fijo automático:** Al abrir la aplicación o entrar a Gastos, si la fecha de vencimiento ya llegó o pasó (`NextDueDate <= Hoy`), el gasto se registra automáticamente en el Historial (hasta un tope de seguridad de **12 periodos** si la app estuvo cerrada varios meses), avanza su próxima fecha al siguiente periodo y notifica discretamente. Si luego se elimina ese gasto generado, no se vuelve a regenerar para el mismo periodo.
   - **Variable con recordatorio (o fijo manual):** Desde 3 días antes de su vencimiento (y si ya venció) aparece en el banner superior de pendientes con opciones para **Registrar pago** (capturando el monto real del recibo y avanzando el periodo) u **Omitir periodo**.
   - **Reactivación sin cobros atrasados:** Si se pausa un gasto programado y se reactiva meses después, no cobra los meses en pausa; avanza automáticamente `NextDueDate` al siguiente vencimiento vigente (`>= Hoy`) respetando su día de cobro.
-
-## Mermas
-
-- **Espejo de Compras (borradores vs. concluidas):** `Guardar borrador` guarda o actualiza la captura (`Draft`, folio `#M00001`) sin modificar el inventario; `Concluir merma` descuenta el stock, congela el costo unitario y precio venta vigentes para histórico y la mueve a **Mermas concluidas**.
-- **Captura minimalista (5 columnas):** Tabla con `Código`, `Nombre`, `Proveedor`, `Existencias` y `Merma` (entero o decimal para granel, resaltado en azul cuando `> 0`), sin motivos obligatorios ni columna *Bloquear*. Incluye escaneo rápido (`Enter` → `+1`; si hay un proveedor filtrado y se escanea un producto de otro proveedor, suma `+1` y cambia el filtro a *"Todos los proveedores"*), filtro por proveedor y toggle *"Solo capturados"* (activo por defecto al editar un borrador).
-- **Alerta preventiva al concluir:** Al dar clic en `Concluir merma`, si algún producto capturado tiene `Merma > Existencias` o `Costo = $0.00`, muestra una confirmación rápida no bloqueante antes de concluir definitivamente.
-- **Piso de stock en `0` al concluir:** Si la merma supera las existencias actuales en el sistema (ej. existencias `2`, merma `3`), se registra la cantidad real perdida en el costo de la merma y el stock baja como mínimo a `0` sin quedar en negativo (si el producto ya estaba en negativo por ventas previas, no suma stock fantasma).
-- **Productos eliminados (*soft delete*):** Si un producto guardado en borrador fue dado de baja del catálogo, al intentar concluir la merma se bloquea indicando qué producto quitar.
-- **Historial solo lectura:** Las **Mermas concluidas** solo permiten consulta de detalle (botón de ojo con costo perdido y precio venta de referencia), sin edición ni cancelación.
-- **Sesión persistente multitarea:** Cambiar entre Mermas, Punto de Venta y Productos conserva abierta la merma en edición, sincroniza existencias/altas/bajas al volver, pide confirmación en `Regresar` si hay cambios sin guardar y auto-guarda silenciosamente el borrador al cerrar la ventana (`X`).
 
 ## Importación de Catálogo (CSV / Excel)
 
@@ -96,11 +92,19 @@ Documento vivo con las decisiones de negocio confirmadas por el dueño del produ
 
 ## Tablero e Inteligencia de Negocios
 
-- **Periodos del Tablero:** Soporta `Hoy` (medianoche local a fin del día), `7 días` (hoy más los 6 días calendario previos) y `Este mes` (del día 1 del mes local actual hasta hoy en ventas/compras/mermas, y del día 1 al último día del mes en Gastos para coincidir con Historial de Gastos).
+- **Periodos del Tablero:** Soporta `Hoy` (medianoche local a fin del día), `7 días` (hoy más los 6 días calendario previos) y `Este mes` (del día 1 del mes local actual hasta hoy en ventas y compras, y del día 1 al último día del mes en Gastos para coincidir con Historial de Gastos).
 - **Ventas del periodo y comparación:** Suma `Sale.Total` cobrado de ventas con `Status == Completed` (neto de devoluciones parciales; excluye canceladas), mostrando número de tickets, ticket promedio y variación porcentual contra el periodo inmediato anterior equivalente (`Este mes` compara **MTD vs. MTD**, es decir, mismos días transcurridos del mes anterior acotados al fin de mes en meses cortos como febrero).
 - **Rentabilidad bruta (`%`):** Se calcula sobre Subtotal sin IVA como `(Utilidad bruta / Subtotal activo con costo > $0.00) × 100` (a 1 decimal), acompañada del monto de utilidad bruta en moneda y un aviso cuando existan renglones vendidos con costo `null` o `$0.00`.
-- **Gastos del periodo:** Suma `Expense.Amount` cuya `ExpenseDate` cae dentro del periodo seleccionado (`1..fin de mes` en `Este mes`); si existen mermas concluidas en ese rango (`TotalCostLoss > $0`), muestra su referencia informativa aparte en el subtítulo sin sumarla al total de Gastos.
+- **Gastos del periodo:** Suma `Expense.Amount` cuya `ExpenseDate` cae dentro del periodo seleccionado (`1..fin de mes` en `Este mes`).
 - **Valor del inventario a costo:** Suma `CurrentStock × PurchasePrice` únicamente para productos activos con `CurrentStock > 0` y `PurchasePrice > 0`, evitando que existencias en negativo resten valor patrimonial al resto del inventario.
 - **Gráfica Ventas vs. Compras:** Compara el flujo de ingresos por ventas completadas (`SoldAtUtc`) contra egresos por compras concluidas (`PurchaseStatus.Completed`, usando `CompletedAtUtc ?? UpdatedAtUtc`), agrupado por hora en `Hoy` y por día calendario en `7 días` y `Este mes`.
 - **Desabasto / bajo stock priorizado por rotación:** Lista productos activos con `CurrentStock <= 0` o `(MinStock > 0 && CurrentStock <= MinStock)`, ordenados primero por mayor cantidad de unidades vendidas en los últimos 30 días (desempate por menor existencia y nombre) para atender primero los faltantes que más afectan la venta diaria.
 - **Top productos del periodo:** Muestra los 8 productos con mayor importe vendido neto (descontando devoluciones parciales) en ventas completadas del periodo, con cantidad vendida, importe y utilidad bruta.
+
+## Usuarios, Sesión y Trazabilidad
+
+- **Primer arranque (sin usuarios en BD):** Al iniciar la aplicación sin cuentas registradas, muestra la pantalla de configuración inicial (*Crear cuenta principal*) solicitando Nombre completo, Usuario, Correo electrónico (opcional) y Contraseña, creando automáticamente al primer **Administrador** e iniciando sesión directo.
+- **Inicio de sesión y "Recordar sesión":** Al arrancar con usuarios existentes, si el último usuario marcó *"Recordar sesión en este equipo"* y su cuenta sigue activa, ingresa directo al espacio de trabajo; en caso contrario solicita Usuario y Contraseña. La barra superior muestra al usuario activo con su rol y un botón **Cerrar sesión** que auto-guarda borradores pendientes de Compras antes de salir al Login.
+- **Roles simples (`Administrador` y `Cajero`):** Ambos operan normalmente en todos los módulos operativos (Punto de Venta, Compras, Gastos, Reportes, Tablero y Productos/Proveedores), pero únicamente **Administrador** ve y accede a `Directorios > Usuarios` para crear, editar, restablecer contraseñas y activar/desactivar cuentas.
+- **Contraseñas y baja lógica (`Activar` / `Desactivar`):** Se permite contraseña libre desde **4 caracteres** (incluyendo PINs o claves cortas), almacenada siempre con hash PBKDF2-SHA256 y salt único por usuario. Los usuarios nunca se eliminan para proteger la integridad histórica; un usuario desactivado no puede iniciar sesión; está bloqueado desactivar o degradar al último **Administrador** activo y desactivar la propia cuenta con sesión iniciada.
+- **Trazabilidad operativa (3 módulos):** **Ventas**, **Compras** y **Gastos** guardan automáticamente `UserId` y `UserNameSnapshot` del usuario activo. Los registros históricos anteriores sin usuario muestran `"—"`; los gastos fijos auto-registrados al abrir la aplicación se registran como `"Automático"`. **Reporte de Ventas** incluye columna ordenable **Usuario**, filtro desplegable por usuario, búsqueda por usuario y campo *Atendió* en el detalle; **Compras realizadas** e **Historial de Gastos** muestran columna **Usuario** (y campo *Registró* en el detalle de compras).

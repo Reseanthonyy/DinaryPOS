@@ -1,4 +1,5 @@
 using DinaryPOS.Domain.Purchases;
+using DinaryPOS.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -32,10 +33,17 @@ internal sealed class PurchaseConfiguration : IEntityTypeConfiguration<Purchase>
         builder.HasIndex(p => new { p.Status, p.UpdatedAtUtc });
         builder.HasIndex(p => p.CompletedAtUtc);
         builder.HasIndex(p => p.SupplierId);
+        builder.HasIndex(p => p.UserId);
 
         builder.Property(p => p.Total).HasPrecision(18, 2);
         builder.Property(p => p.SupplierNameSnapshot).HasMaxLength(150);
+        builder.Property(p => p.UserNameSnapshot).HasMaxLength(150);
         builder.Property(p => p.Notes).HasMaxLength(500);
+
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(p => p.UserId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasMany(p => p.Items)
             .WithOne()

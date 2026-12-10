@@ -28,20 +28,21 @@
         <Grid>
           <ScrollViewer HorizontalScrollBarVisibility="Auto"
                         VerticalScrollBarVisibility="Disabled">
-            <DockPanel LastChildFill="True" MinWidth="760">
+            <DockPanel LastChildFill="True" MinWidth="850">
               <!-- Header -->
               <Border DockPanel.Dock="Top"
                       Background="{DynamicResource SurfaceMutedBrush}"
                       BorderBrush="{DynamicResource BorderSubtleBrush}"
                       BorderThickness="0,0,0,1"
                       Padding="14,10">
-                <Grid ColumnDefinitions="95,140,*,140,105,90">
+                <Grid ColumnDefinitions="92,136,*,130,130,100,86">
                   <TextBlock Grid.Column="0" Classes="table-header" Text="Folio" />
                   <TextBlock Grid.Column="1" Classes="table-header" Text="Concluida" />
                   <TextBlock Grid.Column="2" Classes="table-header" Text="Proveedor" />
-                  <TextBlock Grid.Column="3" Classes="table-header" Text="Productos" TextAlignment="Right" Margin="0,0,10,0" />
-                  <TextBlock Grid.Column="4" Classes="table-header" Text="Total" TextAlignment="Right" Margin="0,0,10,0" />
-                  <TextBlock Grid.Column="5" Classes="table-header" Text="Acciones" TextAlignment="Right" />
+                  <TextBlock Grid.Column="3" Classes="table-header" Text="Usuario" />
+                  <TextBlock Grid.Column="4" Classes="table-header" Text="Productos" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="5" Classes="table-header" Text="Total" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="6" Classes="table-header" Text="Acciones" TextAlignment="Right" />
                 </Grid>
               </Border>
 
@@ -53,7 +54,7 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:CompletedPurchaseRowViewModel">
                       <Border Classes="table-row" Padding="14,10">
-                        <Grid ColumnDefinitions="95,140,*,140,105,90">
+                        <Grid ColumnDefinitions="92,136,*,130,130,100,86">
                           <TextBlock Grid.Column="0"
                                      Classes="numeric"
                                      Text="{Binding FolioDisplay}"
@@ -75,6 +76,13 @@
                                      TextTrimming="CharacterEllipsis"
                                      Margin="0,0,10,0" />
                           <TextBlock Grid.Column="3"
+                                     Text="{Binding UserDisplay}"
+                                     FontSize="12.5"
+                                     Foreground="{DynamicResource TextSecondaryBrush}"
+                                     VerticalAlignment="Center"
+                                     TextTrimming="CharacterEllipsis"
+                                     Margin="0,0,10,0" />
+                          <TextBlock Grid.Column="4"
                                      Classes="numeric"
                                      Text="{Binding ItemsDisplay}"
                                      FontSize="12.5"
@@ -82,7 +90,7 @@
                                      TextAlignment="Right"
                                      VerticalAlignment="Center"
                                      Margin="0,0,10,0" />
-                          <TextBlock Grid.Column="4"
+                          <TextBlock Grid.Column="5"
                                      Classes="numeric"
                                      Text="{Binding TotalText}"
                                      FontSize="13"
@@ -91,7 +99,7 @@
                                      TextAlignment="Right"
                                      VerticalAlignment="Center"
                                      Margin="0,0,10,0" />
-                          <Button Grid.Column="5"
+                          <Button Grid.Column="6"
                                   Classes="secondary"
                                   MinHeight="28"
                                   Padding="8,3"
@@ -171,10 +179,16 @@
 
           <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="12">
-              <StackPanel Spacing="2">
-                <TextBlock Text="Proveedor" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" />
-                <TextBlock Text="{Binding SupplierDisplay}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" />
-              </StackPanel>
+              <Grid ColumnDefinitions="*,16,*">
+                <StackPanel Grid.Column="0" Spacing="2">
+                  <TextBlock Text="Proveedor" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" />
+                  <TextBlock Text="{Binding SupplierDisplay}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="2">
+                  <TextBlock Text="Registró" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" />
+                  <TextBlock Text="{Binding UserDisplay}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </Grid>
 
               <Border IsVisible="{Binding HasNotes}"
                       CornerRadius="6"

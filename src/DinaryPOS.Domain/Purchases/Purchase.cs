@@ -18,6 +18,10 @@ public sealed class Purchase : Entity
 
     public string? SupplierNameSnapshot { get; private set; }
 
+    public Guid? UserId { get; private set; }
+
+    public string? UserNameSnapshot { get; private set; }
+
     public string? Notes { get; private set; }
 
     public bool AveragePurchasePrice { get; private set; } = true;
@@ -41,7 +45,9 @@ public sealed class Purchase : Entity
         string? notes,
         bool averagePurchasePrice,
         IReadOnlyList<PurchaseItemDraft> itemDrafts,
-        DateTimeOffset utcNow)
+        DateTimeOffset utcNow,
+        Guid? userId = null,
+        string? userNameSnapshot = null)
     {
         if (folio <= 0)
         {
@@ -61,6 +67,8 @@ public sealed class Purchase : Entity
             Status = PurchaseStatus.Draft,
             SupplierId = supplierId,
             SupplierNameSnapshot = NormalizeOptional(supplierNameSnapshot),
+            UserId = userId,
+            UserNameSnapshot = NormalizeOptional(userNameSnapshot),
             Notes = NormalizeOptional(notes),
             AveragePurchasePrice = averagePurchasePrice,
             CreatedAtUtc = utcNow,
@@ -82,7 +90,9 @@ public sealed class Purchase : Entity
         string? notes,
         bool averagePurchasePrice,
         IReadOnlyList<PurchaseItemDraft> itemDrafts,
-        DateTimeOffset utcNow)
+        DateTimeOffset utcNow,
+        Guid? userId = null,
+        string? userNameSnapshot = null)
     {
         if (Status != PurchaseStatus.Draft)
         {
@@ -100,6 +110,11 @@ public sealed class Purchase : Entity
         SupplierNameSnapshot = NormalizeOptional(supplierNameSnapshot);
         Notes = NormalizeOptional(notes);
         AveragePurchasePrice = averagePurchasePrice;
+        if (userId.HasValue || !string.IsNullOrWhiteSpace(userNameSnapshot))
+        {
+            UserId = userId;
+            UserNameSnapshot = NormalizeOptional(userNameSnapshot);
+        }
 
         var replaceResult = ReplaceItems(itemDrafts);
         if (replaceResult.IsFailure)
@@ -111,7 +126,7 @@ public sealed class Purchase : Entity
         return Result.Success();
     }
 
-    public Result Complete(DateTimeOffset utcNow)
+    public Result Complete(DateTimeOffset utcNow, Guid? userId = null, string? userNameSnapshot = null)
     {
         if (Status == PurchaseStatus.Completed)
         {
@@ -123,6 +138,12 @@ public sealed class Purchase : Entity
         {
             return Result.Failure(
                 DomainError.Validation("Purchase.EmptyItems", "Agrega al menos un producto antes de concluir la compra."));
+        }
+
+        if (userId.HasValue || !string.IsNullOrWhiteSpace(userNameSnapshot))
+        {
+            UserId = userId;
+            UserNameSnapshot = NormalizeOptional(userNameSnapshot);
         }
 
         Status = PurchaseStatus.Completed;
