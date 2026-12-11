@@ -135,7 +135,7 @@ public sealed partial class PurchaseCreateViewModel : PageViewModelBase
 
     public override string Title => "Nueva compra";
 
-    public override string Subtitle => "Captura cantidades, precios y bonificaciones para tu compra.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.Purchases;
 

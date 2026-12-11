@@ -31,7 +31,7 @@ public sealed partial class ExpensesHubViewModel : PageViewModelBase
 
     public override string Title => "Gastos";
 
-    public override string Subtitle => "Control de gastos operativos, gastos programados y categorías.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.Expenses;
 

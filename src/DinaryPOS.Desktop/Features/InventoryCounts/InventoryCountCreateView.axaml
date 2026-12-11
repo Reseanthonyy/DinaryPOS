@@ -29,7 +29,7 @@
                        FontSize="17"
                        FontWeight="SemiBold"
                        Foreground="{DynamicResource TextPrimaryBrush}" />
-            <TextBlock Text="Captura el conteo real; las filas vacías conservarán su existencia actual."
+            <TextBlock Text="Filas vacías conservan su stock actual."
                        FontSize="12"
                        Foreground="{DynamicResource TextMutedBrush}"
                        TextTrimming="CharacterEllipsis" />
@@ -39,7 +39,7 @@
                    Classes="fluent-input"
                    Text="{Binding Notes}"
                    MaxLength="500"
-                   PlaceholderText="Nota / Referencia (opcional, ej. Conteo refrescos)..."
+                   PlaceholderText="Nota opcional..."
                    Height="34"
                    VerticalAlignment="Center" />
         </Grid>
@@ -50,7 +50,7 @@
                    x:Name="InventoryCountSearchBox"
                    Classes="fluent-input"
                    Text="{Binding SearchText}"
-                   PlaceholderText="Buscar por nombre, código o escanear código de barras (Enter suma +1)..."
+                   PlaceholderText="Buscar o escanear código (Enter +1)..."
                    Height="34">
             <TextBox.InnerLeftContent>
               <PathIcon Data="{Binding Source={x:Static common:AppIcons.Search}, Converter={x:Static common:PathGeometryConverter.Instance}}"

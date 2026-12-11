@@ -11,7 +11,7 @@
       <TextBox DockPanel.Dock="Top"
                Classes="fluent-input"
                Text="{Binding SearchText}"
-               PlaceholderText="Buscar inventario concluido por folio, usuario o nota..."
+               PlaceholderText="Buscar inventario..."
                Height="34"
                Margin="0,0,0,12">
         <TextBox.InnerLeftContent>
@@ -212,7 +212,7 @@
           <!-- Footer -->
           <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" Margin="0,14,0,0">
             <TextBlock Grid.Column="0"
-                       Text="Solo actualiza existencias y el valor del inventario; no modifica Reporte de Ventas ni Utilidad mensual."
+                       Text="Solo ajusta existencias; no afecta ventas ni utilidad."
                        FontSize="11.5"
                        Foreground="{DynamicResource TextMutedBrush}"
                        VerticalAlignment="Center"

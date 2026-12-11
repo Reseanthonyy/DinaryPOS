@@ -47,7 +47,7 @@ public sealed partial class PurchaseDraftsViewModel : PageViewModelBase
 
     public override string Title => "Agregar compras";
 
-    public override string Subtitle => "Compras guardadas en borrador listas para continuar o concluir.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.Purchases;
 

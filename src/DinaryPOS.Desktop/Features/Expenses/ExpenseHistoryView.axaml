@@ -97,7 +97,7 @@
         <TextBox Grid.Column="0"
                  Classes="fluent-input"
                  Text="{Binding SearchText}"
-                 PlaceholderText="Buscar por concepto, categoría o nota..."
+                 PlaceholderText="Buscar gasto..."
                  Height="34"
                  Margin="0,0,10,0">
           <TextBox.InnerLeftContent>
@@ -416,7 +416,7 @@
             <TextBox Classes="fluent-input"
                      Text="{Binding EditorNotes}"
                      MaxLength="500"
-                     PlaceholderText="Ej. Periodo enero-febrero o folio de recibo..." />
+                     PlaceholderText="Nota o folio..." />
           </StackPanel>
 
           <Border IsVisible="{Binding HasEditorError}"

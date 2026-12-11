@@ -69,7 +69,7 @@ public sealed partial class CategoriesViewModel : PageViewModelBase
 
     public override string Title => "Categorías";
 
-    public override string Subtitle => "Organización y clasificación del catálogo de productos.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.Categories;
 

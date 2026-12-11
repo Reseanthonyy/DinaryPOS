@@ -14,7 +14,7 @@
         <TextBox Grid.Column="0"
                  Classes="fluent-input"
                  Text="{Binding SearchText}"
-                 PlaceholderText="Buscar inventario en borrador por folio, usuario o nota..."
+                 PlaceholderText="Buscar borrador..."
                  Height="34"
                  Margin="0,0,10,0">
           <TextBox.InnerLeftContent>

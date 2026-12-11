@@ -58,7 +58,7 @@ public sealed partial class InventoryCountDraftsViewModel : PageViewModelBase
 
     public override string Title => "Inventarios";
 
-    public override string Subtitle => "Conteos guardados en borrador listos para continuar o concluir.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.InventoryCount;
 

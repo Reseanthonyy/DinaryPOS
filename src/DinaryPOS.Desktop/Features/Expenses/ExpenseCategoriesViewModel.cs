@@ -96,7 +96,7 @@ public sealed partial class ExpenseCategoriesViewModel : PageViewModelBase
 
     public override string Title => "Categorías de gastos";
 
-    public override string Subtitle => "Clasificación editable para tus gastos operativos.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.Categories;
 

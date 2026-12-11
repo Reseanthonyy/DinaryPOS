@@ -13,7 +13,7 @@
         <TextBox Grid.Column="0"
                  Classes="fluent-input"
                  Text="{Binding SearchText}"
-                 PlaceholderText="Buscar categoría de gasto..."
+                 PlaceholderText="Buscar categoría..."
                  Height="34"
                  Margin="0,0,12,0">
           <TextBox.InnerLeftContent>

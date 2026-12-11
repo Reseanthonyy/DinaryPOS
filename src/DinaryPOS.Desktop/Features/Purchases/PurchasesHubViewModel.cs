@@ -41,7 +41,7 @@ public sealed partial class PurchasesHubViewModel : PageViewModelBase
 
     public override string Title => "Compras";
 
-    public override string Subtitle => "Registro de compras en borrador e historial de compras realizadas.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.Purchases;
 

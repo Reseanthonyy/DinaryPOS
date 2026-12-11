@@ -145,7 +145,7 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
 
     public override string Title => "Ventas";
 
-    public override string Subtitle => "Historial de tickets cobrados, importes, impuestos y detalle de productos vendidos.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.Reports;
 

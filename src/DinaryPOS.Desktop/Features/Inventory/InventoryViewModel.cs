@@ -207,7 +207,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
 
     public override string Title => "Productos";
 
-    public override string Subtitle => "Catálogo de productos, precios, existencias y grupos de venta.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.Inventory;
 

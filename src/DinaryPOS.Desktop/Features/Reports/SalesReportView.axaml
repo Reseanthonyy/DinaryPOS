@@ -15,7 +15,7 @@
         <TextBox Grid.Column="0"
                  Classes="fluent-input"
                  Text="{Binding SearchText}"
-                 PlaceholderText="Buscar por folio, cliente, usuario o comentario..."
+                 PlaceholderText="Buscar folio, cliente o usuario..."
                  Height="34"
                  Margin="0,0,10,0">
           <TextBox.InnerLeftContent>
@@ -58,7 +58,7 @@
                   Margin="0,0,0,12"
                   VerticalAlignment="Center">
         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-          <TextBlock Text="Fecha inicio:" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="Desde:" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
           <CalendarDatePicker SelectedDate="{Binding CustomFromDate}"
                               SelectedDateFormat="Custom"
                               CustomDateFormatString="dd/MM/yyyy"
@@ -67,7 +67,7 @@
                               Height="34" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-          <TextBlock Text="Fecha fin:" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="Hasta:" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
           <CalendarDatePicker SelectedDate="{Binding CustomToDate}"
                               SelectedDateFormat="Custom"
                               CustomDateFormatString="dd/MM/yyyy"
@@ -190,13 +190,16 @@
                                        TextAlignment="Right" />
                           </Panel>
                           <Button Grid.Column="8"
-                                  Classes="secondary"
-                                  MinHeight="28"
-                                  Padding="8,3"
-                                  FontSize="12"
+                                  Classes="icon-btn"
+                                  Width="28"
+                                  Height="28"
                                   HorizontalAlignment="Right"
-                                  Content="Detalle"
-                                  Command="{Binding ViewDetailCommand}" />
+                                  Command="{Binding ViewDetailCommand}"
+                                  ToolTip.Tip="Ver detalles">
+                            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Eye}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                      Width="14"
+                                      Height="14" />
+                          </Button>
                         </Grid>
                       </Border>
                     </DataTemplate>

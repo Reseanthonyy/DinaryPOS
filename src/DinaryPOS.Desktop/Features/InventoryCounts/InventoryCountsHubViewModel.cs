@@ -42,7 +42,7 @@ public sealed partial class InventoryCountsHubViewModel : PageViewModelBase
 
     public override string Title => "Inventariar";
 
-    public override string Subtitle => "Conteo físico en borrador e historial de inventarios concluidos.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.InventoryCount;
 

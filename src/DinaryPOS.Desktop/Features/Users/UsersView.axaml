@@ -16,7 +16,7 @@
         <TextBox Grid.Column="0"
                  Classes="fluent-input"
                  Text="{Binding SearchText}"
-                 PlaceholderText="Buscar usuario por nombre, usuario o correo..."
+                 PlaceholderText="Buscar usuario..."
                  Height="34"
                  Margin="0,0,12,0">
           <TextBox.InnerLeftContent>
@@ -234,15 +234,12 @@
                   BorderBrush="{DynamicResource BorderSubtleBrush}"
                   BorderThickness="0,0,0,1">
             <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="2">
-                <TextBlock Text="{Binding EditorTitle}"
-                           FontSize="17"
-                           FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimaryBrush}" />
-                <TextBlock Text="Los campos marcados con * son obligatorios."
-                           FontSize="12"
-                           Foreground="{DynamicResource TextMutedBrush}" />
-              </StackPanel>
+              <TextBlock Grid.Column="0"
+                         Text="{Binding EditorTitle}"
+                         FontSize="17"
+                         FontWeight="SemiBold"
+                         VerticalAlignment="Center"
+                         Foreground="{DynamicResource TextPrimaryBrush}" />
               <Button Grid.Column="1"
                       Classes="icon-btn"
                       Command="{Binding CancelEditorCommand}"

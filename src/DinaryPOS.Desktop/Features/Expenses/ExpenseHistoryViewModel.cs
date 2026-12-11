@@ -260,7 +260,7 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
 
     public override string Title => "Historial de gastos";
 
-    public override string Subtitle => "Registro y consulta de gastos operativos del negocio.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.Expenses;
 

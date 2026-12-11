@@ -78,7 +78,7 @@ public sealed partial class SuppliersViewModel : PageViewModelBase
 
     public override string Title => "Proveedores";
 
-    public override string Subtitle => "Directorio de proveedores, datos de contacto y vínculo con el inventario.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.Suppliers;
 

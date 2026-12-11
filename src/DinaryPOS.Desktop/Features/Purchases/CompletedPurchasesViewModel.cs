@@ -32,7 +32,7 @@ public sealed partial class CompletedPurchasesViewModel : PageViewModelBase
 
     public override string Title => "Compras realizadas";
 
-    public override string Subtitle => "Historial de compras concluidas e ingresadas al inventario.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.CheckCircle;
 

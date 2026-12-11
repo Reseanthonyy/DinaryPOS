@@ -74,7 +74,7 @@ public sealed partial class SalesGroupsViewModel : PageViewModelBase
 
     public override string Title => "Grupos de Venta";
 
-    public override string Subtitle => "Accesos rápidos y pestañas visuales para productos frecuentes en el Punto de Venta.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.SalesGroups;
 

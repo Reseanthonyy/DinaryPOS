@@ -68,7 +68,7 @@ public sealed partial class CompletedInventoryCountsViewModel : PageViewModelBas
 
     public override string Title => "Inventarios concluidos";
 
-    public override string Subtitle => "Historial de conteos físicos aplicados al inventario.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.CheckCircle;
 
@@ -210,8 +210,8 @@ public sealed class InventoryCountDetailModalViewModel
     public string Title => IsDraft ? $"Borrador {Dto.FolioDisplay}" : $"Inventario {Dto.FolioDisplay}";
 
     public string LivePreviewSubtitle => IsDraft
-        ? "Existencias y precio costo actuales del catálogo"
-        : "Snapshot histórico congelado al concluir (no modificable)";
+        ? "Valores actuales"
+        : "Valores históricos";
 
     public bool HasItemsWithoutCost => Dto.Items.Any(i => !i.UnitCostSnapshot.HasValue);
 

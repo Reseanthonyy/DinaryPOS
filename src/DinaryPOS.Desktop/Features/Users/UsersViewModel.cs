@@ -105,7 +105,7 @@ public sealed partial class UsersViewModel : PageViewModelBase
 
     public override string Title => "Usuarios";
 
-    public override string Subtitle => "Cuentas de acceso, roles y control de operadores de la tienda.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.Users;
 

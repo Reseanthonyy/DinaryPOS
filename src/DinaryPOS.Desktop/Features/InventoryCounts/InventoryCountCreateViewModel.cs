@@ -118,7 +118,7 @@ public sealed partial class InventoryCountCreateViewModel : PageViewModelBase
 
     public override string Title => "Nuevo inventario";
 
-    public override string Subtitle => "Captura el conteo físico por proveedor o producto antes de concluir.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.InventoryCount;
 

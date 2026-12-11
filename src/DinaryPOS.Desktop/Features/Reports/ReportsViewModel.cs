@@ -8,7 +8,7 @@ public sealed class ReportsViewModel : PageViewModelBase
 
     public override string Title => "Reportes";
 
-    public override string Subtitle => "Resumen de ventas, productos más vendidos, utilidad estimada e inventario bajo.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.Reports;
 

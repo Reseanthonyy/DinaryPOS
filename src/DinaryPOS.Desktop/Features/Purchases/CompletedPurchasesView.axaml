@@ -11,7 +11,7 @@
       <TextBox DockPanel.Dock="Top"
                Classes="fluent-input"
                Text="{Binding SearchText}"
-               PlaceholderText="Buscar compra realizada por folio, proveedor o nota..."
+               PlaceholderText="Buscar compra..."
                Height="34"
                Margin="0,0,0,12">
         <TextBox.InnerLeftContent>

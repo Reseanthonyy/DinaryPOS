@@ -10,15 +10,10 @@
       <Grid DockPanel.Dock="Top"
             ColumnDefinitions="*,Auto"
             Margin="0,0,0,12">
-        <TextBlock Grid.Column="0"
-                   Text="Configura pagos fijos que se registran solos en su fecha o gastos variables con recordatorio previo."
-                   FontSize="12.5"
-                   Foreground="{DynamicResource TextMutedBrush}"
-                   VerticalAlignment="Center" />
-
         <Button Grid.Column="1"
                 Classes="primary"
                 Height="34"
+                ToolTip.Tip="Configura pagos fijos automáticos o gastos variables con recordatorio previo."
                 Command="{Binding OpenNewRuleCommand}">
           <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
             <PathIcon Data="{Binding Source={x:Static common:AppIcons.Plus}, Converter={x:Static common:PathGeometryConverter.Instance}}"
@@ -266,7 +261,7 @@
             <TextBox Classes="fluent-input"
                      Text="{Binding EditorNotes}"
                      MaxLength="500"
-                     PlaceholderText="Referencia o detalle opcional..." />
+                     PlaceholderText="Nota opcional..." />
           </StackPanel>
 
           <Border IsVisible="{Binding HasEditorError}"

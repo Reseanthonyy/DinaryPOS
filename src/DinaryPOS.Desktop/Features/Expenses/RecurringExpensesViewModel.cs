@@ -175,7 +175,7 @@ public sealed partial class RecurringExpensesViewModel : PageViewModelBase
 
     public override string Title => "Gastos programados";
 
-    public override string Subtitle => "Reglas de gastos fijos automáticos y variables con recordatorio.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.CalendarClock;
 

@@ -72,7 +72,7 @@ public sealed partial class MonthlyProfitReportViewModel : PageViewModelBase
 
     public override string Title => "Utilidad mensual";
 
-    public override string Subtitle => "Resumen mensual de ingresos, costo de lo vendido, gastos, IVA y ganancia neta.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.Reports;
 
