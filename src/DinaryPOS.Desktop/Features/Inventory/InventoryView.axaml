@@ -191,48 +191,14 @@
                 </Grid>
             </Border>
 
-            <!-- Product List / Empty State -->
-            <Grid>
-                <!-- Empty State -->
-                <Border Classes="card"
-                        IsVisible="{Binding IsEmpty}"
-                        Padding="32"
-                        VerticalAlignment="Center"
-                        HorizontalAlignment="Center"
-                        MaxWidth="460">
-                    <StackPanel Spacing="12" HorizontalAlignment="Center">
-                        <Border Width="44"
-                                Height="44"
-                                CornerRadius="6"
-                                Background="{DynamicResource AccentSoftBrush}"
-                                HorizontalAlignment="Center">
-                            <PathIcon Data="{Binding IconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
-                                      Width="20"
-                                      Height="20"
-                                      Foreground="{DynamicResource AccentForegroundBrush}" />
-                        </Border>
-                        <TextBlock Text="Sin productos para mostrar"
-                                   FontSize="16"
-                                   FontWeight="SemiBold"
-                                   HorizontalAlignment="Center"
-                                   TextAlignment="Center"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="Registra tu primer producto o ajusta los filtros de búsqueda actuales."
-                                   FontSize="13"
-                                   TextAlignment="Center"
-                                   TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextSecondaryBrush}" />
-                    </StackPanel>
-                </Border>
+            <!-- Product Table Card -->
+            <Border Classes="card" ClipToBounds="True">
+                <DockPanel LastChildFill="True">
+                    <controls:PaginationBar DockPanel.Dock="Bottom"
+                                            DataContext="{Binding Pagination}"
+                                            IsVisible="{Binding $parent[UserControl].((vm:InventoryViewModel)DataContext).HasProducts}" />
 
-                <!-- Product Table Card -->
-                <Border Classes="card"
-                        IsVisible="{Binding HasProducts}"
-                        ClipToBounds="True">
-                    <DockPanel LastChildFill="True">
-                        <controls:PaginationBar DockPanel.Dock="Bottom"
-                                                DataContext="{Binding Pagination}" />
-
+                    <Grid>
                         <ScrollViewer HorizontalScrollBarVisibility="Auto"
                                       VerticalScrollBarVisibility="Disabled">
                             <DockPanel LastChildFill="True"
@@ -324,6 +290,7 @@
 
                                 <!-- Rows (Virtualized) -->
                                 <ListBox Classes="virtual-table"
+                                         IsVisible="{Binding HasProducts}"
                                          ItemsSource="{Binding Products}">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:ProductRowViewModel">
@@ -520,9 +487,29 @@
                             </ListBox>
                         </DockPanel>
                     </ScrollViewer>
-                </DockPanel>
-                </Border>
-            </Grid>
+
+                    <!-- Empty State (centered to actual card width, outside horizontal ScrollViewer) -->
+                    <Grid IsVisible="{Binding IsEmpty}" Margin="32,56,32,32">
+                        <StackPanel HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Spacing="8"
+                                    MaxWidth="380">
+                            <TextBlock Text="No hay productos para mostrar"
+                                       FontSize="15"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       HorizontalAlignment="Center"
+                                       TextAlignment="Center" />
+                            <TextBlock Text="Registra tu primer producto para empezar a vender o limpia la búsqueda."
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       TextWrapping="Wrap"
+                                       TextAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </DockPanel>
+            </Border>
         </DockPanel>
 
         <!-- Product Slide-Over Drawer Overlay (2-Tab Pivot Layout) -->

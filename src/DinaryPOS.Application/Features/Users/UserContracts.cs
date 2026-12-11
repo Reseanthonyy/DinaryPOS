@@ -23,24 +23,23 @@ public enum AuthStartupState
 {
     NeedsInitialSetup = 0,
     NeedsLogin = 1,
-    Authenticated = 2,
 }
 
 public sealed record AuthStatusDto(
     AuthStartupState State,
-    AuthenticatedUser? User = null);
+    string? RememberedUsername = null);
 
 public sealed record SetupInitialAdminRequest(
     string FullName,
     string Username,
     string? Email,
     string Password,
-    bool RememberSession = true);
+    bool RememberUsername = true);
 
 public sealed record LoginRequest(
     string Username,
     string Password,
-    bool RememberSession);
+    bool RememberUsername = false);
 
 public sealed record SaveUserRequest(
     Guid? Id,

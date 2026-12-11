@@ -8,7 +8,7 @@ public enum AppThemePreference
 
 public sealed record UserPreferences(
     AppThemePreference Theme = AppThemePreference.Light,
-    Guid? RememberedUserId = null);
+    string? RememberedUsername = null);
 
 public interface IUserPreferencesStorage
 {

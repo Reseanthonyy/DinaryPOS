@@ -63,7 +63,7 @@ public sealed class LoginHandler
         var preferences = _preferencesStorage.Load();
         _preferencesStorage.Save(preferences with
         {
-            RememberedUserId = request.RememberSession ? user.Id : null,
+            RememberedUsername = request.RememberUsername ? user.Username : null,
         });
 
         return Result.Success(authenticated);

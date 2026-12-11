@@ -13,6 +13,12 @@ public partial class MainWindow : Window
         InitializeComponent();
     }
 
+    public void CloseWithoutAutoSave()
+    {
+        _allowClose = true;
+        Close();
+    }
+
     protected override async void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);

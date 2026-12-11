@@ -1,3 +1,4 @@
+using DinaryPOS.Desktop.Features.Auth;
 using DinaryPOS.Desktop.Features.CashRegister;
 using DinaryPOS.Desktop.Features.Categories;
 using DinaryPOS.Desktop.Features.Dashboard;
@@ -28,7 +29,9 @@ public static class DependencyInjection
         services.AddSingleton<ICatalogFilePickerService, AvaloniaCatalogFilePickerService>();
         services.AddSingleton<IToastService, ToastService>();
         services.AddSingleton<MainWindowViewModel>();
-        services.AddSingleton<MainWindow>();
+        services.AddTransient<MainWindow>();
+        services.AddTransient<AuthViewModel>();
+        services.AddTransient<AuthWindow>();
 
         // Feature ViewModels
         services.AddTransient<DashboardViewModel>();

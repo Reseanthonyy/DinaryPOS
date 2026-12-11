@@ -88,23 +88,23 @@ public sealed class UsersAndAuditIntegrationTests : IAsyncLifetime
         Assert.Equal(AuthStartupState.NeedsInitialSetup, initialStatus.State);
         Assert.False(currentUser.IsAuthenticated);
 
-        // 2. Setup initial admin + remember session
+        // 2. Setup initial admin + remember username
         prefs.Save(new UserPreferences(AppThemePreference.Dark));
         var adminResult = await setupAdmin.HandleAsync(new SetupInitialAdminRequest(
             FullName: "Rosa Hernández",
             Username: "rosa",
             Email: "rosa@tienda.mx",
             Password: "1234",
-            RememberSession: true));
+            RememberUsername: true));
 
         Assert.True(adminResult.IsSuccess);
         Assert.Equal(UserRole.Administrator, adminResult.Value.Role);
         Assert.True(currentUser.IsAdministrator);
 
-        // Theme is preserved alongside RememberedUserId
+        // Theme is preserved alongside RememberedUsername
         var savedPrefs = prefs.Load();
         Assert.Equal(AppThemePreference.Dark, savedPrefs.Theme);
-        Assert.Equal(adminResult.Value.Id, savedPrefs.RememberedUserId);
+        Assert.Equal("rosa", savedPrefs.RememberedUsername);
 
         // 3. Cannot setup initial admin twice
         var duplicateSetup = await setupAdmin.HandleAsync(new SetupInitialAdminRequest(
@@ -112,11 +112,16 @@ public sealed class UsersAndAuditIntegrationTests : IAsyncLifetime
         Assert.True(duplicateSetup.IsFailure);
         Assert.Equal("User.AlreadyInitialized", duplicateSetup.Error.Code);
 
-        // 4. Restart with RememberedUserId auto-authenticates
+        // 4. Restart with RememberedUsername still requires login and returns saved username
         currentUser.SetCurrentUser(null);
-        var restoredStatus = await getStatus.HandleAsync();
-        Assert.Equal(AuthStartupState.Authenticated, restoredStatus.State);
-        Assert.Equal("Rosa Hernández", currentUser.CurrentUser?.FullName);
+        var restartedStatus = await getStatus.HandleAsync();
+        Assert.Equal(AuthStartupState.NeedsLogin, restartedStatus.State);
+        Assert.Equal("rosa", restartedStatus.RememberedUsername);
+        Assert.False(currentUser.IsAuthenticated);
+
+        // Re-authenticate as admin to manage users
+        var reLogin = await login.HandleAsync(new LoginRequest("rosa", "1234", RememberUsername: true));
+        Assert.True(reLogin.IsSuccess);
 
         // 5. Create cashier and enforce username uniqueness (case-insensitive)
         var cashierResult = await saveUser.HandleAsync(new SaveUserRequest(
@@ -153,30 +158,31 @@ public sealed class UsersAndAuditIntegrationTests : IAsyncLifetime
         Assert.True(demoteLastAdmin.IsFailure);
         Assert.Equal("User.LastActiveAdmin", demoteLastAdmin.Error.Code);
 
-        // 7. Deactivate cashier -> login blocked
+        // 7. Deactivate cashier -> login blocked; logout preserves RememberedUsername
         var deactivateCashier = await toggleActive.HandleAsync(cashierResult.Value, isActive: false);
         Assert.True(deactivateCashier.IsSuccess);
 
         logout.Handle();
         Assert.False(currentUser.IsAuthenticated);
-        Assert.Null(prefs.Load().RememberedUserId);
+        Assert.Equal("rosa", prefs.Load().RememberedUsername);
         Assert.Equal(AppThemePreference.Dark, prefs.Load().Theme);
 
         var afterLogoutStatus = await getStatus.HandleAsync();
         Assert.Equal(AuthStartupState.NeedsLogin, afterLogoutStatus.State);
+        Assert.Equal("rosa", afterLogoutStatus.RememberedUsername);
 
-        var inactiveLogin = await login.HandleAsync(new LoginRequest("sofia", "4321", RememberSession: false));
+        var inactiveLogin = await login.HandleAsync(new LoginRequest("sofia", "4321", RememberUsername: false));
         Assert.True(inactiveLogin.IsFailure);
         Assert.Equal("Auth.InactiveUser", inactiveLogin.Error.Code);
 
-        var badPassword = await login.HandleAsync(new LoginRequest("rosa", "wrong", RememberSession: false));
+        var badPassword = await login.HandleAsync(new LoginRequest("rosa", "wrong", RememberUsername: false));
         Assert.True(badPassword.IsFailure);
         Assert.Equal("Auth.InvalidCredentials", badPassword.Error.Code);
 
-        // 8. Admin login succeeds without RememberSession
-        var adminLogin = await login.HandleAsync(new LoginRequest("ROSA", "1234", RememberSession: false));
+        // 8. Admin login succeeds without RememberUsername and clears saved username
+        var adminLogin = await login.HandleAsync(new LoginRequest("ROSA", "1234", RememberUsername: false));
         Assert.True(adminLogin.IsSuccess);
-        Assert.Null(prefs.Load().RememberedUserId);
+        Assert.Null(prefs.Load().RememberedUsername);
     }
 
     [Fact]
@@ -262,7 +268,7 @@ public sealed class UsersAndAuditIntegrationTests : IAsyncLifetime
 
         // Switch user to Ana and register a second sale
         logout.Handle();
-        await login.HandleAsync(new LoginRequest("ana", "1234", RememberSession: false));
+        await login.HandleAsync(new LoginRequest("ana", "1234", RememberUsername: false));
 
         await completeSale.HandleAsync(new CompleteSaleRequest(
             [new CompleteSaleItemRequest(productId, 2m)],

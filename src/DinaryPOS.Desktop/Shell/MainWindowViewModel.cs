@@ -31,9 +31,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private readonly PurchasesHubViewModel _purchasesHub;
     private readonly InventoryCountsHubViewModel _inventoryCountsHub;
     private readonly ProcessDueRecurringExpensesHandler _processRecurringExpenses;
-    private readonly GetAuthStatusHandler _getAuthStatus;
-    private readonly SetupInitialAdminHandler _setupInitialAdmin;
-    private readonly LoginHandler _loginHandler;
     private readonly LogoutHandler _logoutHandler;
     private readonly ICurrentUserService _currentUserService;
     private readonly IReadOnlyList<NavigationItem> _allNodes;
@@ -55,58 +52,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(ThemeButtonLabel))]
     private bool _isDarkTheme;
 
-    // Auth / session views
-    [ObservableProperty]
-    private bool _isInitializingAuth = true;
-
-    [ObservableProperty]
-    private bool _isInitialSetupVisible;
-
-    [ObservableProperty]
-    private bool _isLoginVisible;
-
     [ObservableProperty]
     private bool _isAuthenticated;
-
-    [ObservableProperty]
-    private bool _isSubmittingAuth;
-
-    // Initial setup form
-    [ObservableProperty]
-    private string _setupFullName = string.Empty;
-
-    [ObservableProperty]
-    private string _setupUsername = string.Empty;
-
-    [ObservableProperty]
-    private string _setupEmail = string.Empty;
-
-    [ObservableProperty]
-    private string _setupPassword = string.Empty;
-
-    [ObservableProperty]
-    private string _setupConfirmPassword = string.Empty;
-
-    [ObservableProperty]
-    private bool _setupRememberSession = true;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSetupError))]
-    private string? _setupError;
-
-    // Login form
-    [ObservableProperty]
-    private string _loginUsername = string.Empty;
-
-    [ObservableProperty]
-    private string _loginPassword = string.Empty;
-
-    [ObservableProperty]
-    private bool _loginRememberSession = true;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasLoginError))]
-    private string? _loginError;
 
     // Active user display
     [ObservableProperty]
@@ -128,9 +75,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         PurchasesHubViewModel purchasesHub,
         InventoryCountsHubViewModel inventoryCountsHub,
         ProcessDueRecurringExpensesHandler processRecurringExpenses,
-        GetAuthStatusHandler getAuthStatus,
-        SetupInitialAdminHandler setupInitialAdmin,
-        LoginHandler loginHandler,
         LogoutHandler logoutHandler,
         ICurrentUserService currentUserService)
     {
@@ -139,9 +83,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _purchasesHub = purchasesHub;
         _inventoryCountsHub = inventoryCountsHub;
         _processRecurringExpenses = processRecurringExpenses;
-        _getAuthStatus = getAuthStatus;
-        _setupInitialAdmin = setupInitialAdmin;
-        _loginHandler = loginHandler;
         _logoutHandler = logoutHandler;
         _currentUserService = currentUserService;
         Toast = toastService;
@@ -337,10 +278,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     public bool HasPendingAutoSave => HasPendingPurchaseAutoSave || HasPendingInventoryCountAutoSave;
 
-    public bool HasSetupError => !string.IsNullOrWhiteSpace(SetupError);
-
-    public bool HasLoginError => !string.IsNullOrWhiteSpace(LoginError);
-
     public double SidebarWidth => IsSidebarExpanded ? 244 : 56;
 
     public bool IsSidebarCollapsed => !IsSidebarExpanded;
@@ -355,109 +292,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     public static string LogoutIconData => AppIcons.Logout;
 
-    public async Task InitializeSessionAsync()
-    {
-        IsInitializingAuth = true;
-        try
-        {
-            var status = await _getAuthStatus.HandleAsync();
-            switch (status.State)
-            {
-                case AuthStartupState.NeedsInitialSetup:
-                    IsAuthenticated = false;
-                    IsLoginVisible = false;
-                    IsInitialSetupVisible = true;
-                    break;
-                case AuthStartupState.Authenticated:
-                    EnterAuthenticatedWorkspace(navigateToDashboard: true);
-                    break;
-                default:
-                    IsAuthenticated = false;
-                    IsInitialSetupVisible = false;
-                    IsLoginVisible = true;
-                    break;
-            }
-        }
-        finally
-        {
-            IsInitializingAuth = false;
-        }
-    }
-
-    [RelayCommand]
-    private async Task SubmitInitialSetupAsync()
-    {
-        if (IsSubmittingAuth)
-        {
-            return;
-        }
-
-        SetupError = null;
-        if (!string.Equals(SetupPassword, SetupConfirmPassword, StringComparison.Ordinal))
-        {
-            SetupError = "Las contraseñas no coinciden.";
-            return;
-        }
-
-        IsSubmittingAuth = true;
-        try
-        {
-            var result = await _setupInitialAdmin.HandleAsync(new SetupInitialAdminRequest(
-                FullName: SetupFullName,
-                Username: SetupUsername,
-                Email: SetupEmail,
-                Password: SetupPassword,
-                RememberSession: SetupRememberSession));
-
-            if (result.IsFailure)
-            {
-                SetupError = result.Error.Message;
-                return;
-            }
-
-            SetupPassword = string.Empty;
-            SetupConfirmPassword = string.Empty;
-            EnterAuthenticatedWorkspace(navigateToDashboard: true);
-            Toast.ShowSuccess($"Cuenta principal creada. Bienvenido, {result.Value.FullName}.");
-        }
-        finally
-        {
-            IsSubmittingAuth = false;
-        }
-    }
-
-    [RelayCommand]
-    private async Task SubmitLoginAsync()
-    {
-        if (IsSubmittingAuth)
-        {
-            return;
-        }
-
-        LoginError = null;
-        IsSubmittingAuth = true;
-        try
-        {
-            var result = await _loginHandler.HandleAsync(new LoginRequest(
-                Username: LoginUsername,
-                Password: LoginPassword,
-                RememberSession: LoginRememberSession));
-
-            if (result.IsFailure)
-            {
-                LoginError = result.Error.Message;
-                return;
-            }
-
-            LoginPassword = string.Empty;
-            EnterAuthenticatedWorkspace(navigateToDashboard: true);
-            Toast.ShowSuccess($"Sesión iniciada como {result.Value.FullName}.");
-        }
-        finally
-        {
-            IsSubmittingAuth = false;
-        }
-    }
+    public event EventHandler? LoggedOut;
 
     [RelayCommand]
     private async Task LogoutAsync()
@@ -472,11 +307,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
 
         _logoutHandler.Handle();
-        LoginPassword = string.Empty;
-        LoginError = null;
         IsAuthenticated = false;
-        IsInitialSetupVisible = false;
-        IsLoginVisible = true;
+        LoggedOut?.Invoke(this, EventArgs.Empty);
     }
 
     public Task AutoSavePendingPurchaseDraftAsync() => _purchasesHub.AutoSavePendingDraftAsync();
@@ -518,10 +350,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         });
     }
 
-    private void EnterAuthenticatedWorkspace(bool navigateToDashboard)
+    public void EnterAuthenticatedWorkspace(bool navigateToDashboard = true)
     {
-        IsInitialSetupVisible = false;
-        IsLoginVisible = false;
+        IsDarkTheme = _preferencesStorage.Load().Theme == AppThemePreference.Dark;
         IsAuthenticated = true;
         SyncCurrentUserState();
 

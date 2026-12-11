@@ -1,0 +1,183 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:auth="using:DinaryPOS.Desktop.Features.Auth"
+        xmlns:common="using:DinaryPOS.Desktop.Common"
+        x:Class="DinaryPOS.Desktop.Features.Auth.AuthWindow"
+        x:DataType="auth:AuthViewModel"
+        Title="{Binding WindowTitle}"
+        Width="430"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource AppBackgroundBrush}">
+
+  <Grid Margin="26,24,26,26">
+    <!-- Initial Setup Form (First Run) -->
+    <StackPanel IsVisible="{Binding IsInitialSetup}" Spacing="14">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <Border Width="34"
+                  Height="34"
+                  CornerRadius="8"
+                  Background="{DynamicResource AccentPrimaryBrush}">
+            <TextBlock Text="D"
+                       FontSize="17"
+                       FontWeight="Bold"
+                       Foreground="White"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Text="Crear cuenta principal"
+                     FontSize="18"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource TextPrimaryBrush}"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+
+        <Button Grid.Column="1"
+                Classes="icon-btn"
+                Width="32"
+                Height="32"
+                VerticalAlignment="Center"
+                Command="{Binding ToggleThemeCommand}"
+                ToolTip.Tip="{Binding ThemeButtonLabel}">
+          <PathIcon Data="{Binding ThemeIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                    Width="15"
+                    Height="15" />
+        </Button>
+      </Grid>
+
+      <Border IsVisible="{Binding HasSetupError}"
+              CornerRadius="6"
+              Padding="10,8"
+              Background="{DynamicResource DangerSoftBrush}">
+        <TextBlock Text="{Binding SetupError}"
+                   FontSize="12.5"
+                   Foreground="{DynamicResource DangerTextBrush}"
+                   TextWrapping="Wrap" />
+      </Border>
+
+      <StackPanel>
+        <TextBlock Classes="field-label" Text="Nombre completo *" />
+        <TextBox x:Name="SetupFullNameBox"
+                 Classes="fluent-input"
+                 Text="{Binding SetupFullName}"
+                 MaxLength="120"
+                 PlaceholderText="Ej. Rosa Hernández" />
+      </StackPanel>
+
+      <StackPanel>
+        <TextBlock Classes="field-label" Text="Usuario *" />
+        <TextBox Classes="fluent-input"
+                 Text="{Binding SetupUsername}"
+                 MaxLength="40"
+                 PlaceholderText="Ej. admin" />
+      </StackPanel>
+
+      <Grid ColumnDefinitions="*,12,*">
+        <StackPanel Grid.Column="0">
+          <TextBlock Classes="field-label" Text="Contraseña *" />
+          <TextBox Classes="fluent-input"
+                   Text="{Binding SetupPassword}"
+                   PasswordChar="•"
+                   MaxLength="128"
+                   PlaceholderText="Mín. 4 caracteres" />
+        </StackPanel>
+        <StackPanel Grid.Column="2">
+          <TextBlock Classes="field-label" Text="Confirmar *" />
+          <TextBox Classes="fluent-input"
+                   Text="{Binding SetupConfirmPassword}"
+                   PasswordChar="•"
+                   MaxLength="128" />
+        </StackPanel>
+      </Grid>
+
+      <CheckBox IsChecked="{Binding SetupRememberUsername}"
+                Content="Recordar usuario"
+                FontSize="12.5" />
+
+      <Button Classes="primary"
+              HorizontalAlignment="Stretch"
+              Height="38"
+              IsDefault="{Binding IsInitialSetup}"
+              IsEnabled="{Binding !IsSubmittingAuth}"
+              Command="{Binding SubmitInitialSetupCommand}"
+              Content="Crear cuenta" />
+    </StackPanel>
+
+    <!-- Login Form -->
+    <StackPanel IsVisible="{Binding IsLogin}" Spacing="14">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <Border Width="34"
+                  Height="34"
+                  CornerRadius="8"
+                  Background="{DynamicResource AccentPrimaryBrush}">
+            <TextBlock Text="D"
+                       FontSize="17"
+                       FontWeight="Bold"
+                       Foreground="White"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Text="Iniciar sesión"
+                     FontSize="18"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource TextPrimaryBrush}"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+
+        <Button Grid.Column="1"
+                Classes="icon-btn"
+                Width="32"
+                Height="32"
+                VerticalAlignment="Center"
+                Command="{Binding ToggleThemeCommand}"
+                ToolTip.Tip="{Binding ThemeButtonLabel}">
+          <PathIcon Data="{Binding ThemeIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                    Width="15"
+                    Height="15" />
+        </Button>
+      </Grid>
+
+      <Border IsVisible="{Binding HasLoginError}"
+              CornerRadius="6"
+              Padding="10,8"
+              Background="{DynamicResource DangerSoftBrush}">
+        <TextBlock Text="{Binding LoginError}"
+                   FontSize="12.5"
+                   Foreground="{DynamicResource DangerTextBrush}"
+                   TextWrapping="Wrap" />
+      </Border>
+
+      <StackPanel>
+        <TextBlock Classes="field-label" Text="Usuario" />
+        <TextBox x:Name="LoginUsernameBox"
+                 Classes="fluent-input"
+                 Text="{Binding LoginUsername}"
+                 MaxLength="40" />
+      </StackPanel>
+
+      <StackPanel>
+        <TextBlock Classes="field-label" Text="Contraseña" />
+        <TextBox x:Name="LoginPasswordBox"
+                 Classes="fluent-input"
+                 Text="{Binding LoginPassword}"
+                 PasswordChar="•"
+                 MaxLength="128" />
+      </StackPanel>
+
+      <CheckBox IsChecked="{Binding LoginRememberUsername}"
+                Content="Recordar usuario"
+                FontSize="12.5" />
+
+      <Button Classes="primary"
+              HorizontalAlignment="Stretch"
+              Height="38"
+              IsDefault="{Binding IsLogin}"
+              IsEnabled="{Binding !IsSubmittingAuth}"
+              Command="{Binding SubmitLoginCommand}"
+              Content="Entrar" />
+    </StackPanel>
+  </Grid>
+</Window>

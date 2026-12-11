@@ -72,7 +72,7 @@ public sealed class InventoryCountIntegrationTests : IAsyncLifetime
             Username: "rosa",
             Email: null,
             Password: "Password1!",
-            RememberSession: false));
+            RememberUsername: false));
         Assert.True(adminRes.IsSuccess);
 
         var quickCreate = _services.GetRequiredService<QuickCreateLookupHandler>();

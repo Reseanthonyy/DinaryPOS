@@ -17,6 +17,7 @@ using DinaryPOS.Application.Features.Purchases.SavePurchase;
 using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
 using DinaryPOS.Application.Features.Users;
 using DinaryPOS.Desktop.Common;
+using DinaryPOS.Desktop.Features.Auth;
 using DinaryPOS.Desktop.Features.InventoryCounts;
 using DinaryPOS.Desktop.Features.Purchases;
 using DinaryPOS.Desktop.Features.Users;
@@ -181,6 +182,8 @@ public sealed class UsersViewModelTests
 
     private static (
         MainWindowViewModel Shell,
+        AuthViewModel AuthVm,
+        GetAuthStatusHandler GetAuthStatus,
         UsersViewModel UsersVm,
         FakeUserRepository UserRepo,
         FakePreferencesStorage Prefs,
@@ -195,10 +198,10 @@ public sealed class UsersViewModelTests
         var nav = new FakeShellNavigationService();
         var toast = new FakeToastService();
 
-        var getAuthStatus = new GetAuthStatusHandler(userRepo, prefs, currentUser, TimeProvider.System);
+        var getAuthStatus = new GetAuthStatusHandler(userRepo, prefs, currentUser);
         var setupAdmin = new SetupInitialAdminHandler(userRepo, hasher, prefs, currentUser, TimeProvider.System);
         var login = new LoginHandler(userRepo, hasher, prefs, currentUser, TimeProvider.System);
-        var logout = new LogoutHandler(currentUser, prefs);
+        var logout = new LogoutHandler(currentUser);
         var getUsers = new GetUsersHandler(userRepo);
         var saveUser = new SaveUserHandler(userRepo, hasher, currentUser, TimeProvider.System);
         var toggleActive = new ToggleUserActiveHandler(userRepo, currentUser, TimeProvider.System);
@@ -233,21 +236,19 @@ public sealed class UsersViewModelTests
             purchasesHub,
             inventoryCountsHub,
             processRecurring,
-            getAuthStatus,
-            setupAdmin,
-            login,
             logout,
             currentUser);
 
+        var authVm = new AuthViewModel(setupAdmin, login, prefs);
         var usersVm = new UsersViewModel(getUsers, saveUser, toggleActive, currentUser, toast);
 
-        return (shell, usersVm, userRepo, prefs, currentUser, nav, toast);
+        return (shell, authVm, getAuthStatus, usersVm, userRepo, prefs, currentUser, nav, toast);
     }
 
     [Fact]
     public async Task UsersViewModel_CreateMismatchEditAndToggleActive_ShouldUpdateListAndShowErrors()
     {
-        var (_, usersVm, userRepo, _, currentUser, _, toast) = CreateHarness();
+        var (_, _, _, usersVm, userRepo, _, currentUser, _, toast) = CreateHarness();
         var admin = User.Create("Rosa Admin", "rosa", "HASH:1234", UserRole.Administrator, null, DateTimeOffset.UtcNow).Value;
         userRepo.Users.Add(admin);
         currentUser.SetCurrentUser(new AuthenticatedUser(admin.Id, admin.FullName, admin.Username, admin.Role));
@@ -282,57 +283,77 @@ public sealed class UsersViewModelTests
     }
 
     [Fact]
-    public async Task MainWindowViewModel_AuthFlowRoleVisibilityThemeAndLogout_ShouldBehaveCorrectly()
+    public async Task AuthAndShell_AuthFlowRoleVisibilityThemeAndLogout_ShouldBehaveCorrectly()
     {
-        var (shell, _, userRepo, prefs, currentUser, nav, _) = CreateHarness();
+        var (shell, authVm, getAuthStatus, _, userRepo, prefs, _, nav, _) = CreateHarness();
 
-        // 1. Fresh startup shows Initial Setup
-        await shell.InitializeSessionAsync();
-        Assert.True(shell.IsInitialSetupVisible);
-        Assert.False(shell.IsLoginVisible);
+        string? lastWelcomeMessage = null;
+        var loggedOutCount = 0;
+        authVm.Authenticated += (_, args) =>
+        {
+            lastWelcomeMessage = args.WelcomeMessage;
+            shell.EnterAuthenticatedWorkspace(navigateToDashboard: true);
+        };
+        shell.LoggedOut += (_, _) =>
+        {
+            loggedOutCount++;
+            authVm.ConfigureMode(isInitialSetup: false);
+        };
+
+        // 1. Fresh startup detects Initial Setup
+        var startupStatus = await getAuthStatus.HandleAsync();
+        Assert.Equal(AuthStartupState.NeedsInitialSetup, startupStatus.State);
+        authVm.ConfigureMode(isInitialSetup: true);
+        Assert.True(authVm.IsInitialSetup);
+        Assert.False(authVm.IsLogin);
         Assert.False(shell.IsAuthenticated);
 
         // 2. Submitting initial admin authenticates and reveals Users nav item
-        shell.SetupFullName = "Rosa Hernández";
-        shell.SetupUsername = "rosa";
-        shell.SetupPassword = "1234";
-        shell.SetupConfirmPassword = "1234";
-        shell.SetupRememberSession = true;
-        await shell.SubmitInitialSetupCommand.ExecuteAsync(null);
+        authVm.SetupFullName = "Rosa Hernández";
+        authVm.SetupUsername = "rosa";
+        authVm.SetupPassword = "1234";
+        authVm.SetupConfirmPassword = "1234";
+        authVm.SetupRememberUsername = true;
+        await authVm.SubmitInitialSetupCommand.ExecuteAsync(null);
 
+        Assert.NotNull(lastWelcomeMessage);
         Assert.True(shell.IsAuthenticated);
-        Assert.False(shell.IsInitialSetupVisible);
         Assert.True(shell.IsAdministrator);
         Assert.Equal("Rosa Hernández", shell.ActiveUserName);
         var directories = shell.NavigationItems.First(n => n.ModuleKey == "directories");
         var usersNav = directories.Children.First(c => c.ModuleKey == "users");
         Assert.True(usersNav.IsVisible);
 
-        // 3. Toggling theme preserves RememberedUserId
-        var rememberedBeforeTheme = prefs.Load().RememberedUserId;
-        Assert.NotNull(rememberedBeforeTheme);
+        // 3. Toggling theme preserves RememberedUsername
+        var rememberedBeforeTheme = prefs.Load().RememberedUsername;
+        Assert.Equal("rosa", rememberedBeforeTheme);
         shell.ToggleThemeCommand.Execute(null);
-        Assert.Equal(rememberedBeforeTheme, prefs.Load().RememberedUserId);
+        Assert.Equal(rememberedBeforeTheme, prefs.Load().RememberedUsername);
         Assert.Equal(AppThemePreference.Dark, prefs.Load().Theme);
 
-        // 4. Logout clears session and switches to Login
+        // 4. Logout clears session, preserves RememberedUsername, and pre-fills LoginUsername
         await shell.LogoutCommand.ExecuteAsync(null);
         Assert.False(shell.IsAuthenticated);
-        Assert.True(shell.IsLoginVisible);
-        Assert.Null(prefs.Load().RememberedUserId);
+        Assert.Equal(1, loggedOutCount);
+        Assert.True(authVm.IsLogin);
+        Assert.False(authVm.IsInitialSetup);
+        Assert.Equal("rosa", authVm.LoginUsername);
+        Assert.True(authVm.LoginRememberUsername);
+        Assert.Equal("rosa", prefs.Load().RememberedUsername);
         Assert.Equal(AppThemePreference.Dark, prefs.Load().Theme);
 
-        // 5. Login as Cashier hides Directorios > Usuarios
+        // 5. Login as Cashier with RememberUsername=false hides Directorios > Usuarios and forgets username
         var cashier = User.Create("Sofía", "sofia", "HASH:4321", UserRole.Cashier, null, DateTimeOffset.UtcNow).Value;
         userRepo.Users.Add(cashier);
-        shell.LoginUsername = "sofia";
-        shell.LoginPassword = "4321";
-        shell.LoginRememberSession = false;
-        await shell.SubmitLoginCommand.ExecuteAsync(null);
+        authVm.LoginUsername = "sofia";
+        authVm.LoginPassword = "4321";
+        authVm.LoginRememberUsername = false;
+        await authVm.SubmitLoginCommand.ExecuteAsync(null);
 
         Assert.True(shell.IsAuthenticated);
         Assert.False(shell.IsAdministrator);
         Assert.False(usersNav.IsVisible);
+        Assert.Null(prefs.Load().RememberedUsername);
         Assert.Contains(typeof(Features.Dashboard.DashboardViewModel), nav.NavigatedTypes);
     }
 }

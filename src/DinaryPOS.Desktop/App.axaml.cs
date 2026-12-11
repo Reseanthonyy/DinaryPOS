@@ -1,10 +1,13 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
 using DinaryPOS.Application;
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Abstractions.Storage;
+using DinaryPOS.Application.Features.Users;
+using DinaryPOS.Desktop.Features.Auth;
 using DinaryPOS.Desktop.Shell;
 using DinaryPOS.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -41,14 +44,88 @@ public partial class App : Avalonia.Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var mainWindow = _serviceProvider.GetRequiredService<MainWindow>();
             var shellViewModel = _serviceProvider.GetRequiredService<MainWindowViewModel>();
-            mainWindow.DataContext = shellViewModel;
-            desktop.MainWindow = mainWindow;
+            shellViewModel.LoggedOut += (_, _) => ShowAuthWindow(desktop, isInitialSetup: false, showImmediately: true);
             desktop.Exit += (_, _) => _serviceProvider.Dispose();
-            _ = shellViewModel.InitializeSessionAsync();
+
+            var authStatus = _serviceProvider
+                .GetRequiredService<GetAuthStatusHandler>()
+                .HandleAsync()
+                .GetAwaiter()
+                .GetResult();
+
+            ShowAuthWindow(
+                desktop,
+                isInitialSetup: authStatus.State == AuthStartupState.NeedsInitialSetup,
+                showImmediately: false);
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private void ShowAuthWindow(
+        IClassicDesktopStyleApplicationLifetime desktop,
+        bool isInitialSetup,
+        bool showImmediately)
+    {
+        if (_serviceProvider is not { } services)
+        {
+            return;
+        }
+
+        var previousWindow = desktop.MainWindow;
+        var authViewModel = services.GetRequiredService<AuthViewModel>();
+        authViewModel.ConfigureMode(isInitialSetup);
+
+        var authWindow = services.GetRequiredService<AuthWindow>();
+        authWindow.DataContext = authViewModel;
+        authViewModel.Authenticated += (_, args) =>
+            ShowMainWindow(desktop, args.WelcomeMessage, authWindow, showImmediately: true);
+
+        desktop.MainWindow = authWindow;
+        if (showImmediately)
+        {
+            authWindow.Show();
+        }
+
+        if (previousWindow is MainWindow oldMainWindow)
+        {
+            oldMainWindow.CloseWithoutAutoSave();
+        }
+        else
+        {
+            previousWindow?.Close();
+        }
+    }
+
+    private void ShowMainWindow(
+        IClassicDesktopStyleApplicationLifetime desktop,
+        string? welcomeMessage,
+        Window? previousWindow,
+        bool showImmediately)
+    {
+        if (_serviceProvider is not { } services)
+        {
+            return;
+        }
+
+        var shellViewModel = services.GetRequiredService<MainWindowViewModel>();
+        shellViewModel.EnterAuthenticatedWorkspace(navigateToDashboard: true);
+
+        var mainWindow = services.GetRequiredService<MainWindow>();
+        mainWindow.DataContext = shellViewModel;
+
+        desktop.MainWindow = mainWindow;
+        if (showImmediately)
+        {
+            mainWindow.Show();
+        }
+
+        previousWindow?.Close();
+
+        if (!string.IsNullOrWhiteSpace(welcomeMessage))
+        {
+            shellViewModel.Toast.ShowSuccess(welcomeMessage);
+        }
     }
 }
