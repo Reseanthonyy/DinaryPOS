@@ -4,6 +4,8 @@ using DinaryPOS.Application.Common.Pagination;
 using DinaryPOS.Application.Features.Inventory.BulkUpdateProducts;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
+using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
+using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
@@ -15,6 +17,7 @@ using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
 using DinaryPOS.Desktop.Services;
 using DinaryPOS.Domain.Common;
 using DinaryPOS.Domain.Inventory;
+using DinaryPOS.Domain.InventoryCounts;
 using DinaryPOS.Domain.Purchases;
 using DinaryPOS.Domain.Sales;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -579,6 +582,124 @@ internal sealed class FakePurchaseRepository : IPurchaseRepository
     public Task<Result> DeleteDraftAsync(Guid purchaseId, CancellationToken cancellationToken = default)
     {
         Stored.RemoveAll(p => p.Id == purchaseId && p.Status == PurchaseStatus.Draft);
+        return Task.FromResult(Result.Success());
+    }
+}
+
+internal sealed class FakeInventoryCountRepository : IInventoryCountRepository
+{
+    private readonly FakeInventoryRepository? _inventoryRepo;
+    private long _nextFolio = 1;
+
+    public FakeInventoryCountRepository(FakeInventoryRepository? inventoryRepo = null)
+    {
+        _inventoryRepo = inventoryRepo;
+    }
+
+    public List<InventoryCountDetailDto> Stored { get; } = [];
+
+    public SaveInventoryCountRequest? LastSaveRequest { get; private set; }
+
+    public Task<IReadOnlyList<InventoryCountSummaryDto>> GetInventoryCountsAsync(
+        InventoryCountStatus status,
+        string? searchText = null,
+        CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<InventoryCountSummaryDto> list = Stored
+            .Where(c => c.Status == status)
+            .Select(c => new InventoryCountSummaryDto(
+                c.Id,
+                c.Folio,
+                c.FolioDisplay,
+                c.Status,
+                c.CreatedAtUtc,
+                c.UpdatedAtUtc,
+                c.CompletedAtUtc,
+                c.Notes,
+                c.Items.Count,
+                c.Items.Count(i => i.Difference != 0m),
+                c.TotalOverageUnits,
+                c.TotalShortageUnits,
+                c.NetUnitDifference,
+                c.TotalCostDifference,
+                c.UserName))
+            .ToList();
+        return Task.FromResult(list);
+    }
+
+    public Task<InventoryCountDetailDto?> GetInventoryCountDetailAsync(Guid inventoryCountId, CancellationToken cancellationToken = default)
+        => Task.FromResult(Stored.FirstOrDefault(c => c.Id == inventoryCountId));
+
+    public Task<Result<SavedInventoryCountDto>> SaveInventoryCountAsync(
+        SaveInventoryCountRequest request,
+        DateTimeOffset utcNow,
+        CancellationToken cancellationToken = default)
+    {
+        LastSaveRequest = request;
+        var existing = request.InventoryCountId.HasValue
+            ? Stored.FirstOrDefault(c => c.Id == request.InventoryCountId.Value)
+            : null;
+        var folio = existing?.Folio ?? _nextFolio++;
+        var folioDisplay = $"#I{folio:D5}";
+        var status = request.CompleteNow ? InventoryCountStatus.Completed : InventoryCountStatus.Draft;
+
+        var items = request.Items.Select(i =>
+        {
+            var prod = _inventoryRepo?.Products.FirstOrDefault(p => p.Id == i.ProductId);
+            var prev = prod?.CurrentStock ?? 0m;
+            var diff = Math.Round(i.CountedQuantity - prev, 4, MidpointRounding.AwayFromZero);
+            var cost = prod?.PurchasePrice;
+            var costDiff = cost.HasValue ? Math.Round(diff * cost.Value, 2, MidpointRounding.AwayFromZero) : 0m;
+            if (request.CompleteNow && prod is not null)
+            {
+                prod.SetStock(i.CountedQuantity, utcNow);
+            }
+
+            return new InventoryCountDetailItemDto(
+                Guid.CreateVersion7(),
+                i.ProductId,
+                prod?.Name ?? "Producto",
+                prod?.Barcode,
+                null,
+                "pz",
+                prev,
+                i.CountedQuantity,
+                diff,
+                cost,
+                costDiff,
+                prod?.IsActive ?? true);
+        }).ToList();
+
+        var overage = Math.Round(items.Where(i => i.Difference > 0m).Sum(i => i.Difference), 4, MidpointRounding.AwayFromZero);
+        var shortage = Math.Round(items.Where(i => i.Difference < 0m).Sum(i => Math.Abs(i.Difference)), 4, MidpointRounding.AwayFromZero);
+        var net = Math.Round(overage - shortage, 4, MidpointRounding.AwayFromZero);
+        var totalCostDiff = Math.Round(items.Sum(i => i.CostDifference), 2, MidpointRounding.AwayFromZero);
+
+        var id = existing?.Id ?? Guid.CreateVersion7();
+        Stored.RemoveAll(c => c.Id == id);
+        Stored.Add(new InventoryCountDetailDto(
+            id,
+            folio,
+            folioDisplay,
+            status,
+            existing?.CreatedAtUtc ?? utcNow,
+            utcNow,
+            request.CompleteNow ? utcNow : null,
+            request.Notes,
+            overage,
+            shortage,
+            net,
+            totalCostDiff,
+            items,
+            request.UserNameSnapshot));
+
+        return Task.FromResult(Result.Success(new SavedInventoryCountDto(
+            id, folio, folioDisplay, status, items.Count, net, totalCostDiff)));
+    }
+
+    public Task<Result> DeleteDraftAsync(Guid inventoryCountId, CancellationToken cancellationToken = default)
+    {
+        Stored.RemoveAll(c => c.Id == inventoryCountId && c.Status == InventoryCountStatus.Draft);
         return Task.FromResult(Result.Success());
     }
 }

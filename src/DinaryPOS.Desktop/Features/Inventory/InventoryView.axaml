@@ -510,14 +510,6 @@
                                                                 VerticalAlignment="Center"
                                                                 HorizontalAlignment="Right">
                                                         <Button Classes="icon-btn"
-                                                                Command="{Binding AdjustStockCommand}"
-                                                                ToolTip.Tip="Ajustar existencia">
-                                                            <PathIcon Data="{Binding StockAdjustIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
-                                                                      Width="15"
-                                                                      Height="15" />
-                                                        </Button>
-
-                                                        <Button Classes="icon-btn"
                                                                 Command="{Binding EditCommand}"
                                                                 ToolTip.Tip="Editar producto">
                                                             <PathIcon Data="{Binding EditIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
@@ -946,54 +938,6 @@
                         </TabItem>
                     </TabControl>
                 </DockPanel>
-            </Border>
-        </Grid>
-
-        <!-- Quick Stock Adjustment Modal -->
-        <Grid IsVisible="{Binding IsStockAdjustOpen}"
-              Background="{DynamicResource OverlayBackdropBrush}">
-            <Border Classes="card"
-                    Width="400"
-                    Padding="22"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center">
-                <StackPanel Spacing="14">
-                    <StackPanel Spacing="2">
-                        <TextBlock Text="Ajustar existencia"
-                                   FontSize="16"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="{Binding StockAdjustProductName}"
-                                   FontSize="13.5"
-                                   FontWeight="Medium"
-                                   Foreground="{DynamicResource AccentForegroundBrush}" />
-                        <TextBlock Text="{Binding StockAdjustCurrentText}"
-                                   FontSize="12"
-                                   Foreground="{DynamicResource TextMutedBrush}" />
-                    </StackPanel>
-
-                    <StackPanel>
-                        <TextBlock Text="Cantidad a sumar o restar (admite decimales)" Classes="field-label" />
-                        <TextBox Classes="fluent-input"
-                                 Text="{Binding StockAdjustDeltaText}"
-                                 PlaceholderText="Ej. 10 para entrada o -2.5 para salida" />
-                    </StackPanel>
-
-                    <Border IsVisible="{Binding HasStockAdjustError}"
-                            Background="{DynamicResource DangerSoftBrush}"
-                            CornerRadius="4"
-                            Padding="10,7">
-                        <TextBlock Text="{Binding StockAdjustError}"
-                                   Foreground="{DynamicResource DangerTextBrush}"
-                                   FontSize="12"
-                                   TextWrapping="Wrap" />
-                    </Border>
-
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
-                        <Button Classes="secondary" Content="Cancelar" Command="{Binding CancelStockAdjustCommand}" />
-                        <Button Classes="primary" Content="Aplicar ajuste" Command="{Binding ConfirmStockAdjustCommand}" />
-                    </StackPanel>
-                </StackPanel>
             </Border>
         </Grid>
 

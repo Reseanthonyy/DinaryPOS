@@ -1,7 +1,6 @@
 using DinaryPOS.Application;
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Common.Pagination;
-using DinaryPOS.Application.Features.Inventory.AdjustStock;
 using DinaryPOS.Application.Features.Inventory.BulkUpdateProducts;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProductById;
@@ -24,7 +23,6 @@ public sealed class InventoryIntegrationTests : IAsyncLifetime
     private readonly GetInventoryLookupsHandler _getLookups;
     private readonly SaveProductHandler _saveProduct;
     private readonly SetProductActiveHandler _setProductActive;
-    private readonly AdjustStockHandler _adjustStock;
     private readonly QuickCreateLookupHandler _quickCreateLookup;
 
     public InventoryIntegrationTests()
@@ -46,7 +44,6 @@ public sealed class InventoryIntegrationTests : IAsyncLifetime
         _getLookups = _services.GetRequiredService<GetInventoryLookupsHandler>();
         _saveProduct = _services.GetRequiredService<SaveProductHandler>();
         _setProductActive = _services.GetRequiredService<SetProductActiveHandler>();
-        _adjustStock = _services.GetRequiredService<AdjustStockHandler>();
         _quickCreateLookup = _services.GetRequiredService<QuickCreateLookupHandler>();
     }
 
@@ -145,7 +142,7 @@ public sealed class InventoryIntegrationTests : IAsyncLifetime
             Description: "Actualizado",
             LocationReference: "Anaquel 4",
             Barcode: "7501055300011",
-            CurrentStock: 1m,
+            CurrentStock: -2.5m,
             MinStock: 5m,
             MaxStock: 40m,
             UnitOfMeasureId: detail.UnitOfMeasureId,
@@ -161,9 +158,6 @@ public sealed class InventoryIntegrationTests : IAsyncLifetime
             SalesGroupIds: [favoritesId]));
 
         Assert.True(updateResult.IsSuccess);
-
-        var adjustResult = await _adjustStock.HandleAsync(productId, -3.5m);
-        Assert.True(adjustResult.IsSuccess);
 
         var lowStock = await _getProducts.HandleAsync(new ProductFilter(Status: ProductStatusFilter.LowStockOnly));
         var updatedItem = Assert.Single(lowStock);

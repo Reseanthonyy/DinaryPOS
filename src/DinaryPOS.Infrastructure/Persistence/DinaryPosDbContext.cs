@@ -1,5 +1,6 @@
 using DinaryPOS.Domain.Expenses;
 using DinaryPOS.Domain.Inventory;
+using DinaryPOS.Domain.InventoryCounts;
 using DinaryPOS.Domain.Purchases;
 using DinaryPOS.Domain.Sales;
 using DinaryPOS.Domain.Users;
@@ -35,6 +36,10 @@ public sealed class DinaryPosDbContext : DbContext
     public DbSet<Purchase> Purchases => Set<Purchase>();
 
     public DbSet<PurchaseItem> PurchaseItems => Set<PurchaseItem>();
+
+    public DbSet<InventoryCount> InventoryCounts => Set<InventoryCount>();
+
+    public DbSet<InventoryCountItem> InventoryCountItems => Set<InventoryCountItem>();
 
     public DbSet<ExpenseCategory> ExpenseCategories => Set<ExpenseCategory>();
 

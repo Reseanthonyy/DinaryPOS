@@ -3,6 +3,7 @@ using DinaryPOS.Desktop.Features.Categories;
 using DinaryPOS.Desktop.Features.Dashboard;
 using DinaryPOS.Desktop.Features.Expenses;
 using DinaryPOS.Desktop.Features.Inventory;
+using DinaryPOS.Desktop.Features.InventoryCounts;
 using DinaryPOS.Desktop.Features.Pos;
 using DinaryPOS.Desktop.Features.Purchases;
 using DinaryPOS.Desktop.Features.Reports;
@@ -52,6 +53,10 @@ public static class DependencyInjection
         services.AddSingleton<PurchaseDraftsViewModel>();
         services.AddSingleton<PurchaseCreateViewModel>();
         services.AddSingleton<CompletedPurchasesViewModel>();
+        services.AddSingleton<InventoryCountsHubViewModel>();
+        services.AddSingleton<InventoryCountDraftsViewModel>();
+        services.AddSingleton<InventoryCountCreateViewModel>();
+        services.AddSingleton<CompletedInventoryCountsViewModel>();
         services.AddTransient<ExpensesHubViewModel>();
         services.AddTransient<ExpenseHistoryViewModel>();
         services.AddTransient<RecurringExpensesViewModel>();

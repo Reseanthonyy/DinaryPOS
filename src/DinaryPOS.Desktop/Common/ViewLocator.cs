@@ -5,6 +5,7 @@ using DinaryPOS.Desktop.Features.Categories;
 using DinaryPOS.Desktop.Features.Dashboard;
 using DinaryPOS.Desktop.Features.Expenses;
 using DinaryPOS.Desktop.Features.Inventory;
+using DinaryPOS.Desktop.Features.InventoryCounts;
 using DinaryPOS.Desktop.Features.Pos;
 using DinaryPOS.Desktop.Features.Purchases;
 using DinaryPOS.Desktop.Features.Reports;
@@ -43,6 +44,10 @@ public sealed class ViewLocator : IDataTemplate
         [typeof(PurchaseDraftsViewModel)] = () => new PurchaseDraftsView(),
         [typeof(PurchaseCreateViewModel)] = () => new PurchaseCreateView(),
         [typeof(CompletedPurchasesViewModel)] = () => new CompletedPurchasesView(),
+        [typeof(InventoryCountsHubViewModel)] = () => new InventoryCountsHubView(),
+        [typeof(InventoryCountDraftsViewModel)] = () => new InventoryCountDraftsView(),
+        [typeof(InventoryCountCreateViewModel)] = () => new InventoryCountCreateView(),
+        [typeof(CompletedInventoryCountsViewModel)] = () => new CompletedInventoryCountsView(),
         [typeof(ExpensesHubViewModel)] = () => new ExpensesHubView(),
         [typeof(ExpenseHistoryViewModel)] = () => new ExpenseHistoryView(),
         [typeof(RecurringExpensesViewModel)] = () => new RecurringExpensesView(),

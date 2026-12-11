@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:DinaryPOS.Desktop.Common"
+             xmlns:vm="using:DinaryPOS.Desktop.Features.InventoryCounts"
+             x:Class="DinaryPOS.Desktop.Features.InventoryCounts.InventoryCountsHubView"
+             x:DataType="vm:InventoryCountsHubViewModel">
+
+  <DockPanel LastChildFill="True">
+    <!-- Top Tab Strip: Inventarios | Concluidos -->
+    <Border DockPanel.Dock="Top"
+            IsVisible="{Binding ShowTabStrip}"
+            Background="{DynamicResource CardBackgroundBrush}"
+            BorderBrush="{DynamicResource BorderSubtleBrush}"
+            BorderThickness="0,0,0,1"
+            Padding="24,0">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <!-- Tab: Inventarios (borradores) -->
+        <Grid>
+          <Button Classes="subtle-btn"
+                  Padding="12,10"
+                  MinHeight="40"
+                  CornerRadius="0"
+                  Command="{Binding SelectTabCommand}"
+                  CommandParameter="drafts">
+            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+              <PathIcon Data="{Binding Source={x:Static common:AppIcons.InventoryCount}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="14"
+                        Height="14" />
+              <TextBlock Text="Inventarios" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Border Height="2.5"
+                  CornerRadius="1.5"
+                  Background="{DynamicResource AccentForegroundBrush}"
+                  VerticalAlignment="Bottom"
+                  IsVisible="{Binding IsDraftsTab}" />
+        </Grid>
+
+        <!-- Tab: Concluidos -->
+        <Grid>
+          <Button Classes="subtle-btn"
+                  Padding="12,10"
+                  MinHeight="40"
+                  CornerRadius="0"
+                  Command="{Binding SelectTabCommand}"
+                  CommandParameter="completed">
+            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+              <PathIcon Data="{Binding Source={x:Static common:AppIcons.CheckCircle}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="14"
+                        Height="14" />
+              <TextBlock Text="Concluidos" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Border Height="2.5"
+                  CornerRadius="1.5"
+                  Background="{DynamicResource AccentForegroundBrush}"
+                  VerticalAlignment="Bottom"
+                  IsVisible="{Binding IsCompletedTab}" />
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <!-- Active Content (Tab or Count Capture form) -->
+    <ContentControl Content="{Binding ActiveContentViewModel}" />
+  </DockPanel>
+</UserControl>

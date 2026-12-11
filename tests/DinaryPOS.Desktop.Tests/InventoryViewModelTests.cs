@@ -1,4 +1,3 @@
-using DinaryPOS.Application.Features.Inventory.AdjustStock;
 using DinaryPOS.Application.Features.Inventory.BulkUpdateProducts;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProductById;
@@ -66,7 +65,6 @@ public sealed class InventoryViewModelTests
             new GetInventoryLookupsHandler(repo),
             new SaveProductHandler(repo, imageStorage, TimeProvider.System),
             new SetProductActiveHandler(repo, TimeProvider.System),
-            new AdjustStockHandler(repo, TimeProvider.System),
             new BulkUpdateProductsHandler(repo, TimeProvider.System),
             new QuickCreateLookupHandler(repo, TimeProvider.System),
             new FakeImagePicker(),

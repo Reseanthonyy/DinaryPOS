@@ -10,7 +10,6 @@ using DinaryPOS.Application.Features.Expenses.GetExpenses;
 using DinaryPOS.Application.Features.Expenses.Recurring;
 using DinaryPOS.Application.Features.Expenses.SaveExpense;
 using DinaryPOS.Application.Features.Expenses.SaveExpenseCategory;
-using DinaryPOS.Application.Features.Inventory.AdjustStock;
 using DinaryPOS.Application.Features.Inventory.BulkUpdateProducts;
 using DinaryPOS.Application.Features.Inventory.ExportProducts;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
@@ -20,6 +19,9 @@ using DinaryPOS.Application.Features.Inventory.ImportProducts;
 using DinaryPOS.Application.Features.Inventory.QuickCreateLookup;
 using DinaryPOS.Application.Features.Inventory.SaveProduct;
 using DinaryPOS.Application.Features.Inventory.SetProductActive;
+using DinaryPOS.Application.Features.InventoryCounts.DeleteInventoryCountDraft;
+using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
+using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
 using DinaryPOS.Application.Features.Purchases.DeletePurchaseDraft;
 using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
@@ -60,11 +62,15 @@ public static class DependencyInjection
         services.AddTransient<GetInventoryLookupsHandler>();
         services.AddTransient<SaveProductHandler>();
         services.AddTransient<SetProductActiveHandler>();
-        services.AddTransient<AdjustStockHandler>();
         services.AddTransient<QuickCreateLookupHandler>();
         services.AddTransient<ImportProductsHandler>();
         services.AddTransient<ExportProductsHandler>();
         services.AddTransient<BulkUpdateProductsHandler>();
+
+        // Inventory Counts (Stocktake)
+        services.AddTransient<GetInventoryCountsHandler>();
+        services.AddTransient<SaveInventoryCountHandler>();
+        services.AddTransient<DeleteInventoryCountDraftHandler>();
 
         // Categories
         services.AddTransient<GetCategoriesHandler>();

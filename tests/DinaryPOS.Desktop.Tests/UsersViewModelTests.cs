@@ -7,12 +7,16 @@ using DinaryPOS.Application.Features.Expenses.Recurring;
 using DinaryPOS.Application.Features.Expenses.SaveExpense;
 using DinaryPOS.Application.Features.Expenses.SaveExpenseCategory;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
+using DinaryPOS.Application.Features.InventoryCounts.DeleteInventoryCountDraft;
+using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
+using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
 using DinaryPOS.Application.Features.Purchases.DeletePurchaseDraft;
 using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
 using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
 using DinaryPOS.Application.Features.Users;
 using DinaryPOS.Desktop.Common;
+using DinaryPOS.Desktop.Features.InventoryCounts;
 using DinaryPOS.Desktop.Features.Purchases;
 using DinaryPOS.Desktop.Features.Users;
 using DinaryPOS.Desktop.Navigation;
@@ -201,6 +205,7 @@ public sealed class UsersViewModelTests
         var inventoryRepo = new FakeInventoryRepository();
         var supplierRepo = new FakeSupplierRepository();
         var purchaseRepo = new FakePurchaseRepository();
+        var inventoryCountRepo = new FakeInventoryCountRepository(inventoryRepo);
         var getProducts = new GetProductsHandler(inventoryRepo, new FakeProductImageStorage());
         var getSuppliers = new GetSuppliersHandler(supplierRepo);
         var getPurchases = new GetPurchasesHandler(purchaseRepo);
@@ -210,6 +215,13 @@ public sealed class UsersViewModelTests
             new PurchaseCreateViewModel(getProducts, getSuppliers, getPurchases, savePurchase, toast),
             new CompletedPurchasesViewModel(getPurchases));
 
+        var getInventoryCounts = new GetInventoryCountsHandler(inventoryCountRepo);
+        var saveInventoryCount = new SaveInventoryCountHandler(inventoryCountRepo, TimeProvider.System, currentUser);
+        var inventoryCountsHub = new InventoryCountsHubViewModel(
+            new InventoryCountDraftsViewModel(getInventoryCounts, new DeleteInventoryCountDraftHandler(inventoryCountRepo), toast),
+            new InventoryCountCreateViewModel(getProducts, getSuppliers, getInventoryCounts, saveInventoryCount, toast),
+            new CompletedInventoryCountsViewModel(getInventoryCounts));
+
         var processRecurring = new ProcessDueRecurringExpensesHandler(new StubExpenseRepository(), TimeProvider.System);
 
         var shell = new MainWindowViewModel(
@@ -217,6 +229,7 @@ public sealed class UsersViewModelTests
             toast,
             prefs,
             purchasesHub,
+            inventoryCountsHub,
             processRecurring,
             getAuthStatus,
             setupAdmin,

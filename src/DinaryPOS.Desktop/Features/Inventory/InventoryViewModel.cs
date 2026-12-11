@@ -3,7 +3,6 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DinaryPOS.Application.Common.Pagination;
-using DinaryPOS.Application.Features.Inventory.AdjustStock;
 using DinaryPOS.Application.Features.Inventory.BulkUpdateProducts;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProductById;
@@ -30,7 +29,6 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     private readonly GetProductByIdHandler _getProductById;
     private readonly GetInventoryLookupsHandler _getLookups;
     private readonly SetProductActiveHandler _setProductActive;
-    private readonly AdjustStockHandler _adjustStock;
     private readonly BulkUpdateProductsHandler _bulkUpdateProducts;
     private readonly IToastService _toast;
     private readonly HashSet<Guid> _selectedIds = [];
@@ -40,7 +38,6 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     private bool _suppressSelectionSync;
     private int _loadVersion;
     private CancellationTokenSource? _loadCts;
-    private Guid? _stockAdjustProductId;
     private Guid? _deleteConfirmProductId;
     private BulkProductActionType _pendingBulkAction;
 
@@ -145,23 +142,6 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     [ObservableProperty]
     private BulkPickerOption? _selectedBulkPickerOption;
 
-    // Quick stock adjustment modal state
-    [ObservableProperty]
-    private bool _isStockAdjustOpen;
-
-    [ObservableProperty]
-    private string _stockAdjustProductName = string.Empty;
-
-    [ObservableProperty]
-    private string _stockAdjustCurrentText = string.Empty;
-
-    [ObservableProperty]
-    private string _stockAdjustDeltaText = string.Empty;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasStockAdjustError))]
-    private string? _stockAdjustError;
-
     // Soft-delete confirmation modal state
     [ObservableProperty]
     private bool _isDeleteConfirmOpen;
@@ -175,7 +155,6 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         GetInventoryLookupsHandler getLookups,
         SaveProductHandler saveProduct,
         SetProductActiveHandler setProductActive,
-        AdjustStockHandler adjustStock,
         BulkUpdateProductsHandler bulkUpdateProducts,
         QuickCreateLookupHandler quickCreateLookup,
         IImagePickerService imagePicker,
@@ -185,7 +164,6 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         _getProductById = getProductById;
         _getLookups = getLookups;
         _setProductActive = setProductActive;
-        _adjustStock = adjustStock;
         _bulkUpdateProducts = bulkUpdateProducts;
         _toast = toast;
         Pagination = new PaginationStateViewModel(() => _ = LoadProductsAsync(), defaultPageSize: 25);
@@ -246,8 +224,6 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     public bool HasProducts => Products.Count > 0;
 
     public bool HasBannerMessage => !string.IsNullOrWhiteSpace(BannerMessage);
-
-    public bool HasStockAdjustError => !string.IsNullOrWhiteSpace(StockAdjustError);
 
     public bool HasBulkModalError => !string.IsNullOrWhiteSpace(BulkModalError);
 
@@ -626,44 +602,6 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     private void DismissBanner() => BannerMessage = null;
 
     [RelayCommand]
-    private async Task ConfirmStockAdjustAsync()
-    {
-        if (!_stockAdjustProductId.HasValue)
-        {
-            return;
-        }
-
-        StockAdjustError = null;
-        var normalized = (StockAdjustDeltaText ?? string.Empty).Trim().Replace(',', '.');
-        if (!decimal.TryParse(normalized, NumberStyles.Number, CultureInfo.InvariantCulture, out var delta) || delta == 0m)
-        {
-            StockAdjustError = "Ingresa una cantidad positiva o negativa distinta de cero (ej. 10 o -2.5).";
-            return;
-        }
-
-        var result = await _adjustStock.HandleAsync(_stockAdjustProductId.Value, delta);
-        if (result.IsFailure)
-        {
-            StockAdjustError = result.Error.Message;
-            return;
-        }
-
-        var productName = StockAdjustProductName;
-        IsStockAdjustOpen = false;
-        _stockAdjustProductId = null;
-        await LoadProductsAsync();
-        _toast.ShowSuccess($"Existencia de \"{productName}\" actualizada.");
-    }
-
-    [RelayCommand]
-    private void CancelStockAdjust()
-    {
-        IsStockAdjustOpen = false;
-        _stockAdjustProductId = null;
-        StockAdjustError = null;
-    }
-
-    [RelayCommand]
     private async Task ConfirmDeleteProductAsync()
     {
         if (!_deleteConfirmProductId.HasValue)
@@ -898,7 +836,6 @@ public sealed partial class InventoryViewModel : PageViewModelBase
                     dto: item,
                     isSelected: IsProductSelected(item.Id),
                     onEdit: row => _ = OpenEditProductAsync(row.Id),
-                    onAdjustStock: OpenStockAdjustModal,
                     onDelete: RequestDeleteProduct,
                     onSelectionChanged: OnRowSelectionChanged));
             }
@@ -933,16 +870,6 @@ public sealed partial class InventoryViewModel : PageViewModelBase
 
         Editor.LoadForEdit(detail, _latestLookups);
         IsEditorOpen = true;
-    }
-
-    private void OpenStockAdjustModal(ProductRowViewModel row)
-    {
-        _stockAdjustProductId = row.Id;
-        StockAdjustProductName = row.Name;
-        StockAdjustCurrentText = $"Existencia actual: {row.StockText}";
-        StockAdjustDeltaText = string.Empty;
-        StockAdjustError = null;
-        IsStockAdjustOpen = true;
     }
 
     private void RequestDeleteProduct(ProductRowViewModel row)

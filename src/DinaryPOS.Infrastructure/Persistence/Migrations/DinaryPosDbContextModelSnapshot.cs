@@ -431,6 +431,127 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                     b.ToTable("UnitsOfMeasure", (string)null);
                 });
 
+            modelBuilder.Entity("DinaryPOS.Domain.InventoryCounts.InventoryCount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Folio")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("NetUnitDifference")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("TotalCostDifference")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("TotalOverageUnits")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("TotalShortageUnits")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserNameSnapshot")
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompletedAtUtc");
+
+                    b.HasIndex("Folio")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("Status", "UpdatedAtUtc");
+
+                    b.ToTable("InventoryCounts", (string)null);
+                });
+
+            modelBuilder.Entity("DinaryPOS.Domain.InventoryCounts.InventoryCountItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BarcodeSnapshot")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("CostDifference")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("CountedQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Difference")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("InventoryCountId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("PreviousStockSnapshot")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SupplierNameSnapshot")
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("UnitCostSnapshot")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UnitSymbol")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InventoryCountId");
+
+                    b.HasIndex("ProductId");
+
+                    b.ToTable("InventoryCountItems", (string)null);
+                });
+
             modelBuilder.Entity("DinaryPOS.Domain.Purchases.Purchase", b =>
                 {
                     b.Property<Guid>("Id")
@@ -910,6 +1031,23 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                     b.Navigation("SalesGroup");
                 });
 
+            modelBuilder.Entity("DinaryPOS.Domain.InventoryCounts.InventoryCount", b =>
+                {
+                    b.HasOne("DinaryPOS.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("DinaryPOS.Domain.InventoryCounts.InventoryCountItem", b =>
+                {
+                    b.HasOne("DinaryPOS.Domain.InventoryCounts.InventoryCount", null)
+                        .WithMany("Items")
+                        .HasForeignKey("InventoryCountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("DinaryPOS.Domain.Purchases.Purchase", b =>
                 {
                     b.HasOne("DinaryPOS.Domain.Users.User", null)
@@ -952,6 +1090,11 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("DinaryPOS.Domain.Inventory.SalesGroup", b =>
                 {
                     b.Navigation("Products");
+                });
+
+            modelBuilder.Entity("DinaryPOS.Domain.InventoryCounts.InventoryCount", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("DinaryPOS.Domain.Purchases.Purchase", b =>

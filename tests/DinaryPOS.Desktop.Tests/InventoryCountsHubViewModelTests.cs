@@ -1,0 +1,144 @@
+using DinaryPOS.Application.Features.Inventory.GetProducts;
+using DinaryPOS.Application.Features.InventoryCounts.DeleteInventoryCountDraft;
+using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
+using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
+using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
+using DinaryPOS.Desktop.Features.InventoryCounts;
+using DinaryPOS.Domain.Inventory;
+using Xunit;
+
+namespace DinaryPOS.Desktop.Tests;
+
+public sealed class InventoryCountsHubViewModelTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 10, 15, 0, 0, TimeSpan.Zero);
+
+    private static Product MakeProduct(
+        string name,
+        string? barcode,
+        decimal stock,
+        decimal? purchasePrice,
+        Guid? supplierId = null)
+        => Product.Create(
+            new ProductData(
+                Name: name,
+                Description: null,
+                LocationReference: null,
+                Barcode: barcode,
+                CurrentStock: stock,
+                MinStock: 2m,
+                MaxStock: null,
+                UnitOfMeasureId: FakeInventoryRepository.DefaultUnitId,
+                CategoryId: null,
+                SupplierId: supplierId,
+                PurchasePrice: purchasePrice,
+                SalePrice: 20m,
+                WholesaleMinQuantity: null,
+                WholesalePrice: null,
+                TaxRate: null,
+                ImagePath: null),
+            Now).Value;
+
+    private static (
+        InventoryCountsHubViewModel Hub,
+        InventoryCountDraftsViewModel Drafts,
+        InventoryCountCreateViewModel Create,
+        CompletedInventoryCountsViewModel Completed,
+        FakeInventoryRepository InventoryRepo,
+        FakeSupplierRepository SupplierRepo,
+        FakeInventoryCountRepository CountRepo,
+        FakeToastService Toast) CreateHarness()
+    {
+        var inventoryRepo = new FakeInventoryRepository();
+        var supplierRepo = new FakeSupplierRepository();
+        var countRepo = new FakeInventoryCountRepository(inventoryRepo);
+        var toast = new FakeToastService();
+
+        var getProducts = new GetProductsHandler(inventoryRepo, new FakeProductImageStorage());
+        var getSuppliers = new GetSuppliersHandler(supplierRepo);
+        var getCounts = new GetInventoryCountsHandler(countRepo);
+        var saveCount = new SaveInventoryCountHandler(countRepo, TimeProvider.System);
+        var deleteDraft = new DeleteInventoryCountDraftHandler(countRepo);
+
+        var drafts = new InventoryCountDraftsViewModel(getCounts, deleteDraft, toast);
+        var create = new InventoryCountCreateViewModel(getProducts, getSuppliers, getCounts, saveCount, toast);
+        var completed = new CompletedInventoryCountsViewModel(getCounts);
+        var hub = new InventoryCountsHubViewModel(drafts, create, completed);
+
+        return (hub, drafts, create, completed, inventoryRepo, supplierRepo, countRepo, toast);
+    }
+
+    [Fact]
+    public async Task Create_PaginationSupplierFilterBarcodeScanAndLiveSync_ShouldPreserveCountsAcrossPages()
+    {
+        var (hub, drafts, create, _, inventoryRepo, supplierRepo, countRepo, toast) = CreateHarness();
+
+        var bimboId = Guid.CreateVersion7();
+        supplierRepo.Suppliers.Add(new SupplierListItemDto(bimboId, "Bimbo", null, null, null, null, 30));
+
+        for (var i = 1; i <= 30; i++)
+        {
+            inventoryRepo.Products.Add(MakeProduct(
+                $"Pan {i:00}",
+                $"75020{i:0000}",
+                stock: 10m,
+                purchasePrice: 12m,
+                supplierId: i <= 28 ? bimboId : null));
+        }
+
+        drafts.NewCountCommand.Execute(null);
+        await create.LoadNewAsync();
+
+        Assert.True(hub.IsCreatingCount);
+        Assert.False(hub.ShowTabStrip);
+        Assert.Equal(25, create.VisibleRows.Count);
+        Assert.Equal(2, create.Pagination.TotalPages);
+
+        // Count row 1 explicitly to 0 and scan row 30 (which is on page 2!) with barcode scanner
+        create.VisibleRows[0].CountText = "0";
+        Assert.True(create.VisibleRows[0].IsCounted);
+        Assert.Equal("-10", create.VisibleRows[0].DifferenceText);
+
+        create.SearchText = "750200030";
+        Assert.True(create.TryProcessBarcodeScan());
+        Assert.Contains("+1 a Pan 30", toast.Message);
+
+        // Move to page 2 and check Pan 30 kept count = 1 (-9 difference)
+        create.Pagination.NextPageCommand.Execute(null);
+        var pan30 = Assert.Single(create.VisibleRows, r => r.Name == "Pan 30");
+        Assert.Equal("1", pan30.CountText);
+        Assert.Equal("-9", pan30.DifferenceText);
+
+        // Filter by "Sin proveedor" (only Pan 29 & 30) and then "Solo contados" (Pan 01 & Pan 30)
+        create.SelectedSupplierFilter = create.SupplierFilterOptions.Single(o => o.WithoutSupplierOnly);
+        Assert.Equal(2, create.VisibleRows.Count);
+
+        create.SelectedSupplierFilter = create.SupplierFilterOptions[0]; // Todos
+        create.ToggleOnlyCountedCommand.Execute(null);
+        Assert.Equal(2, create.VisibleRows.Count);
+
+        // Simulate a sale while paused (Pan 01 stock drops from 10 to 8) -> RefreshCatalogPreservingEditsAsync
+        inventoryRepo.Products.Single(p => p.Name == "Pan 01").AdjustStockBy(-2m, Now.AddMinutes(3));
+        await create.RefreshCatalogPreservingEditsAsync();
+
+        var refreshedPan01 = Assert.Single(create.VisibleRows, r => r.Name == "Pan 01");
+        Assert.Equal("0", refreshedPan01.CountText);
+        Assert.Equal("-8", refreshedPan01.DifferenceText);
+
+        // Complete inventory -> only the 2 counted items are submitted, Pan 02..29 stay untouched
+        await create.SaveDraftCommand.ExecuteAsync(null);
+        Assert.Single(countRepo.Stored);
+
+        create.RequestCompleteCommand.Execute(null);
+        Assert.True(create.IsCompleteConfirmOpen);
+        await create.ConfirmCompleteCommand.ExecuteAsync(null);
+
+        Assert.False(hub.IsCreatingCount);
+        Assert.True(hub.IsCompletedTab);
+        Assert.NotNull(countRepo.LastSaveRequest);
+        Assert.Equal(2, countRepo.LastSaveRequest!.Items.Count);
+        Assert.Equal(0m, inventoryRepo.Products.Single(p => p.Name == "Pan 01").CurrentStock);
+        Assert.Equal(10m, inventoryRepo.Products.Single(p => p.Name == "Pan 02").CurrentStock);
+        Assert.Equal(1m, inventoryRepo.Products.Single(p => p.Name == "Pan 30").CurrentStock);
+    }
+}

@@ -11,6 +11,7 @@ using DinaryPOS.Desktop.Features.CashRegister;
 using DinaryPOS.Desktop.Features.Dashboard;
 using DinaryPOS.Desktop.Features.Expenses;
 using DinaryPOS.Desktop.Features.Inventory;
+using DinaryPOS.Desktop.Features.InventoryCounts;
 using DinaryPOS.Desktop.Features.Pos;
 using DinaryPOS.Desktop.Features.Purchases;
 using DinaryPOS.Desktop.Features.Reports;
@@ -28,6 +29,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private readonly INavigationService _navigationService;
     private readonly IUserPreferencesStorage _preferencesStorage;
     private readonly PurchasesHubViewModel _purchasesHub;
+    private readonly InventoryCountsHubViewModel _inventoryCountsHub;
     private readonly ProcessDueRecurringExpensesHandler _processRecurringExpenses;
     private readonly GetAuthStatusHandler _getAuthStatus;
     private readonly SetupInitialAdminHandler _setupInitialAdmin;
@@ -124,6 +126,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         IToastService toastService,
         IUserPreferencesStorage preferencesStorage,
         PurchasesHubViewModel purchasesHub,
+        InventoryCountsHubViewModel inventoryCountsHub,
         ProcessDueRecurringExpensesHandler processRecurringExpenses,
         GetAuthStatusHandler getAuthStatus,
         SetupInitialAdminHandler setupInitialAdmin,
@@ -134,6 +137,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _navigationService = navigationService;
         _preferencesStorage = preferencesStorage;
         _purchasesHub = purchasesHub;
+        _inventoryCountsHub = inventoryCountsHub;
         _processRecurringExpenses = processRecurringExpenses;
         _getAuthStatus = getAuthStatus;
         _setupInitialAdmin = setupInitialAdmin;
@@ -223,6 +227,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                         ModuleKey = "expenses",
                         Label = "Gastos",
                         TargetViewModelType = typeof(ExpensesHubViewModel),
+                        OnSelected = HandleNavigationItemClick,
+                    },
+                    new NavigationItem
+                    {
+                        ModuleKey = "inventory-counts",
+                        Label = "Inventariar",
+                        TargetViewModelType = typeof(InventoryCountsHubViewModel),
                         OnSelected = HandleNavigationItemClick,
                     },
                 ],
@@ -322,7 +333,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     public bool HasPendingPurchaseAutoSave => _purchasesHub.HasPendingAutoSaveDraft;
 
-    public bool HasPendingAutoSave => HasPendingPurchaseAutoSave;
+    public bool HasPendingInventoryCountAutoSave => _inventoryCountsHub.HasPendingAutoSaveDraft;
+
+    public bool HasPendingAutoSave => HasPendingPurchaseAutoSave || HasPendingInventoryCountAutoSave;
 
     public bool HasSetupError => !string.IsNullOrWhiteSpace(SetupError);
 
@@ -473,6 +486,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         if (HasPendingPurchaseAutoSave)
         {
             await _purchasesHub.AutoSavePendingDraftAsync();
+        }
+
+        if (HasPendingInventoryCountAutoSave)
+        {
+            await _inventoryCountsHub.AutoSavePendingDraftAsync();
         }
     }
 

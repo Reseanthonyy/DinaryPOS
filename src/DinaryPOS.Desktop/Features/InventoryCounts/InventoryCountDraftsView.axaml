@@ -1,0 +1,320 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:DinaryPOS.Desktop.Common"
+             xmlns:vm="using:DinaryPOS.Desktop.Features.InventoryCounts"
+             x:Class="DinaryPOS.Desktop.Features.InventoryCounts.InventoryCountDraftsView"
+             x:DataType="vm:InventoryCountDraftsViewModel">
+
+  <Grid>
+    <DockPanel Margin="24,18" LastChildFill="True">
+      <!-- Toolbar: Search + Nuevo inventario -->
+      <Grid DockPanel.Dock="Top"
+            ColumnDefinitions="*,Auto"
+            Margin="0,0,0,12">
+        <TextBox Grid.Column="0"
+                 Classes="fluent-input"
+                 Text="{Binding SearchText}"
+                 PlaceholderText="Buscar inventario en borrador por folio o nota..."
+                 Height="34"
+                 Margin="0,0,10,0">
+          <TextBox.InnerLeftContent>
+            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Search}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                      Width="14"
+                      Height="14"
+                      Margin="10,0,4,0"
+                      Foreground="{DynamicResource TextMutedBrush}" />
+          </TextBox.InnerLeftContent>
+        </TextBox>
+
+        <Button Grid.Column="1"
+                Classes="primary"
+                Height="34"
+                Command="{Binding NewCountCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Plus}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                      Width="13"
+                      Height="13"
+                      Foreground="White" />
+            <TextBlock Text="Nuevo inventario" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </Grid>
+
+      <!-- Draft Inventory Counts Table -->
+      <Border Classes="card" ClipToBounds="True">
+        <Grid>
+          <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                        VerticalScrollBarVisibility="Disabled">
+            <DockPanel LastChildFill="True" MinWidth="810">
+              <!-- Header -->
+              <Border DockPanel.Dock="Top"
+                      Background="{DynamicResource SurfaceMutedBrush}"
+                      BorderBrush="{DynamicResource BorderSubtleBrush}"
+                      BorderThickness="0,0,0,1"
+                      Padding="14,10">
+                <Grid ColumnDefinitions="95,140,*,120,120,178">
+                  <TextBlock Grid.Column="0" Classes="table-header" Text="Folio" />
+                  <TextBlock Grid.Column="1" Classes="table-header" Text="Guardado" />
+                  <TextBlock Grid.Column="2" Classes="table-header" Text="Nota / Referencia" />
+                  <TextBlock Grid.Column="3" Classes="table-header" Text="Contados" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="4" Classes="table-header" Text="Dif. neta" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="5" Classes="table-header" Text="Acciones" TextAlignment="Right" />
+                </Grid>
+              </Border>
+
+              <!-- Draft Rows -->
+              <ScrollViewer IsVisible="{Binding HasDrafts}"
+                            VerticalScrollBarVisibility="Auto"
+                            HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Drafts}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:InventoryCountDraftRowViewModel">
+                      <Border Classes="table-row" Padding="14,10">
+                        <Grid ColumnDefinitions="95,140,*,120,120,178">
+                          <TextBlock Grid.Column="0"
+                                     Classes="numeric"
+                                     Text="{Binding FolioDisplay}"
+                                     FontSize="12.5"
+                                     FontWeight="SemiBold"
+                                     Foreground="{DynamicResource AccentForegroundBrush}"
+                                     VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1"
+                                     Classes="numeric"
+                                     Text="{Binding DateDisplay}"
+                                     FontSize="12.5"
+                                     Foreground="{DynamicResource TextSecondaryBrush}"
+                                     VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="2"
+                                     Text="{Binding NotesDisplay}"
+                                     FontSize="12.5"
+                                     Foreground="{DynamicResource TextPrimaryBrush}"
+                                     VerticalAlignment="Center"
+                                     TextTrimming="CharacterEllipsis"
+                                     Margin="0,0,10,0" />
+                          <TextBlock Grid.Column="3"
+                                     Classes="numeric"
+                                     Text="{Binding ItemsDisplay}"
+                                     FontSize="12.5"
+                                     Foreground="{DynamicResource TextSecondaryBrush}"
+                                     TextAlignment="Right"
+                                     VerticalAlignment="Center"
+                                     Margin="0,0,10,0" />
+                          <Panel Grid.Column="4" VerticalAlignment="Center" Margin="0,0,10,0">
+                            <TextBlock Classes="numeric"
+                                       IsVisible="{Binding IsPositiveNet}"
+                                       Text="{Binding NetDifferenceText}"
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource StatusOkForegroundBrush}"
+                                       TextAlignment="Right" />
+                            <TextBlock Classes="numeric"
+                                       IsVisible="{Binding IsNegativeNet}"
+                                       Text="{Binding NetDifferenceText}"
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource DangerTextBrush}"
+                                       TextAlignment="Right" />
+                            <TextBlock Classes="numeric"
+                                       IsVisible="{Binding IsZeroNet}"
+                                       Text="{Binding NetDifferenceText}"
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       TextAlignment="Right" />
+                          </Panel>
+                          <StackPanel Grid.Column="5"
+                                      Orientation="Horizontal"
+                                      HorizontalAlignment="Right"
+                                      Spacing="6"
+                                      VerticalAlignment="Center">
+                            <Button Classes="icon-btn"
+                                    Width="28"
+                                    Height="28"
+                                    ToolTip.Tip="Ver detalle del borrador"
+                                    Command="{Binding ViewDetailCommand}">
+                              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Eye}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                        Width="14"
+                                        Height="14"
+                                        Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </Button>
+                            <Button Classes="secondary"
+                                    MinHeight="28"
+                                    Padding="9,3"
+                                    FontSize="12"
+                                    Content="Editar"
+                                    Command="{Binding EditCommand}" />
+                            <Button Classes="icon-btn"
+                                    Width="28"
+                                    Height="28"
+                                    ToolTip.Tip="Eliminar borrador"
+                                    Command="{Binding DeleteCommand}">
+                              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Delete}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                        Width="13"
+                                        Height="13"
+                                        Foreground="{DynamicResource DangerTextBrush}" />
+                            </Button>
+                          </StackPanel>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </DockPanel>
+          </ScrollViewer>
+
+          <!-- Empty State -->
+          <Grid IsVisible="{Binding IsEmpty}" Margin="32,56,32,32">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+              <TextBlock Text="No hay inventarios guardados en borrador"
+                         FontSize="15"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextPrimaryBrush}"
+                         HorizontalAlignment="Center" />
+              <TextBlock Text="Haz clic en &quot;Nuevo inventario&quot; para comenzar un conteo físico."
+                         FontSize="12.5"
+                         Foreground="{DynamicResource TextMutedBrush}"
+                         HorizontalAlignment="Center" />
+            </StackPanel>
+          </Grid>
+        </Grid>
+      </Border>
+    </DockPanel>
+
+    <!-- Draft Detail Modal -->
+    <Grid IsVisible="{Binding IsDetailOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Classes="card"
+              Width="740"
+              MaxHeight="650"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              DataContext="{Binding SelectedDetail}">
+        <DockPanel LastChildFill="True" x:DataType="vm:InventoryCountDetailModalViewModel">
+          <!-- Modal Header -->
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+            <StackPanel Spacing="2">
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                <Border CornerRadius="4" Padding="7,2" Background="{DynamicResource WarningSoftBrush}" VerticalAlignment="Center">
+                  <TextBlock Text="Borrador" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource WarningTextBrush}" />
+                </Border>
+              </StackPanel>
+              <TextBlock Classes="numeric" Text="{Binding DateTimeDisplay}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+            </StackPanel>
+            <Button Grid.Column="1"
+                    Classes="icon-btn"
+                    Command="{Binding $parent[UserControl].((vm:InventoryCountDraftsViewModel)DataContext).CloseDetailCommand}">
+              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="12"
+                        Height="12" />
+            </Button>
+          </Grid>
+
+          <!-- Footer -->
+          <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" Margin="0,14,0,0">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+              <TextBlock Text="Diferencia neta estimada:" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+              <TextBlock Classes="numeric" Text="{Binding NetUnitDifferenceText}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentForegroundBrush}" />
+            </StackPanel>
+            <Button Grid.Column="1"
+                    Classes="secondary"
+                    Margin="0,0,8,0"
+                    Content="Cerrar"
+                    Command="{Binding $parent[UserControl].((vm:InventoryCountDraftsViewModel)DataContext).CloseDetailCommand}" />
+            <Button Grid.Column="2"
+                    Classes="primary"
+                    Content="Editar borrador"
+                    Command="{Binding $parent[UserControl].((vm:InventoryCountDraftsViewModel)DataContext).EditFromDetailCommand}" />
+          </Grid>
+
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="12">
+              <Border IsVisible="{Binding HasNotes}"
+                      CornerRadius="6"
+                      Padding="10,8"
+                      Background="{DynamicResource SurfaceMutedBrush}">
+                <TextBlock Text="{Binding Notes, StringFormat='Nota: {0}'}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+              </Border>
+
+              <!-- Lines -->
+              <Border CornerRadius="6" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" ClipToBounds="True">
+                <StackPanel>
+                  <Border Background="{DynamicResource SurfaceMutedBrush}" Padding="10,7" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
+                    <Grid ColumnDefinitions="*,120,86,86,86">
+                      <TextBlock Grid.Column="0" Classes="table-header" Text="Producto" />
+                      <TextBlock Grid.Column="1" Classes="table-header" Text="Proveedor" />
+                      <TextBlock Grid.Column="2" Classes="table-header" Text="Stock sist." TextAlignment="Right" />
+                      <TextBlock Grid.Column="3" Classes="table-header" Text="Conteo" TextAlignment="Right" />
+                      <TextBlock Grid.Column="4" Classes="table-header" Text="Dif." TextAlignment="Right" />
+                    </Grid>
+                  </Border>
+                  <ItemsControl ItemsSource="{Binding Items}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:InventoryCountDetailLineViewModel">
+                        <Border Classes="table-row" Padding="10,7">
+                          <Grid ColumnDefinitions="*,120,86,86,86">
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,6,0" Spacing="1">
+                              <TextBlock Text="{Binding ProductName}"
+                                         FontSize="12.5"
+                                         FontWeight="Medium"
+                                         Foreground="{DynamicResource TextPrimaryBrush}"
+                                         TextTrimming="CharacterEllipsis" />
+                              <TextBlock Classes="numeric"
+                                         Text="{Binding BarcodeDisplay}"
+                                         FontSize="11"
+                                         Foreground="{DynamicResource TextMutedBrush}" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding SupplierDisplay}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       Margin="0,0,6,0" />
+                            <TextBlock Grid.Column="2" Classes="numeric" Text="{Binding PreviousStockText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="3" Classes="numeric" Text="{Binding CountedText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextAlignment="Right" VerticalAlignment="Center" />
+                            <Panel Grid.Column="4" VerticalAlignment="Center">
+                              <TextBlock Classes="numeric" IsVisible="{Binding IsPositive}" Text="{Binding DifferenceText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource StatusOkForegroundBrush}" TextAlignment="Right" />
+                              <TextBlock Classes="numeric" IsVisible="{Binding IsNegative}" Text="{Binding DifferenceText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource DangerTextBrush}" TextAlignment="Right" />
+                              <TextBlock Classes="numeric" IsVisible="{Binding IsZero}" Text="{Binding DifferenceText}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextAlignment="Right" />
+                            </Panel>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+
+    <!-- Delete Draft Confirmation Modal -->
+    <Grid IsVisible="{Binding IsDeleteConfirmOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Classes="card"
+              Width="400"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <TextBlock Text="{Binding PendingDeleteLabel, StringFormat='¿Eliminar borrador {0}?'}"
+                     FontSize="16"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Text="Esta acción eliminará el borrador de forma permanente sin modificar las existencias actuales."
+                     FontSize="13"
+                     Foreground="{DynamicResource TextSecondaryBrush}"
+                     TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+            <Button Classes="secondary" Content="Cancelar" Command="{Binding CancelDeleteCommand}" />
+            <Button Classes="danger" Content="Eliminar borrador" Command="{Binding ConfirmDeleteCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

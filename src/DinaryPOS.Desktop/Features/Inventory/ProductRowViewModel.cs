@@ -9,7 +9,6 @@ namespace DinaryPOS.Desktop.Features.Inventory;
 public sealed partial class ProductRowViewModel : ObservableObject
 {
     private readonly Action<ProductRowViewModel> _onEdit;
-    private readonly Action<ProductRowViewModel> _onAdjustStock;
     private readonly Action<ProductRowViewModel> _onDelete;
     private readonly Action<ProductRowViewModel, bool> _onSelectionChanged;
     private bool _suppressSelectionCallback;
@@ -22,7 +21,6 @@ public sealed partial class ProductRowViewModel : ObservableObject
         ProductListItemDto dto,
         bool isSelected,
         Action<ProductRowViewModel> onEdit,
-        Action<ProductRowViewModel> onAdjustStock,
         Action<ProductRowViewModel> onDelete,
         Action<ProductRowViewModel, bool> onSelectionChanged)
     {
@@ -30,12 +28,9 @@ public sealed partial class ProductRowViewModel : ObservableObject
         Dto = dto;
         _isSelected = isSelected;
         _onEdit = onEdit;
-        _onAdjustStock = onAdjustStock;
         _onDelete = onDelete;
         _onSelectionChanged = onSelectionChanged;
     }
-
-    public static string StockAdjustIconData => AppIcons.StockAdjust;
 
     public static string EditIconData => AppIcons.Edit;
 
@@ -139,9 +134,6 @@ public sealed partial class ProductRowViewModel : ObservableObject
 
     [RelayCommand]
     private void Edit() => _onEdit(this);
-
-    [RelayCommand]
-    private void AdjustStock() => _onAdjustStock(this);
 
     [RelayCommand]
     private void Delete() => _onDelete(this);
