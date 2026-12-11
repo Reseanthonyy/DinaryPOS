@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using DinaryPOS.Application;
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Abstractions.Storage;
@@ -44,6 +45,8 @@ public partial class App : Avalonia.Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
+
             var shellViewModel = _serviceProvider.GetRequiredService<MainWindowViewModel>();
             shellViewModel.LoggedOut += (_, _) => ShowAuthWindow(desktop, isInitialSetup: false, showImmediately: true);
             desktop.Exit += (_, _) => _serviceProvider.Dispose();
@@ -83,18 +86,13 @@ public partial class App : Avalonia.Application
             ShowMainWindow(desktop, args.WelcomeMessage, authWindow, showImmediately: true);
 
         desktop.MainWindow = authWindow;
+        CloseWindow(previousWindow);
+
         if (showImmediately)
         {
             authWindow.Show();
-        }
-
-        if (previousWindow is MainWindow oldMainWindow)
-        {
-            oldMainWindow.CloseWithoutAutoSave();
-        }
-        else
-        {
-            previousWindow?.Close();
+            authWindow.Activate();
+            Dispatcher.UIThread.Post(authWindow.Activate, DispatcherPriority.Loaded);
         }
     }
 
@@ -116,16 +114,30 @@ public partial class App : Avalonia.Application
         mainWindow.DataContext = shellViewModel;
 
         desktop.MainWindow = mainWindow;
+        CloseWindow(previousWindow);
+
         if (showImmediately)
         {
             mainWindow.Show();
+            mainWindow.Activate();
+            Dispatcher.UIThread.Post(mainWindow.Activate, DispatcherPriority.Loaded);
         }
-
-        previousWindow?.Close();
 
         if (!string.IsNullOrWhiteSpace(welcomeMessage))
         {
             shellViewModel.Toast.ShowSuccess(welcomeMessage);
+        }
+    }
+
+    private static void CloseWindow(Window? window)
+    {
+        if (window is MainWindow oldMainWindow)
+        {
+            oldMainWindow.CloseWithoutAutoSave();
+        }
+        else
+        {
+            window?.Close();
         }
     }
 }
