@@ -192,7 +192,7 @@ public sealed partial class PosViewModel : PageViewModelBase
 
     public override string Title => "Punto de Venta";
 
-    public override string Subtitle => "Cobro rápido, múltiples tickets en espera y accesos por grupos de venta.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.Pos;
 
@@ -241,8 +241,8 @@ public sealed partial class PosViewModel : PageViewModelBase
     public string SearchModeIconData => IsBarcodeScannerMode ? AppIcons.Barcode : AppIcons.Search;
 
     public string SearchPlaceholderText => IsBarcodeScannerMode
-        ? "Modo escáner activo — escanea un código de barras..."
-        : "Buscar producto por nombre o código... (F2)";
+        ? "Listo para escanear..."
+        : "Buscar producto o código (F2)...";
 
     public string SearchModeToolTip => IsBarcodeScannerMode
         ? "Modo escáner activo: lectura automática sin escritura manual (clic para volver a búsqueda manual)"

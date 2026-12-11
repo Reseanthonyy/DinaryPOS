@@ -462,7 +462,7 @@
                                  FontWeight="SemiBold"
                                  Foreground="{DynamicResource TextPrimaryBrush}"
                                  HorizontalAlignment="Center" />
-                      <TextBlock Text="Asigna productos a este grupo desde Directorios / Productos para tener accesos rápidos aquí, o búscalos arriba."
+                      <TextBlock Text="Asigna productos desde Productos o búscalos arriba."
                                  FontSize="12.5"
                                  Foreground="{DynamicResource TextMutedBrush}"
                                  TextWrapping="Wrap"
@@ -851,7 +851,7 @@
 
                 <TextBox Classes="fluent-input"
                          Text="{Binding CustomerSearchText}"
-                         PlaceholderText="Buscar cliente por nombre, teléfono o correo..." />
+                         PlaceholderText="Buscar nombre, teléfono o correo..." />
 
                 <Border IsVisible="{Binding HasCustomerOptions}"
                         CornerRadius="6"
@@ -897,10 +897,10 @@
                         BorderThickness="1">
                   <StackPanel Spacing="8">
                     <TextBlock Text="Nuevo cliente rápido" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                    <TextBox Classes="fluent-input" Text="{Binding NewCustomerName}" MaxLength="150" PlaceholderText="Nombre del cliente *" />
+                    <TextBox Classes="fluent-input" Text="{Binding NewCustomerName}" MaxLength="150" PlaceholderText="Nombre *" />
                     <Grid ColumnDefinitions="*,8,*">
-                      <TextBox Grid.Column="0" Classes="fluent-input" Text="{Binding NewCustomerPhone}" MaxLength="40" PlaceholderText="Teléfono (opcional)" />
-                      <TextBox Grid.Column="2" Classes="fluent-input" Text="{Binding NewCustomerEmail}" MaxLength="150" PlaceholderText="Correo (opcional)" />
+                      <TextBox Grid.Column="0" Classes="fluent-input" Text="{Binding NewCustomerPhone}" MaxLength="40" PlaceholderText="Teléfono" />
+                      <TextBox Grid.Column="2" Classes="fluent-input" Text="{Binding NewCustomerEmail}" MaxLength="150" PlaceholderText="Correo" />
                     </Grid>
                     <Border IsVisible="{Binding HasCustomerError}"
                             CornerRadius="4"

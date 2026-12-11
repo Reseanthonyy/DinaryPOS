@@ -284,22 +284,17 @@
                     BorderBrush="{DynamicResource BorderSubtleBrush}"
                     BorderThickness="0,0,0,1">
               <Grid ColumnDefinitions="*,Auto,Auto">
-                <StackPanel Grid.Column="0" Spacing="1">
-                  <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <TextBlock Classes="subtitle" Text="Productos en desabasto" />
-                    <Border CornerRadius="4"
-                            Padding="7,2"
-                            Background="{DynamicResource SurfaceMutedBrush}">
-                      <TextBlock Classes="numeric"
-                                 Text="{Binding LowStockBadgeText}"
-                                 FontSize="11.5"
-                                 FontWeight="SemiBold"
-                                 Foreground="{DynamicResource TextSecondaryBrush}" />
-                    </Border>
-                  </StackPanel>
-                  <TextBlock Text="Priorizados por unidades vendidas en los últimos 30 días"
-                             FontSize="12"
-                             Foreground="{DynamicResource TextMutedBrush}" />
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <TextBlock Classes="subtitle" Text="Productos en desabasto" />
+                  <Border CornerRadius="4"
+                          Padding="7,2"
+                          Background="{DynamicResource SurfaceMutedBrush}">
+                    <TextBlock Classes="numeric"
+                               Text="{Binding LowStockBadgeText}"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                  </Border>
                 </StackPanel>
 
                 <Button Grid.Column="1"
@@ -354,7 +349,7 @@
                   <TextBlock Grid.Column="0" Classes="table-header" Text="Producto" />
                   <TextBlock Grid.Column="1" Classes="table-header" Text="Exist." TextAlignment="Right" Margin="0,0,8,0" />
                   <TextBlock Grid.Column="2" Classes="table-header" Text="Mín." TextAlignment="Right" Margin="0,0,8,0" />
-                  <TextBlock Grid.Column="3" Classes="table-header" Text="30 días" TextAlignment="Right" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="3" Classes="table-header" Text="30 días" TextAlignment="Right" Margin="0,0,8,0" ToolTip.Tip="Unidades vendidas en los últimos 30 días" />
                   <TextBlock Grid.Column="4" Classes="table-header" Text="Estado" TextAlignment="Right" />
                 </Grid>
               </Border>
@@ -442,12 +437,10 @@
                     BorderBrush="{DynamicResource BorderSubtleBrush}"
                     BorderThickness="0,0,0,1">
               <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Grid.Column="0" Spacing="1">
-                  <TextBlock Classes="subtitle" Text="Top productos del periodo" />
-                  <TextBlock Text="Ordenados por importe vendido neto"
-                             FontSize="12"
-                             Foreground="{DynamicResource TextMutedBrush}" />
-                </StackPanel>
+                <TextBlock Grid.Column="0"
+                           Classes="subtitle"
+                           Text="Top productos del periodo"
+                           VerticalAlignment="Center" />
 
                 <Button Grid.Column="1"
                         Classes="subtle-btn"
@@ -491,7 +484,7 @@
                 <Grid ColumnDefinitions="*,74,88,88">
                   <TextBlock Grid.Column="0" Classes="table-header" Text="Producto" />
                   <TextBlock Grid.Column="1" Classes="table-header" Text="Cant." TextAlignment="Right" Margin="0,0,8,0" />
-                  <TextBlock Grid.Column="2" Classes="table-header" Text="Ventas" TextAlignment="Right" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="2" Classes="table-header" Text="Ventas" TextAlignment="Right" Margin="0,0,8,0" ToolTip.Tip="Ordenado por importe vendido neto" />
                   <TextBlock Grid.Column="3" Classes="table-header" Text="Utilidad" TextAlignment="Right" />
                 </Grid>
               </Border>

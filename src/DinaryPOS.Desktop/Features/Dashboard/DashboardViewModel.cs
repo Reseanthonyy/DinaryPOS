@@ -97,7 +97,7 @@ public sealed partial class DashboardViewModel : PageViewModelBase
     private string _expensesTotalText = "$0.00";
 
     [ObservableProperty]
-    private string _expensesSubtext = "0 gastos registrados";
+    private string _expensesSubtext = "0 movimientos";
 
     // KPI 4: Inventory value
     [ObservableProperty]
@@ -152,7 +152,7 @@ public sealed partial class DashboardViewModel : PageViewModelBase
 
     public override string Title => "Tablero";
 
-    public override string Subtitle => "Pulso diario de ventas, rentabilidad, flujo contra compras y alertas de inventario.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.Dashboard;
 
@@ -298,17 +298,15 @@ public sealed partial class DashboardViewModel : PageViewModelBase
 
         // KPI 3: Expenses
         ExpensesTotalText = FormatCurrency(summary.ExpensesTotal);
-        var expenseWord = summary.ExpensesCount == 1 ? "gasto registrado" : "gastos registrados";
+        var expenseWord = summary.ExpensesCount == 1 ? "movimiento" : "movimientos";
         ExpensesSubtext = $"{summary.ExpensesCount} {expenseWord}";
 
         // KPI 4: Inventory Value
         InventoryValueText = FormatCurrency(summary.InventoryValueAtCost);
-        var lowCountText = summary.LowStockTotalCount == 0
-            ? "sin alertas de stock"
-            : summary.LowStockTotalCount == 1
-                ? "1 producto en alerta"
-                : $"{summary.LowStockTotalCount} en alerta";
-        InventorySubtext = $"{summary.ActiveProductsCount} productos activos · {lowCountText}";
+        var activeWord = summary.ActiveProductsCount == 1 ? "producto activo" : "productos activos";
+        InventorySubtext = summary.LowStockTotalCount == 0
+            ? $"{summary.ActiveProductsCount} {activeWord}"
+            : $"{summary.ActiveProductsCount} activos · {summary.LowStockTotalCount} en alerta";
 
         // Chart summary
         PeriodPurchasesText = $"Compras concluidas: {FormatCurrency(summary.PeriodPurchasesTotal)}";
