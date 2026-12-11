@@ -52,3 +52,18 @@ Guía visual oficial de **DinaryPOS**, fundamentada en **Microsoft Fluent 2 / Wi
 - **Radios de esquina (`CornerRadius`):** `4` en botones, inputs y badges; `6` en banners de aviso/selección; `8` en cards, modales y paneles laterales.
 - **Jerarquía de acciones:** Máximo **1 botón primario (`Classes="primary"`)** visible por vista o modal; las acciones destructivas requieren confirmación explícita con conteo si son masivas.
 - **Estados obligatorios:** Toda vista de datos debe contemplar estados *Vacío* (centrado, sin botones duplicados), *Cargando / Progreso*, *Error* y *Desbordamiento* (`TextTrimming="CharacterEllipsis"` y tablas virtualizadas con ancho mínimo bloqueado).
+
+---
+
+## 4. Economía de Texto, Relación Señal-Ruido y Revelado Progresivo
+
+Para evitar sobrecarga de texto (*UI Text Overload*) y reducir la carga cognitiva extrínseca en operación diaria (principios de **NN/g** y calma visual de **Fluent 2**):
+
+- **Regla de no duplicación semántica:** Nunca repetir en un subtítulo lo que ya comunican el título, el *breadcrumb* o la barra de pestañas inmediatamente inferior. Si las pestañas ya nombran las secciones (`Productos | Categorías | Grupos de Venta`), omitir el subtítulo descriptivo genérico en la cabecera superior.
+- **Top Bar enfocada en ubicación y usuario:** La barra superior muestra título y *breadcrumb* (`Directorios / Productos`). Los controles utilitarios globales y permanentes (**Tema claro/oscuro** y **Cerrar sesión**) usan botones compactos de solo icono (`icon-btn`) con `ToolTip.Tip` descriptivo, dejando texto únicamente para identificar al usuario activo.
+- **Microcopy mínimo en controles:**
+  - Los *placeholders* de búsqueda deben tener entre **2 y 5 palabras** (`"Buscar producto, código o proveedor..."`, `"Buscar categoría..."`) sin enumerar todas las columnas ni repetir instrucciones obvias.
+  - Cuando existan filtros de estado con conteos relevantes, integrar el contador dentro del mismo chip (`Todos (120)` · `Stock bajo (4)`) en vez de duplicar etiquetas en extremos opuestos de la misma fila.
+- **Revelado progresivo (*Progressive Disclosure*):**
+  - Mantener en tablas únicamente los datos de consulta frecuente al instante y evitar prefijos verbales decorativos.
+  - Omitir avisos instructivos obvios en formularios (`"Los campos marcados con * son obligatorios."`) o descripciones decorativas en controles auxiliares; si una aclaración no es crítica para prevenir errores, moverla a `ToolTip.Tip` contextual.

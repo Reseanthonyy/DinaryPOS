@@ -47,7 +47,7 @@ public sealed partial class ProductsHubViewModel : PageViewModelBase
 
     public override string Title => "Productos";
 
-    public override string Subtitle => "Catálogo de productos, categorías y grupos de venta para Punto de Venta.";
+    public override string Subtitle => string.Empty;
 
     public override string IconData => AppIcons.Inventory;
 

@@ -16,7 +16,7 @@
         <TextBox Grid.Column="0"
                  Classes="fluent-input"
                  Text="{Binding SearchText}"
-                 PlaceholderText="Buscar grupo de venta por nombre..."
+                 PlaceholderText="Buscar grupo..."
                  Height="34"
                  Margin="0,0,12,0">
           <TextBox.InnerLeftContent>

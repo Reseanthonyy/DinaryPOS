@@ -265,7 +265,8 @@
                          VerticalAlignment="Center"
                          Margin="4,2,0,0" />
             </StackPanel>
-            <TextBlock Text="{Binding CurrentPage.Subtitle}"
+            <TextBlock IsVisible="{Binding CurrentPage.HasSubtitle, FallbackValue=False}"
+                       Text="{Binding CurrentPage.Subtitle}"
                        FontSize="12"
                        Foreground="{DynamicResource TextMutedBrush}"
                        TextTrimming="CharacterEllipsis" />
@@ -273,11 +274,12 @@
 
           <StackPanel Grid.Column="1"
                       Orientation="Horizontal"
-                      Spacing="10"
+                      Spacing="6"
                       VerticalAlignment="Center">
             <!-- Active User Pill -->
             <Border CornerRadius="6"
                     Padding="8,4"
+                    Margin="0,0,4,0"
                     Background="{DynamicResource SurfaceMutedBrush}"
                     BorderBrush="{DynamicResource BorderSubtleBrush}"
                     BorderThickness="1">
@@ -305,30 +307,24 @@
               </StackPanel>
             </Border>
 
-            <Button Classes="subtle-btn"
-                    Command="{Binding LogoutCommand}"
-                    ToolTip.Tip="Cerrar sesión y cambiar de usuario">
-              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <PathIcon Data="{Binding LogoutIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
-                          Width="14"
-                          Height="14" />
-                <TextBlock Text="Cerrar sesión"
-                           FontSize="12.5"
-                           VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-
-            <Button Classes="subtle-btn"
+            <Button Classes="icon-btn"
+                    Width="32"
+                    Height="32"
                     Command="{Binding ToggleThemeCommand}"
                     ToolTip.Tip="{Binding ThemeButtonLabel}">
-              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <PathIcon Data="{Binding ThemeIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
-                          Width="14"
-                          Height="14" />
-                <TextBlock Text="{Binding ThemeButtonLabel}"
-                           FontSize="12.5"
-                           VerticalAlignment="Center" />
-              </StackPanel>
+              <PathIcon Data="{Binding ThemeIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="15"
+                        Height="15" />
+            </Button>
+
+            <Button Classes="icon-btn"
+                    Width="32"
+                    Height="32"
+                    Command="{Binding LogoutCommand}"
+                    ToolTip.Tip="Cerrar sesión y cambiar de usuario">
+              <PathIcon Data="{Binding LogoutIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="15"
+                        Height="15" />
             </Button>
           </StackPanel>
         </Grid>

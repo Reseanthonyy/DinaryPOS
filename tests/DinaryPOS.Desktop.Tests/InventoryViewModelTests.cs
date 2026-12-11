@@ -79,7 +79,9 @@ public sealed class InventoryViewModelTests
         var (vm, repo) = CreateHarness(30);
         await vm.RefreshCommand.ExecuteAsync(null);
 
-        // Page 1 shows rows #1..#25
+        // Page 1 shows rows #1..#25 and integrated chip counters
+        Assert.Equal("Todos (30)", vm.AllFilterChipText);
+        Assert.Equal("Stock bajo (0)", vm.LowStockFilterChipText);
         Assert.Equal(25, vm.Products.Count);
         Assert.Equal("1", vm.Products[0].RowNumberText);
         Assert.Equal("25", vm.Products[^1].RowNumberText);

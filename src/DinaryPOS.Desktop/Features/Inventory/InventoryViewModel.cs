@@ -90,6 +90,11 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     private int _totalCount;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AllFilterChipText))]
+    private int? _allActiveCount;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LowStockFilterChipText))]
     private int _lowStockCount;
 
     // Multi-row selection state
@@ -231,6 +236,12 @@ public sealed partial class InventoryViewModel : PageViewModelBase
 
     public bool IsLowStockFilterSelected => StatusFilter == ProductStatusFilter.LowStockOnly;
 
+    public string AllFilterChipText => AllActiveCount.HasValue
+        ? $"Todos ({AllActiveCount.Value:N0})"
+        : "Todos";
+
+    public string LowStockFilterChipText => $"Stock bajo ({LowStockCount:N0})";
+
     public bool HasSelection => SelectedCount > 0;
 
     public string ActionsButtonText => $"Acciones ({SelectedCount:N0})";
@@ -268,6 +279,11 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     {
         if (!_suppressFilterReload)
         {
+            if (StatusFilter != ProductStatusFilter.ActiveOnly)
+            {
+                AllActiveCount = null;
+            }
+
             ClearSelectionInternal();
             Pagination.ResetToFirstPage();
             _ = DebouncedLoadProductsAsync();
@@ -278,6 +294,11 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     {
         if (!_suppressFilterReload)
         {
+            if (StatusFilter != ProductStatusFilter.ActiveOnly)
+            {
+                AllActiveCount = null;
+            }
+
             ClearSelectionInternal();
             Pagination.ResetToFirstPage();
             _ = LoadProductsAsync();
@@ -842,6 +863,11 @@ public sealed partial class InventoryViewModel : PageViewModelBase
 
             Products = rows;
             TotalCount = pageResult.Page.TotalCount;
+            if (StatusFilter == ProductStatusFilter.ActiveOnly)
+            {
+                AllActiveCount = pageResult.Page.TotalCount;
+            }
+
             LowStockCount = pageResult.LowStockCount;
             Pagination.UpdateTotals(pageResult.Page.TotalCount, pageResult.Page.PageNumber);
             UpdateSelectionUiState();

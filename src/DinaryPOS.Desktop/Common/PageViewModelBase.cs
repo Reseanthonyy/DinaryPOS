@@ -11,6 +11,8 @@ public abstract class PageViewModelBase : ViewModelBase
 
     public abstract string Subtitle { get; }
 
+    public bool HasSubtitle => !string.IsNullOrWhiteSpace(Subtitle);
+
     public abstract string IconData { get; }
 
     public virtual string StatusLabel => "En planeación";
