@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DinaryPOS.Application.Features.InventoryCounts.CompleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.DeleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
 using DinaryPOS.Desktop.Common;
@@ -12,10 +13,12 @@ namespace DinaryPOS.Desktop.Features.InventoryCounts;
 public sealed partial class InventoryCountDraftsViewModel : PageViewModelBase
 {
     private readonly GetInventoryCountsHandler _getInventoryCounts;
+    private readonly CompleteInventoryCountDraftHandler _completeDraft;
     private readonly DeleteInventoryCountDraftHandler _deleteDraft;
     private readonly IToastService _toast;
     private int _loadVersion;
     private Guid? _pendingDeleteId;
+    private Guid? _pendingCompleteId;
 
     [ObservableProperty]
     private string _searchText = string.Empty;
@@ -30,15 +33,23 @@ public sealed partial class InventoryCountDraftsViewModel : PageViewModelBase
     private string _pendingDeleteLabel = string.Empty;
 
     [ObservableProperty]
+    private bool _isCompleteConfirmOpen;
+
+    [ObservableProperty]
+    private string _pendingCompleteLabel = string.Empty;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDetailOpen))]
     private InventoryCountDetailModalViewModel? _selectedDetail;
 
     public InventoryCountDraftsViewModel(
         GetInventoryCountsHandler getInventoryCounts,
+        CompleteInventoryCountDraftHandler completeDraft,
         DeleteInventoryCountDraftHandler deleteDraft,
         IToastService toast)
     {
         _getInventoryCounts = getInventoryCounts;
+        _completeDraft = completeDraft;
         _deleteDraft = deleteDraft;
         _toast = toast;
     }
@@ -64,6 +75,8 @@ public sealed partial class InventoryCountDraftsViewModel : PageViewModelBase
     public event EventHandler? NewCountRequested;
 
     public event EventHandler<Guid>? EditDraftRequested;
+
+    public event EventHandler? DraftCompleted;
 
     public override void OnNavigatedTo()
     {
@@ -93,6 +106,7 @@ public sealed partial class InventoryCountDraftsViewModel : PageViewModelBase
                     item,
                     onViewDetail: OpenDetailAsync,
                     onEdit: id => EditDraftRequested?.Invoke(this, id),
+                    onComplete: RequestComplete,
                     onDelete: RequestDelete));
             }
 
@@ -148,6 +162,43 @@ public sealed partial class InventoryCountDraftsViewModel : PageViewModelBase
         EditDraftRequested?.Invoke(this, id);
     }
 
+    private void RequestComplete(InventoryCountSummaryDto dto)
+    {
+        _pendingCompleteId = dto.Id;
+        PendingCompleteLabel = dto.FolioDisplay;
+        IsCompleteConfirmOpen = true;
+    }
+
+    [RelayCommand]
+    private void CancelComplete()
+    {
+        IsCompleteConfirmOpen = false;
+        _pendingCompleteId = null;
+        PendingCompleteLabel = string.Empty;
+    }
+
+    [RelayCommand]
+    private async Task ConfirmCompleteAsync()
+    {
+        if (!_pendingCompleteId.HasValue)
+        {
+            return;
+        }
+
+        var id = _pendingCompleteId.Value;
+        CancelComplete();
+
+        var result = await _completeDraft.HandleAsync(id);
+        if (result.IsFailure)
+        {
+            _toast.ShowError(result.Error.Message);
+            return;
+        }
+
+        _toast.ShowSuccess($"Inventario {result.Value.FolioDisplay} concluido. Se actualizaron {result.Value.ItemsCount} producto(s).");
+        DraftCompleted?.Invoke(this, EventArgs.Empty);
+    }
+
     private void RequestDelete(InventoryCountSummaryDto dto)
     {
         _pendingDeleteId = dto.Id;
@@ -193,11 +244,13 @@ public sealed class InventoryCountDraftRowViewModel
         InventoryCountSummaryDto dto,
         Func<Guid, Task> onViewDetail,
         Action<Guid> onEdit,
+        Action<InventoryCountSummaryDto> onComplete,
         Action<InventoryCountSummaryDto> onDelete)
     {
         Dto = dto;
         ViewDetailCommand = new AsyncRelayCommand(() => onViewDetail(Dto.Id));
         EditCommand = new RelayCommand(() => onEdit(Dto.Id));
+        CompleteCommand = new RelayCommand(() => onComplete(Dto));
         DeleteCommand = new RelayCommand(() => onDelete(Dto));
     }
 
@@ -205,27 +258,27 @@ public sealed class InventoryCountDraftRowViewModel
 
     public string FolioDisplay => Dto.FolioDisplay;
 
-    public string DateDisplay => Dto.UpdatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+    public string CreatedDateDisplay => Dto.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+
+    public string UpdatedDateDisplay => Dto.UpdatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+
+    public string UserDisplay => string.IsNullOrWhiteSpace(Dto.UserName)
+        ? "—"
+        : Dto.UserName;
 
     public string NotesDisplay => string.IsNullOrWhiteSpace(Dto.Notes)
         ? "Sin nota"
         : Dto.Notes;
 
     public string ItemsDisplay => Dto.ItemsCount == 1
-        ? "1 producto"
-        : $"{Dto.ItemsCount} productos";
-
-    public string NetDifferenceText => InventoryCountFormatting.FormatSignedUnits(Dto.NetUnitDifference);
-
-    public bool IsPositiveNet => Dto.NetUnitDifference > 0m;
-
-    public bool IsNegativeNet => Dto.NetUnitDifference < 0m;
-
-    public bool IsZeroNet => Dto.NetUnitDifference == 0m;
+        ? "1 prod."
+        : $"{Dto.ItemsCount} prod.";
 
     public IAsyncRelayCommand ViewDetailCommand { get; }
 
     public IRelayCommand EditCommand { get; }
+
+    public IRelayCommand CompleteCommand { get; }
 
     public IRelayCommand DeleteCommand { get; }
 }

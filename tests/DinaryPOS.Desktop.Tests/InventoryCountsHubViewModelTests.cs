@@ -1,4 +1,5 @@
 using DinaryPOS.Application.Features.Inventory.GetProducts;
+using DinaryPOS.Application.Features.InventoryCounts.CompleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.DeleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
 using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
@@ -58,9 +59,10 @@ public sealed class InventoryCountsHubViewModelTests
         var getSuppliers = new GetSuppliersHandler(supplierRepo);
         var getCounts = new GetInventoryCountsHandler(countRepo);
         var saveCount = new SaveInventoryCountHandler(countRepo, TimeProvider.System);
+        var completeDraft = new CompleteInventoryCountDraftHandler(countRepo, TimeProvider.System);
         var deleteDraft = new DeleteInventoryCountDraftHandler(countRepo);
 
-        var drafts = new InventoryCountDraftsViewModel(getCounts, deleteDraft, toast);
+        var drafts = new InventoryCountDraftsViewModel(getCounts, completeDraft, deleteDraft, toast);
         var create = new InventoryCountCreateViewModel(getProducts, getSuppliers, getCounts, saveCount, toast);
         var completed = new CompletedInventoryCountsViewModel(getCounts);
         var hub = new InventoryCountsHubViewModel(drafts, create, completed);
@@ -140,5 +142,66 @@ public sealed class InventoryCountsHubViewModelTests
         Assert.Equal(0m, inventoryRepo.Products.Single(p => p.Name == "Pan 01").CurrentStock);
         Assert.Equal(10m, inventoryRepo.Products.Single(p => p.Name == "Pan 02").CurrentStock);
         Assert.Equal(1m, inventoryRepo.Products.Single(p => p.Name == "Pan 30").CurrentStock);
+    }
+
+    [Fact]
+    public async Task Drafts_CompleteDirectlyFromTableAndDetailBreakdown_ShouldComputeLineTotalsAndSwitchToCompleted()
+    {
+        var (hub, drafts, create, completed, inventoryRepo, _, _, toast) = CreateHarness();
+
+        // Examples requested by user:
+        // 1) Product A: stock -3, counted 0, cost $9.00 -> +3, total +$27.00
+        // 2) Churrumais: stock 7, counted 3, cost $15.41 -> -4, total -$61.64
+        // Grand total: -$34.64
+        inventoryRepo.Products.Add(MakeProduct("Producto Negativo", "750301", stock: -3m, purchasePrice: 9.00m));
+        inventoryRepo.Products.Add(MakeProduct("Churrumais", "750302", stock: 7m, purchasePrice: 15.41m));
+
+        drafts.NewCountCommand.Execute(null);
+        await create.LoadNewAsync();
+
+        create.VisibleRows.Single(r => r.Name == "Producto Negativo").CountText = "0";
+        create.VisibleRows.Single(r => r.Name == "Churrumais").CountText = "3";
+        await create.SaveDraftCommand.ExecuteAsync(null);
+
+        Assert.False(hub.IsCreatingCount);
+        Assert.True(hub.IsDraftsTab);
+        await drafts.LoadAsync();
+
+        var draftRow = Assert.Single(drafts.Drafts);
+        Assert.Equal("2 prod.", draftRow.ItemsDisplay);
+
+        // Quick "Actualizar stock" button opens simple confirm modal, then completes and switches to Concluidos
+        draftRow.CompleteCommand.Execute(null);
+        Assert.True(drafts.IsCompleteConfirmOpen);
+        Assert.Equal("#I00001", drafts.PendingCompleteLabel);
+
+        await drafts.ConfirmCompleteCommand.ExecuteAsync(null);
+        Assert.False(drafts.IsCompleteConfirmOpen);
+        Assert.True(hub.IsCompletedTab);
+        Assert.Contains("concluido", toast.Message);
+        Assert.Equal(0m, inventoryRepo.Products.Single(p => p.Name == "Producto Negativo").CurrentStock);
+        Assert.Equal(3m, inventoryRepo.Products.Single(p => p.Name == "Churrumais").CurrentStock);
+
+        await completed.LoadAsync();
+        var completedRow = Assert.Single(completed.Counts);
+        Assert.Equal("-1 u.", completedRow.NetUnitDifferenceText);
+        Assert.Equal("-$34.64", completedRow.CostDifferenceText);
+
+        await completedRow.ViewDetailCommand.ExecuteAsync(null);
+        Assert.True(completed.IsDetailOpen);
+        var detail = completed.SelectedDetail!;
+        Assert.Equal("-$34.64", detail.CostDifferenceText);
+
+        var lineNeg = Assert.Single(detail.Items, i => i.ProductName == "Producto Negativo");
+        Assert.Equal("$9.00", lineNeg.UnitCostText);
+        Assert.Equal("+3", lineNeg.DifferenceText);
+        Assert.Equal("+$27.00", lineNeg.CostDifferenceText);
+        Assert.True(lineNeg.IsPositiveCost);
+
+        var lineChurrumais = Assert.Single(detail.Items, i => i.ProductName == "Churrumais");
+        Assert.Equal("$15.41", lineChurrumais.UnitCostText);
+        Assert.Equal("-4", lineChurrumais.DifferenceText);
+        Assert.Equal("-$61.64", lineChurrumais.CostDifferenceText);
+        Assert.True(lineChurrumais.IsNegativeCost);
     }
 }

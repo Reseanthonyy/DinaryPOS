@@ -19,6 +19,7 @@ using DinaryPOS.Application.Features.Inventory.ImportProducts;
 using DinaryPOS.Application.Features.Inventory.QuickCreateLookup;
 using DinaryPOS.Application.Features.Inventory.SaveProduct;
 using DinaryPOS.Application.Features.Inventory.SetProductActive;
+using DinaryPOS.Application.Features.InventoryCounts.CompleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.DeleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
 using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
@@ -70,6 +71,7 @@ public static class DependencyInjection
         // Inventory Counts (Stocktake)
         services.AddTransient<GetInventoryCountsHandler>();
         services.AddTransient<SaveInventoryCountHandler>();
+        services.AddTransient<CompleteInventoryCountDraftHandler>();
         services.AddTransient<DeleteInventoryCountDraftHandler>();
 
         // Categories

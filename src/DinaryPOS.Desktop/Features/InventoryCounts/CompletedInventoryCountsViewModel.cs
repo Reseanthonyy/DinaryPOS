@@ -209,6 +209,12 @@ public sealed class InventoryCountDetailModalViewModel
 
     public string Title => IsDraft ? $"Borrador {Dto.FolioDisplay}" : $"Inventario {Dto.FolioDisplay}";
 
+    public string LivePreviewSubtitle => IsDraft
+        ? "Existencias y precio costo actuales del catálogo"
+        : "Snapshot histórico congelado al concluir (no modificable)";
+
+    public bool HasItemsWithoutCost => Dto.Items.Any(i => !i.UnitCostSnapshot.HasValue);
+
     public string DateTimeDisplay => (Dto.CompletedAtUtc ?? Dto.UpdatedAtUtc)
         .ToLocalTime()
         .ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
@@ -251,14 +257,20 @@ public sealed class InventoryCountDetailLineViewModel
         ProductName = dto.ProductName;
         BarcodeDisplay = string.IsNullOrWhiteSpace(dto.BarcodeSnapshot) ? "Sin código" : dto.BarcodeSnapshot;
         SupplierDisplay = string.IsNullOrWhiteSpace(dto.SupplierNameSnapshot) ? "Sin proveedor" : dto.SupplierNameSnapshot;
+        MetaSubtitle = $"{BarcodeDisplay} · {SupplierDisplay}";
         PreviousStockText = $"{InventoryCountFormatting.FormatQuantity(dto.PreviousStockSnapshot)} {dto.UnitSymbol}";
         CountedText = $"{InventoryCountFormatting.FormatQuantity(dto.CountedQuantity)} {dto.UnitSymbol}";
         Difference = dto.Difference;
         DifferenceText = InventoryCountFormatting.FormatSignedUnits(dto.Difference);
+        UnitCostText = dto.UnitCostSnapshot.HasValue
+            ? $"${dto.UnitCostSnapshot.Value.ToString("N2", CultureInfo.InvariantCulture)}"
+            : "—";
         CostDifference = dto.CostDifference;
+        HasUnitCost = dto.UnitCostSnapshot.HasValue;
         CostDifferenceText = dto.UnitCostSnapshot.HasValue
             ? InventoryCountFormatting.FormatSignedCurrency(dto.CostDifference)
             : "—";
+        IsInactiveProduct = !dto.IsProductActive;
     }
 
     public string ProductName { get; }
@@ -266,6 +278,8 @@ public sealed class InventoryCountDetailLineViewModel
     public string BarcodeDisplay { get; }
 
     public string SupplierDisplay { get; }
+
+    public string MetaSubtitle { get; }
 
     public string PreviousStockText { get; }
 
@@ -275,13 +289,25 @@ public sealed class InventoryCountDetailLineViewModel
 
     public string DifferenceText { get; }
 
+    public string UnitCostText { get; }
+
     public decimal CostDifference { get; }
 
+    public bool HasUnitCost { get; }
+
     public string CostDifferenceText { get; }
+
+    public bool IsInactiveProduct { get; }
 
     public bool IsPositive => Difference > 0m;
 
     public bool IsNegative => Difference < 0m;
 
     public bool IsZero => Difference == 0m;
+
+    public bool IsPositiveCost => HasUnitCost && CostDifference > 0m;
+
+    public bool IsNegativeCost => HasUnitCost && CostDifference < 0m;
+
+    public bool IsZeroCost => !IsPositiveCost && !IsNegativeCost;
 }

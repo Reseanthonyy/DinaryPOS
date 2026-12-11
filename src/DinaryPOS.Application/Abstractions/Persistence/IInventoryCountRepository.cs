@@ -21,6 +21,13 @@ public interface IInventoryCountRepository
         DateTimeOffset utcNow,
         CancellationToken cancellationToken = default);
 
+    Task<Result<SavedInventoryCountDto>> CompleteDraftAsync(
+        Guid inventoryCountId,
+        DateTimeOffset utcNow,
+        Guid? userId = null,
+        string? userNameSnapshot = null,
+        CancellationToken cancellationToken = default);
+
     Task<Result> DeleteDraftAsync(
         Guid inventoryCountId,
         CancellationToken cancellationToken = default);

@@ -32,6 +32,7 @@ public sealed partial class InventoryCountsHubViewModel : PageViewModelBase
 
         _draftsViewModel.NewCountRequested += (_, _) => _ = OpenNewCountAsync();
         _draftsViewModel.EditDraftRequested += (_, countId) => _ = OpenEditDraftAsync(countId);
+        _draftsViewModel.DraftCompleted += (_, _) => OpenCompletedAfterSave();
         _createViewModel.BackRequested += (_, _) => ReturnToDrafts();
         _createViewModel.CountSavedAsDraft += (_, _) => ReturnToDrafts();
         _createViewModel.CountCompleted += (_, _) => OpenCompletedAfterSave();

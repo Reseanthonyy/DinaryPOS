@@ -6,6 +6,7 @@ using DinaryPOS.Application.Features.Inventory.GetProducts;
 using DinaryPOS.Application.Features.Inventory.QuickCreateLookup;
 using DinaryPOS.Application.Features.Inventory.SaveProduct;
 using DinaryPOS.Application.Features.Inventory.SetProductActive;
+using DinaryPOS.Application.Features.InventoryCounts.CompleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.DeleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
 using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
@@ -216,6 +217,119 @@ public sealed class InventoryCountIntegrationTests : IAsyncLifetime
         var deleteCompleted = await deleteDraft.HandleAsync(completedSummary.Id);
         Assert.True(deleteCompleted.IsFailure);
         Assert.Equal("InventoryCount.CannotDeleteCompleted", deleteCompleted.Error.Code);
+
+        // Verify Completed detail remains frozen even after product stock & purchase price change later (e.g. stock -> 20, cost -> $18)
+        var p1BeforeChange = (await getProducts.HandleAsync(new ProductFilter(SearchText: "Coca 600ml"))).Single();
+        var getById = _services.GetRequiredService<DinaryPOS.Application.Features.Inventory.GetProductById.GetProductByIdHandler>();
+        var p1Entity = await getById.HandleAsync(p1BeforeChange.Id);
+        Assert.True((await saveProduct.UpdateAsync(p1, new SaveProductRequest(
+            Name: p1Entity!.Name,
+            Description: null,
+            LocationReference: null,
+            Barcode: p1Entity.Barcode,
+            CurrentStock: 20m,
+            MinStock: 3m,
+            MaxStock: null,
+            UnitOfMeasureId: p1Entity.UnitOfMeasureId,
+            CategoryId: null,
+            SupplierId: supplier.Id,
+            PurchasePrice: 18m,
+            SalePrice: 22m,
+            WholesaleMinQuantity: null,
+            WholesalePrice: null,
+            TaxRate: null,
+            SourceImageFilePath: null,
+            RemoveExistingImage: false,
+            SalesGroupIds: []))).IsSuccess);
+
+        var completedDetailAfterLaterChanges = await getCounts.GetDetailAsync(completedSummary.Id);
+        Assert.NotNull(completedDetailAfterLaterChanges);
+        var frozenCoca = Assert.Single(completedDetailAfterLaterChanges!.Items, i => i.ProductId == p1);
+        Assert.Equal(14m, frozenCoca.PreviousStockSnapshot); // Was 14 at completion (after selling 1 from 15), NOT 20!
+        Assert.Equal(13m, frozenCoca.CountedQuantity);
+        Assert.Equal(-1m, frozenCoca.Difference);
+        Assert.Equal(12.00m, frozenCoca.UnitCostSnapshot);   // Was $12 at completion, NOT $18!
+        Assert.Equal(-12.00m, frozenCoca.CostDifference);
+    }
+
+    [Fact]
+    public async Task DraftDetail_ShouldReflectLiveCatalogAndCompleteDraftHandlerShouldApplyDirectly()
+    {
+        var saveProduct = _services.GetRequiredService<SaveProductHandler>();
+        var getById = _services.GetRequiredService<DinaryPOS.Application.Features.Inventory.GetProductById.GetProductByIdHandler>();
+        var saveCount = _services.GetRequiredService<SaveInventoryCountHandler>();
+        var getCounts = _services.GetRequiredService<GetInventoryCountsHandler>();
+        var completeDraft = _services.GetRequiredService<CompleteInventoryCountDraftHandler>();
+        var getProducts = _services.GetRequiredService<GetProductsHandler>();
+
+        var p1 = (await saveProduct.CreateAsync(new SaveProductRequest(
+            Name: "Churrumais",
+            Description: null,
+            LocationReference: null,
+            Barcode: "750999",
+            CurrentStock: 7m,
+            MinStock: 2m,
+            MaxStock: null,
+            UnitOfMeasureId: Guid.Empty,
+            CategoryId: null,
+            SupplierId: null,
+            PurchasePrice: 15.41m,
+            SalePrice: 22m,
+            WholesaleMinQuantity: null,
+            WholesalePrice: null,
+            TaxRate: null,
+            SourceImageFilePath: null,
+            RemoveExistingImage: false,
+            SalesGroupIds: []))).Value;
+
+        var draftRes = await saveCount.HandleAsync(new SaveInventoryCountRequest(
+            InventoryCountId: null,
+            Notes: "Conteo botanas",
+            CompleteNow: false,
+            Items: [new SaveInventoryCountItemRequest(p1, 3m)]));
+        Assert.True(draftRes.IsSuccess);
+
+        // Live catalog changes while still in Draft: stock -> 10, cost -> $16.00
+        var existing = await getById.HandleAsync(p1);
+        Assert.True((await saveProduct.UpdateAsync(p1, new SaveProductRequest(
+            Name: existing!.Name,
+            Description: null,
+            LocationReference: null,
+            Barcode: existing.Barcode,
+            CurrentStock: 10m,
+            MinStock: 2m,
+            MaxStock: null,
+            UnitOfMeasureId: existing.UnitOfMeasureId,
+            CategoryId: null,
+            SupplierId: null,
+            PurchasePrice: 16.00m,
+            SalePrice: 22m,
+            WholesaleMinQuantity: null,
+            WholesalePrice: null,
+            TaxRate: null,
+            SourceImageFilePath: null,
+            RemoveExistingImage: false,
+            SalesGroupIds: []))).IsSuccess);
+
+        // Opening draft detail should calculate live difference against 10 and $16.00
+        var liveDraftDetail = await getCounts.GetDetailAsync(draftRes.Value.InventoryCountId);
+        Assert.NotNull(liveDraftDetail);
+        var liveLine = Assert.Single(liveDraftDetail!.Items);
+        Assert.Equal(10m, liveLine.PreviousStockSnapshot);
+        Assert.Equal(-7m, liveLine.Difference);
+        Assert.Equal(16.00m, liveLine.UnitCostSnapshot);
+        Assert.Equal(-112.00m, liveLine.CostDifference);
+        Assert.Equal(-112.00m, liveDraftDetail.TotalCostDifference);
+
+        // Complete directly via CompleteInventoryCountDraftHandler
+        var completeRes = await completeDraft.HandleAsync(draftRes.Value.InventoryCountId);
+        Assert.True(completeRes.IsSuccess);
+        Assert.Equal(InventoryCountStatus.Completed, completeRes.Value.Status);
+        Assert.Equal(-7m, completeRes.Value.NetUnitDifference);
+        Assert.Equal(-112.00m, completeRes.Value.TotalCostDifference);
+
+        var updatedProduct = (await getProducts.HandleAsync(new ProductFilter(SearchText: "Churrumais"))).Single();
+        Assert.Equal(3m, updatedProduct.CurrentStock);
     }
 
     [Fact]

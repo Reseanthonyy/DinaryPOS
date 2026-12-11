@@ -96,28 +96,78 @@ internal sealed class InventoryCountRepository : IInventoryCountRepository
         }
 
         var productIds = count.Items.Select(i => i.ProductId).Distinct().ToList();
-        var activeProductIds = await db.Products
+        var productsById = await db.Products
             .AsNoTracking()
-            .Where(p => productIds.Contains(p.Id) && p.IsActive)
-            .Select(p => p.Id)
-            .ToHashSetAsync(cancellationToken);
+            .Where(p => productIds.Contains(p.Id))
+            .Select(p => new
+            {
+                p.Id,
+                p.IsActive,
+                p.CurrentStock,
+                p.PurchasePrice,
+            })
+            .ToDictionaryAsync(p => p.Id, cancellationToken);
 
+        var isDraft = count.Status == InventoryCountStatus.Draft;
         var items = count.Items
             .OrderBy(i => i.ProductName, StringComparer.CurrentCultureIgnoreCase)
-            .Select(i => new InventoryCountDetailItemDto(
-                Id: i.Id,
-                ProductId: i.ProductId,
-                ProductName: i.ProductName,
-                BarcodeSnapshot: i.BarcodeSnapshot,
-                SupplierNameSnapshot: i.SupplierNameSnapshot,
-                UnitSymbol: i.UnitSymbol,
-                PreviousStockSnapshot: i.PreviousStockSnapshot,
-                CountedQuantity: i.CountedQuantity,
-                Difference: i.Difference,
-                UnitCostSnapshot: i.UnitCostSnapshot,
-                CostDifference: i.CostDifference,
-                IsProductActive: activeProductIds.Contains(i.ProductId)))
+            .Select(i =>
+            {
+                var foundProduct = productsById.TryGetValue(i.ProductId, out var liveProduct);
+                var isProductActive = foundProduct && liveProduct!.IsActive;
+
+                decimal previousStock;
+                decimal? unitCost;
+                decimal difference;
+                decimal costDifference;
+
+                if (isDraft && isProductActive)
+                {
+                    previousStock = Math.Round(liveProduct!.CurrentStock, 4, MidpointRounding.AwayFromZero);
+                    unitCost = liveProduct.PurchasePrice.HasValue
+                        ? Math.Round(liveProduct.PurchasePrice.Value, 2, MidpointRounding.AwayFromZero)
+                        : null;
+                    difference = Math.Round(i.CountedQuantity - previousStock, 4, MidpointRounding.AwayFromZero);
+                    costDifference = unitCost.HasValue
+                        ? Math.Round(difference * unitCost.Value, 2, MidpointRounding.AwayFromZero)
+                        : 0m;
+                }
+                else
+                {
+                    previousStock = i.PreviousStockSnapshot;
+                    unitCost = i.UnitCostSnapshot;
+                    difference = i.Difference;
+                    costDifference = i.CostDifference;
+                }
+
+                return new InventoryCountDetailItemDto(
+                    Id: i.Id,
+                    ProductId: i.ProductId,
+                    ProductName: i.ProductName,
+                    BarcodeSnapshot: i.BarcodeSnapshot,
+                    SupplierNameSnapshot: i.SupplierNameSnapshot,
+                    UnitSymbol: i.UnitSymbol,
+                    PreviousStockSnapshot: previousStock,
+                    CountedQuantity: i.CountedQuantity,
+                    Difference: difference,
+                    UnitCostSnapshot: unitCost,
+                    CostDifference: costDifference,
+                    IsProductActive: isProductActive);
+            })
             .ToList();
+
+        var totalOverage = isDraft
+            ? Math.Round(items.Where(i => i.Difference > 0m).Sum(i => i.Difference), 4, MidpointRounding.AwayFromZero)
+            : count.TotalOverageUnits;
+        var totalShortage = isDraft
+            ? Math.Round(items.Where(i => i.Difference < 0m).Sum(i => Math.Abs(i.Difference)), 4, MidpointRounding.AwayFromZero)
+            : count.TotalShortageUnits;
+        var netUnitDifference = isDraft
+            ? Math.Round(totalOverage - totalShortage, 4, MidpointRounding.AwayFromZero)
+            : count.NetUnitDifference;
+        var totalCostDifference = isDraft
+            ? Math.Round(items.Sum(i => i.CostDifference), 2, MidpointRounding.AwayFromZero)
+            : count.TotalCostDifference;
 
         return new InventoryCountDetailDto(
             Id: count.Id,
@@ -128,10 +178,10 @@ internal sealed class InventoryCountRepository : IInventoryCountRepository
             UpdatedAtUtc: count.UpdatedAtUtc,
             CompletedAtUtc: count.CompletedAtUtc,
             Notes: count.Notes,
-            TotalOverageUnits: count.TotalOverageUnits,
-            TotalShortageUnits: count.TotalShortageUnits,
-            NetUnitDifference: count.NetUnitDifference,
-            TotalCostDifference: count.TotalCostDifference,
+            TotalOverageUnits: totalOverage,
+            TotalShortageUnits: totalShortage,
+            NetUnitDifference: netUnitDifference,
+            TotalCostDifference: totalCostDifference,
             Items: items,
             UserName: count.UserNameSnapshot);
     }
@@ -253,6 +303,86 @@ internal sealed class InventoryCountRepository : IInventoryCountRepository
             {
                 return Result.Failure<SavedInventoryCountDto>(completeResult.Error);
             }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return Result.Success(new SavedInventoryCountDto(
+            InventoryCountId: count.Id,
+            Folio: count.Folio,
+            FolioDisplay: count.FolioDisplay,
+            Status: count.Status,
+            ItemsCount: count.Items.Count,
+            NetUnitDifference: count.NetUnitDifference,
+            TotalCostDifference: count.TotalCostDifference));
+    }
+
+    public async Task<Result<SavedInventoryCountDto>> CompleteDraftAsync(
+        Guid inventoryCountId,
+        DateTimeOffset utcNow,
+        Guid? userId = null,
+        string? userNameSnapshot = null,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        var count = await db.InventoryCounts
+            .Include(c => c.Items)
+            .FirstOrDefaultAsync(c => c.Id == inventoryCountId, cancellationToken);
+
+        if (count is null)
+        {
+            return Result.Failure<SavedInventoryCountDto>(
+                DomainError.NotFound("InventoryCount.NotFound", "No se encontró el borrador de inventario."));
+        }
+
+        if (count.Status != InventoryCountStatus.Draft)
+        {
+            return Result.Failure<SavedInventoryCountDto>(
+                DomainError.Conflict("InventoryCount.AlreadyCompleted", "Este inventario ya fue concluido."));
+        }
+
+        if (count.Items.Count == 0)
+        {
+            return Result.Failure<SavedInventoryCountDto>(
+                DomainError.Validation("InventoryCount.EmptyItems", "Captura al menos un producto antes de concluir el inventario."));
+        }
+
+        var distinctProductIds = count.Items.Select(i => i.ProductId).Distinct().ToList();
+        var trackedProducts = await db.Products
+            .Where(p => distinctProductIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, cancellationToken);
+
+        foreach (var item in count.Items)
+        {
+            if (!trackedProducts.TryGetValue(item.ProductId, out var product))
+            {
+                return Result.Failure<SavedInventoryCountDto>(
+                    DomainError.NotFound("InventoryCount.ProductNotFound", "Uno de los productos del conteo ya no existe."));
+            }
+
+            if (!product.IsActive)
+            {
+                return Result.Failure<SavedInventoryCountDto>(
+                    DomainError.Validation(
+                        "InventoryCount.InactiveProduct",
+                        $"El producto \"{product.Name}\" fue eliminado y no puede inventariarse. Quítalo del conteo antes de concluir."));
+            }
+        }
+
+        foreach (var item in count.Items)
+        {
+            var product = trackedProducts[item.ProductId];
+            item.ApplyCompletionSnapshot(product.CurrentStock, product.PurchasePrice);
+            product.SetStock(item.CountedQuantity, utcNow);
+        }
+
+        var completeResult = count.Complete(utcNow, userId, userNameSnapshot);
+        if (completeResult.IsFailure)
+        {
+            return Result.Failure<SavedInventoryCountDto>(completeResult.Error);
         }
 
         await db.SaveChangesAsync(cancellationToken);

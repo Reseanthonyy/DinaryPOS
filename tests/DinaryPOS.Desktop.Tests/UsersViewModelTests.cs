@@ -7,6 +7,7 @@ using DinaryPOS.Application.Features.Expenses.Recurring;
 using DinaryPOS.Application.Features.Expenses.SaveExpense;
 using DinaryPOS.Application.Features.Expenses.SaveExpenseCategory;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
+using DinaryPOS.Application.Features.InventoryCounts.CompleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.DeleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
 using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
@@ -217,8 +218,9 @@ public sealed class UsersViewModelTests
 
         var getInventoryCounts = new GetInventoryCountsHandler(inventoryCountRepo);
         var saveInventoryCount = new SaveInventoryCountHandler(inventoryCountRepo, TimeProvider.System, currentUser);
+        var completeInventoryCountDraft = new CompleteInventoryCountDraftHandler(inventoryCountRepo, TimeProvider.System, currentUser);
         var inventoryCountsHub = new InventoryCountsHubViewModel(
-            new InventoryCountDraftsViewModel(getInventoryCounts, new DeleteInventoryCountDraftHandler(inventoryCountRepo), toast),
+            new InventoryCountDraftsViewModel(getInventoryCounts, completeInventoryCountDraft, new DeleteInventoryCountDraftHandler(inventoryCountRepo), toast),
             new InventoryCountCreateViewModel(getProducts, getSuppliers, getInventoryCounts, saveInventoryCount, toast),
             new CompletedInventoryCountsViewModel(getInventoryCounts));
 
