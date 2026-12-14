@@ -4,6 +4,7 @@ using DinaryPOS.Application.Common.Pagination;
 using DinaryPOS.Application.Features.Inventory.BulkUpdateProducts;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
+using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountCatalog;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
 using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
@@ -11,6 +12,7 @@ using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
 using DinaryPOS.Application.Features.Sales.PosCustomers;
 using DinaryPOS.Application.Features.SalesGroups.GetSalesGroups;
+using DinaryPOS.Application.Features.Purchases.GetPurchaseCatalog;
 using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
 using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
@@ -490,11 +492,97 @@ internal sealed class FakeSupplierRepository : ISupplierRepository
 
 internal sealed class FakePurchaseRepository : IPurchaseRepository
 {
+    private readonly FakeInventoryRepository? _inventoryRepo;
     private long _nextFolio = 1;
+
+    public FakePurchaseRepository(FakeInventoryRepository? inventoryRepo = null)
+    {
+        _inventoryRepo = inventoryRepo;
+    }
 
     public List<PurchaseDetailDto> Stored { get; } = [];
 
     public SavePurchaseRequest? LastSaveRequest { get; private set; }
+
+    public Task<PagedResult<PurchaseCatalogProductDto>> GetCatalogPageAsync(
+        PurchaseCatalogFilter filter,
+        PageRequest pageRequest,
+        CancellationToken cancellationToken = default)
+    {
+        var products = (_inventoryRepo?.Products ?? [])
+            .Where(p => p.IsActive);
+
+        if (filter.SupplierId.HasValue)
+        {
+            products = products.Where(p => p.SupplierId == filter.SupplierId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.SearchText))
+        {
+            var term = filter.SearchText.Trim();
+            products = products.Where(p =>
+                p.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrWhiteSpace(p.Barcode) && p.Barcode.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                (p.Category?.Name?.Contains(term, StringComparison.OrdinalIgnoreCase) == true) ||
+                (p.Supplier?.Name?.Contains(term, StringComparison.OrdinalIgnoreCase) == true));
+        }
+
+        var ordered = products
+            .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(p => p.Id)
+            .Select(ToCatalogDto)
+            .ToList();
+
+        var pageSize = pageRequest.NormalizedPageSize;
+        var totalPages = pageSize is > 0 && ordered.Count > 0
+            ? (int)Math.Ceiling(ordered.Count / (double)pageSize.Value)
+            : 1;
+        var pageNumber = Math.Clamp(pageRequest.NormalizedPageNumber, 1, totalPages);
+
+        var items = pageSize is > 0
+            ? ordered.Skip((pageNumber - 1) * pageSize.Value).Take(pageSize.Value).ToList()
+            : ordered;
+
+        return Task.FromResult(new PagedResult<PurchaseCatalogProductDto>(items, ordered.Count, pageNumber, pageSize));
+    }
+
+    public Task<PurchaseCatalogProductDto?> FindActiveProductByBarcodeAsync(
+        string barcode,
+        CancellationToken cancellationToken = default)
+    {
+        var match = (_inventoryRepo?.Products ?? [])
+            .FirstOrDefault(p =>
+                p.IsActive &&
+                !string.IsNullOrWhiteSpace(p.Barcode) &&
+                string.Equals(p.Barcode, barcode, StringComparison.OrdinalIgnoreCase));
+
+        return Task.FromResult(match is null ? null : ToCatalogDto(match));
+    }
+
+    public Task<IReadOnlyDictionary<Guid, PurchaseCatalogProductDto>> GetActiveProductsByIdsAsync(
+        IReadOnlyCollection<Guid> productIds,
+        CancellationToken cancellationToken = default)
+    {
+        var idSet = productIds.ToHashSet();
+        IReadOnlyDictionary<Guid, PurchaseCatalogProductDto> result = (_inventoryRepo?.Products ?? [])
+            .Where(p => p.IsActive && idSet.Contains(p.Id))
+            .ToDictionary(p => p.Id, ToCatalogDto);
+
+        return Task.FromResult(result);
+    }
+
+    private static PurchaseCatalogProductDto ToCatalogDto(Product p) => new(
+        Id: p.Id,
+        Name: p.Name,
+        Barcode: p.Barcode,
+        UnitSymbol: p.UnitOfMeasure?.Symbol ?? "pz",
+        CurrentStock: p.CurrentStock,
+        MinStock: p.MinStock,
+        SupplierId: p.SupplierId,
+        SupplierName: p.Supplier?.Name,
+        CategoryName: p.Category?.Name,
+        PurchasePrice: p.PurchasePrice,
+        SalePrice: p.SalePrice);
 
     public Task<IReadOnlyList<PurchaseSummaryDto>> GetPurchasesAsync(
         PurchaseStatus status,
@@ -536,14 +624,15 @@ internal sealed class FakePurchaseRepository : IPurchaseRepository
         var status = request.CompleteNow ? PurchaseStatus.Completed : PurchaseStatus.Draft;
         var items = request.Items.Select(i =>
         {
+            var catalogProduct = _inventoryRepo?.Products.FirstOrDefault(p => p.Id == i.ProductId);
             var amounts = PurchasePricingCalculator.CalculateLine(
                 i.Quantity, i.BonusQuantity, i.UnitCost, i.ProrateBonusIntoCost, i.SalePrice);
             return new PurchaseDetailItemDto(
                 Guid.CreateVersion7(),
                 i.ProductId,
-                "Producto",
-                null,
-                "pz",
+                catalogProduct?.Name ?? "Producto",
+                catalogProduct?.Barcode,
+                catalogProduct?.UnitOfMeasure?.Symbol ?? "pz",
                 amounts.NormalizedQuantity,
                 amounts.NormalizedBonusQuantity,
                 amounts.TotalReceivedQuantity,
@@ -555,7 +644,7 @@ internal sealed class FakePurchaseRepository : IPurchaseRepository
                 null,
                 null,
                 amounts.EffectiveUnitCost,
-                true);
+                catalogProduct?.IsActive ?? true);
         }).ToList();
 
         var total = PurchasePricingCalculator.RoundCurrency(items.Sum(i => i.Subtotal));
@@ -599,6 +688,88 @@ internal sealed class FakeInventoryCountRepository : IInventoryCountRepository
     public List<InventoryCountDetailDto> Stored { get; } = [];
 
     public SaveInventoryCountRequest? LastSaveRequest { get; private set; }
+
+    public Task<PagedResult<InventoryCountCatalogProductDto>> GetCatalogPageAsync(
+        InventoryCountCatalogFilter filter,
+        PageRequest pageRequest,
+        CancellationToken cancellationToken = default)
+    {
+        var products = (_inventoryRepo?.Products ?? [])
+            .Where(p => p.IsActive);
+
+        if (filter.WithoutSupplierOnly)
+        {
+            products = products.Where(p => !p.SupplierId.HasValue);
+        }
+        else if (filter.SupplierId.HasValue)
+        {
+            products = products.Where(p => p.SupplierId == filter.SupplierId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.SearchText))
+        {
+            var term = filter.SearchText.Trim();
+            products = products.Where(p =>
+                p.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrWhiteSpace(p.Barcode) && p.Barcode.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                (p.Category?.Name?.Contains(term, StringComparison.OrdinalIgnoreCase) == true) ||
+                (p.Supplier?.Name?.Contains(term, StringComparison.OrdinalIgnoreCase) == true));
+        }
+
+        var ordered = products
+            .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(p => p.Id)
+            .Select(ToCatalogDto)
+            .ToList();
+
+        var pageSize = pageRequest.NormalizedPageSize;
+        var totalPages = pageSize is > 0 && ordered.Count > 0
+            ? (int)Math.Ceiling(ordered.Count / (double)pageSize.Value)
+            : 1;
+        var pageNumber = Math.Clamp(pageRequest.NormalizedPageNumber, 1, totalPages);
+
+        var items = pageSize is > 0
+            ? ordered.Skip((pageNumber - 1) * pageSize.Value).Take(pageSize.Value).ToList()
+            : ordered;
+
+        return Task.FromResult(new PagedResult<InventoryCountCatalogProductDto>(items, ordered.Count, pageNumber, pageSize));
+    }
+
+    public Task<InventoryCountCatalogProductDto?> FindActiveProductByBarcodeAsync(
+        string barcode,
+        CancellationToken cancellationToken = default)
+    {
+        var match = (_inventoryRepo?.Products ?? [])
+            .FirstOrDefault(p =>
+                p.IsActive &&
+                !string.IsNullOrWhiteSpace(p.Barcode) &&
+                string.Equals(p.Barcode, barcode, StringComparison.OrdinalIgnoreCase));
+
+        return Task.FromResult(match is null ? null : ToCatalogDto(match));
+    }
+
+    public Task<IReadOnlyDictionary<Guid, InventoryCountCatalogProductDto>> GetActiveProductsByIdsAsync(
+        IReadOnlyCollection<Guid> productIds,
+        CancellationToken cancellationToken = default)
+    {
+        var idSet = productIds.ToHashSet();
+        IReadOnlyDictionary<Guid, InventoryCountCatalogProductDto> result = (_inventoryRepo?.Products ?? [])
+            .Where(p => p.IsActive && idSet.Contains(p.Id))
+            .ToDictionary(p => p.Id, ToCatalogDto);
+
+        return Task.FromResult(result);
+    }
+
+    private static InventoryCountCatalogProductDto ToCatalogDto(Product p) => new(
+        Id: p.Id,
+        Name: p.Name,
+        Barcode: p.Barcode,
+        UnitSymbol: p.UnitOfMeasure?.Symbol ?? "pz",
+        CurrentStock: p.CurrentStock,
+        SupplierId: p.SupplierId,
+        SupplierName: p.Supplier?.Name,
+        CategoryName: p.Category?.Name,
+        PurchasePrice: p.PurchasePrice);
 
     public Task<IReadOnlyList<InventoryCountSummaryDto>> GetInventoryCountsAsync(
         InventoryCountStatus status,

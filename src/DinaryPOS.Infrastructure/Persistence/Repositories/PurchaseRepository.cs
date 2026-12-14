@@ -1,8 +1,12 @@
 using System.Globalization;
+using System.Linq.Expressions;
 using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Common.Pagination;
+using DinaryPOS.Application.Features.Purchases.GetPurchaseCatalog;
 using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
 using DinaryPOS.Domain.Common;
+using DinaryPOS.Domain.Inventory;
 using DinaryPOS.Domain.Purchases;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,12 +14,219 @@ namespace DinaryPOS.Infrastructure.Persistence.Repositories;
 
 internal sealed class PurchaseRepository : IPurchaseRepository
 {
+    private const int SqlChunkSize = 500;
+
+    private static readonly Expression<Func<Product, PurchaseCatalogProductDto>> ToCatalogDto = p =>
+        new PurchaseCatalogProductDto(
+            p.Id,
+            p.Name,
+            p.Barcode,
+            p.UnitOfMeasure != null ? p.UnitOfMeasure.Symbol : "pz",
+            p.CurrentStock,
+            p.MinStock,
+            p.SupplierId,
+            p.Supplier != null ? p.Supplier.Name : null,
+            p.Category != null ? p.Category.Name : null,
+            p.PurchasePrice,
+            p.SalePrice);
+
     private readonly IDbContextFactory<DinaryPosDbContext> _dbContextFactory;
 
     public PurchaseRepository(IDbContextFactory<DinaryPosDbContext> dbContextFactory)
     {
         _dbContextFactory = dbContextFactory;
     }
+
+    private sealed record PurchaseSearchCandidate(
+        Guid Id,
+        string Name,
+        string? Barcode,
+        string? CategoryName,
+        string? SupplierName);
+
+    public async Task<PagedResult<PurchaseCatalogProductDto>> GetCatalogPageAsync(
+        PurchaseCatalogFilter filter,
+        PageRequest pageRequest,
+        CancellationToken cancellationToken = default)
+    {
+        return await Task.Run(async () =>
+        {
+            await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+            var baseQuery = db.Products
+                .AsNoTracking()
+                .Where(p => p.IsActive);
+
+            if (filter.SupplierId.HasValue)
+            {
+                var supplierId = filter.SupplierId.Value;
+                baseQuery = baseQuery.Where(p => p.SupplierId == supplierId);
+            }
+
+            var pageSize = pageRequest.NormalizedPageSize;
+            var requestedPage = pageRequest.NormalizedPageNumber;
+
+            if (!string.IsNullOrWhiteSpace(filter.SearchText))
+            {
+                var term = SearchTextHelper.Normalize(filter.SearchText);
+
+                var candidates = await baseQuery
+                    .OrderBy(p => EF.Functions.Collate(p.Name, "NOCASE"))
+                    .ThenBy(p => p.Id)
+                    .Select(p => new PurchaseSearchCandidate(
+                        p.Id,
+                        p.Name,
+                        p.Barcode,
+                        p.Category != null ? p.Category.Name : null,
+                        p.Supplier != null ? p.Supplier.Name : null))
+                    .ToListAsync(cancellationToken);
+
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var matched = candidates
+                    .Where(c => MatchesCandidate(c, term))
+                    .ToList();
+
+                var totalMatched = matched.Count;
+                var totalMatchedPages = pageSize is > 0
+                    ? Math.Max(1, (int)Math.Ceiling(totalMatched / (double)pageSize.Value))
+                    : 1;
+                var clampedMatchedPage = Math.Clamp(requestedPage, 1, totalMatchedPages);
+
+                IEnumerable<PurchaseSearchCandidate> pagedCandidates = matched;
+                if (pageSize is > 0)
+                {
+                    pagedCandidates = matched
+                        .Skip((clampedMatchedPage - 1) * pageSize.Value)
+                        .Take(pageSize.Value);
+                }
+
+                var pageIds = pagedCandidates.Select(c => c.Id).ToList();
+                if (pageIds.Count == 0)
+                {
+                    return new PagedResult<PurchaseCatalogProductDto>([], totalMatched, clampedMatchedPage, pageSize);
+                }
+
+                var hydratedMap = new Dictionary<Guid, PurchaseCatalogProductDto>(pageIds.Count);
+                for (var offset = 0; offset < pageIds.Count; offset += SqlChunkSize)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var chunkIds = pageIds.GetRange(offset, Math.Min(SqlChunkSize, pageIds.Count - offset));
+                    var chunkDtos = await db.Products
+                        .AsNoTracking()
+                        .Where(p => chunkIds.Contains(p.Id))
+                        .Select(ToCatalogDto)
+                        .ToListAsync(cancellationToken);
+
+                    foreach (var dto in chunkDtos)
+                    {
+                        hydratedMap[dto.Id] = dto;
+                    }
+                }
+
+                var orderedItems = new List<PurchaseCatalogProductDto>(pageIds.Count);
+                foreach (var id in pageIds)
+                {
+                    if (hydratedMap.TryGetValue(id, out var dto))
+                    {
+                        orderedItems.Add(dto);
+                    }
+                }
+
+                return new PagedResult<PurchaseCatalogProductDto>(orderedItems, totalMatched, clampedMatchedPage, pageSize);
+            }
+
+            var totalCount = await baseQuery.CountAsync(cancellationToken);
+            var totalPages = pageSize is > 0
+                ? Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize.Value))
+                : 1;
+            var clampedPage = Math.Clamp(requestedPage, 1, totalPages);
+
+            if (totalCount == 0)
+            {
+                return new PagedResult<PurchaseCatalogProductDto>([], 0, clampedPage, pageSize);
+            }
+
+            IQueryable<Product> sortedQuery = baseQuery
+                .OrderBy(p => EF.Functions.Collate(p.Name, "NOCASE"))
+                .ThenBy(p => p.Id);
+
+            if (pageSize is > 0)
+            {
+                sortedQuery = sortedQuery
+                    .Skip((clampedPage - 1) * pageSize.Value)
+                    .Take(pageSize.Value);
+            }
+
+            var items = await sortedQuery
+                .Select(ToCatalogDto)
+                .ToListAsync(cancellationToken);
+
+            return new PagedResult<PurchaseCatalogProductDto>(items, totalCount, clampedPage, pageSize);
+        }, cancellationToken);
+    }
+
+    public async Task<PurchaseCatalogProductDto?> FindActiveProductByBarcodeAsync(
+        string barcode,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        var exact = await db.Products
+            .AsNoTracking()
+            .Where(p => p.IsActive && p.Barcode == barcode)
+            .Select(ToCatalogDto)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (exact is not null)
+        {
+            return exact;
+        }
+
+        return await db.Products
+            .AsNoTracking()
+            .Where(p => p.IsActive && p.Barcode != null && EF.Functions.Collate(p.Barcode, "NOCASE") == barcode)
+            .Select(ToCatalogDto)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, PurchaseCatalogProductDto>> GetActiveProductsByIdsAsync(
+        IReadOnlyCollection<Guid> productIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (productIds.Count == 0)
+        {
+            return new Dictionary<Guid, PurchaseCatalogProductDto>();
+        }
+
+        var distinctIds = productIds.Distinct().ToList();
+        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        var result = new Dictionary<Guid, PurchaseCatalogProductDto>(distinctIds.Count);
+        for (var offset = 0; offset < distinctIds.Count; offset += SqlChunkSize)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var chunkIds = distinctIds.GetRange(offset, Math.Min(SqlChunkSize, distinctIds.Count - offset));
+            var chunkDtos = await db.Products
+                .AsNoTracking()
+                .Where(p => p.IsActive && chunkIds.Contains(p.Id))
+                .Select(ToCatalogDto)
+                .ToListAsync(cancellationToken);
+
+            foreach (var dto in chunkDtos)
+            {
+                result[dto.Id] = dto;
+            }
+        }
+
+        return result;
+    }
+
+    private static bool MatchesCandidate(PurchaseSearchCandidate c, string term) =>
+        SearchTextHelper.Matches(c.Name, term) ||
+        SearchTextHelper.Matches(c.Barcode, term) ||
+        SearchTextHelper.Matches(c.CategoryName, term) ||
+        SearchTextHelper.Matches(c.SupplierName, term);
 
     public async Task<IReadOnlyList<PurchaseSummaryDto>> GetPurchasesAsync(
         PurchaseStatus status,

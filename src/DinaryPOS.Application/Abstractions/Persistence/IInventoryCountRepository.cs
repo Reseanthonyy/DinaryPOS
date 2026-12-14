@@ -1,3 +1,5 @@
+using DinaryPOS.Application.Common.Pagination;
+using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountCatalog;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
 using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
 using DinaryPOS.Domain.Common;
@@ -7,6 +9,19 @@ namespace DinaryPOS.Application.Abstractions.Persistence;
 
 public interface IInventoryCountRepository
 {
+    Task<PagedResult<InventoryCountCatalogProductDto>> GetCatalogPageAsync(
+        InventoryCountCatalogFilter filter,
+        PageRequest pageRequest,
+        CancellationToken cancellationToken = default);
+
+    Task<InventoryCountCatalogProductDto?> FindActiveProductByBarcodeAsync(
+        string barcode,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyDictionary<Guid, InventoryCountCatalogProductDto>> GetActiveProductsByIdsAsync(
+        IReadOnlyCollection<Guid> productIds,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<InventoryCountSummaryDto>> GetInventoryCountsAsync(
         InventoryCountStatus status,
         string? searchText = null,

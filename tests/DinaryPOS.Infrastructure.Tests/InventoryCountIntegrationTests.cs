@@ -1,6 +1,7 @@
 using DinaryPOS.Application;
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Abstractions.Security;
+using DinaryPOS.Application.Common.Pagination;
 using DinaryPOS.Application.Features.Dashboard.GetDashboardSummary;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
 using DinaryPOS.Application.Features.Inventory.QuickCreateLookup;
@@ -8,6 +9,7 @@ using DinaryPOS.Application.Features.Inventory.SaveProduct;
 using DinaryPOS.Application.Features.Inventory.SetProductActive;
 using DinaryPOS.Application.Features.InventoryCounts.CompleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.DeleteInventoryCountDraft;
+using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountCatalog;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
 using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
 using DinaryPOS.Application.Features.Reports.GetMonthlyProfit;
@@ -378,5 +380,87 @@ public sealed class InventoryCountIntegrationTests : IAsyncLifetime
         Assert.Equal("InventoryCount.InactiveProduct", complete.Error.Code);
 
         Assert.True((await deleteDraft.HandleAsync(draft.Value.InventoryCountId)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task GetInventoryCountCatalog_PaginationSupplierFiltersSearchBarcodeAndLookupByIds_ShouldQuerySqliteCleanly()
+    {
+        var quickCreate = _services.GetRequiredService<QuickCreateLookupHandler>();
+        var saveProduct = _services.GetRequiredService<SaveProductHandler>();
+        var setActive = _services.GetRequiredService<SetProductActiveHandler>();
+
+        var supplierA = (await quickCreate.CreateSupplierAsync("Proveedor Alfa")).Value;
+
+        async Task<Guid> CreateProductAsync(string name, string? barcode, Guid? supplierId = null)
+        {
+            var res = await saveProduct.CreateAsync(new SaveProductRequest(
+                Name: name,
+                Description: null,
+                LocationReference: null,
+                Barcode: barcode,
+                CurrentStock: 10m,
+                MinStock: 2m,
+                MaxStock: null,
+                UnitOfMeasureId: Guid.Empty,
+                CategoryId: null,
+                SupplierId: supplierId,
+                PurchasePrice: 12m,
+                SalePrice: 20m,
+                WholesaleMinQuantity: null,
+                WholesalePrice: null,
+                TaxRate: null,
+                SourceImageFilePath: null,
+                RemoveExistingImage: false,
+                SalesGroupIds: []));
+            Assert.True(res.IsSuccess);
+            return res.Value;
+        }
+
+        var azucar = await CreateProductAsync("Azúcar Morena", "7501-CNT", supplierA.Id);
+        var cafe = await CreateProductAsync("Café Molido", "75020001", supplierA.Id);
+        var sinProv = await CreateProductAsync("Leche Sin Prov", "75030001", supplierId: null);
+        var inactivo = await CreateProductAsync("Inactivo", "75099999", supplierA.Id);
+        Assert.True((await setActive.HandleAsync(inactivo, isActive: false)).IsSuccess);
+
+        var getCatalog = _services.GetRequiredService<GetInventoryCountCatalogHandler>();
+
+        // 1. Paging (PageSize = 2 across 3 active products)
+        var page1 = await getCatalog.GetPageAsync(new InventoryCountCatalogFilter(), new PageRequest(1, 2));
+        Assert.Equal(3, page1.TotalCount);
+        Assert.Equal(2, page1.TotalPages);
+        Assert.Equal(["Azúcar Morena", "Café Molido"], page1.Items.Select(i => i.Name).ToArray());
+
+        var page2 = await getCatalog.GetPageAsync(new InventoryCountCatalogFilter(), new PageRequest(2, 2));
+        Assert.Equal(["Leche Sin Prov"], page2.Items.Select(i => i.Name).ToArray());
+
+        // 2. SupplierId filter & WithoutSupplierOnly filter
+        var bySupplier = await getCatalog.GetPageAsync(new InventoryCountCatalogFilter(SupplierId: supplierA.Id), new PageRequest(1, 25));
+        Assert.Equal(2, bySupplier.TotalCount);
+
+        var withoutSupplier = await getCatalog.GetPageAsync(new InventoryCountCatalogFilter(WithoutSupplierOnly: true), new PageRequest(1, 25));
+        Assert.Equal(sinProv, Assert.Single(withoutSupplier.Items).Id);
+
+        // 3. Accent-insensitive search
+        var search = await getCatalog.GetPageAsync(new InventoryCountCatalogFilter(SearchText: "azucar"), new PageRequest(1, 25));
+        Assert.Equal(azucar, Assert.Single(search.Items).Id);
+
+        // 4. Barcode lookup (exact, case-insensitive, ignores inactive)
+        var exact = await getCatalog.FindByBarcodeAsync("7501-CNT");
+        Assert.NotNull(exact);
+        Assert.Equal(azucar, exact.Id);
+
+        var caseInsensitive = await getCatalog.FindByBarcodeAsync("7501-cnt");
+        Assert.NotNull(caseInsensitive);
+        Assert.Equal(azucar, caseInsensitive.Id);
+
+        Assert.Null(await getCatalog.FindByBarcodeAsync("75099999"));
+
+        // 5. GetByIdsAsync returns only active products
+        var byIds = await getCatalog.GetByIdsAsync([azucar, cafe, sinProv, inactivo]);
+        Assert.Equal(3, byIds.Count);
+        Assert.True(byIds.ContainsKey(azucar));
+        Assert.True(byIds.ContainsKey(cafe));
+        Assert.True(byIds.ContainsKey(sinProv));
+        Assert.False(byIds.ContainsKey(inactivo));
     }
 }

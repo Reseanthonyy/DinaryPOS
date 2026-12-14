@@ -1,26 +1,32 @@
+using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
+using DinaryPOS.Desktop.Common;
 
 namespace DinaryPOS.Desktop.Features.Purchases;
 
 public partial class PurchaseCreateView : UserControl
 {
+    private readonly ScannerTableViewAttachment _scannerAttachment;
+
     public PurchaseCreateView()
     {
         InitializeComponent();
-        PurchaseSearchBox.KeyDown += OnSearchBoxKeyDown;
+        _scannerAttachment = new ScannerTableViewAttachment(
+            host: this,
+            searchBox: PurchaseSearchBox,
+            productsList: PurchaseProductsList,
+            getViewModel: () => DataContext as IScannerTableViewModel);
     }
 
-    private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e)
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (e.Key is not (Key.Enter or Key.Return))
-        {
-            return;
-        }
+        base.OnAttachedToVisualTree(e);
+        _scannerAttachment.OnAttachedToVisualTree();
+    }
 
-        if (DataContext is PurchaseCreateViewModel vm && vm.TryProcessBarcodeScan())
-        {
-            e.Handled = true;
-        }
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _scannerAttachment.OnDetachedFromVisualTree();
+        base.OnDetachedFromVisualTree(e);
     }
 }

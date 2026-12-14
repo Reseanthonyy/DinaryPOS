@@ -1,5 +1,6 @@
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Abstractions.Storage;
+using DinaryPOS.Application.Features.Inventory;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 
 namespace DinaryPOS.Application.Features.Sales.GetPosCatalog;
@@ -17,12 +18,7 @@ public sealed record PosProductDto(
     string? ImagePath,
     string? ImageAbsolutePath)
 {
-    private static readonly HashSet<string> BulkUnitSymbols = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "kg", "g", "l", "ml", "m",
-    };
-
-    public bool IsBulkUnit => BulkUnitSymbols.Contains(UnitSymbol.Trim());
+    public bool IsBulkUnit => ProductUnitRules.IsBulkSymbol(UnitSymbol);
 }
 
 public sealed record PosCatalogDto(

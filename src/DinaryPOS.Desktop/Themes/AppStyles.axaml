@@ -106,6 +106,14 @@
         <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
     </Style>
 
+    <Style Selector="Border.table-row.last-scanned">
+        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+    </Style>
+
+    <Style Selector="Border.table-row.last-scanned:pointerover">
+        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+    </Style>
+
     <!-- Primary Accent button (1 per screen/form) -->
     <Style Selector="Button.primary">
         <Setter Property="Background" Value="{DynamicResource AccentPrimaryBrush}" />

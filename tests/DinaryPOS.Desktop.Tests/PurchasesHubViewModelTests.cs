@@ -1,5 +1,5 @@
-using DinaryPOS.Application.Features.Inventory.GetProducts;
 using DinaryPOS.Application.Features.Purchases.DeletePurchaseDraft;
+using DinaryPOS.Application.Features.Purchases.GetPurchaseCatalog;
 using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
 using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
@@ -51,18 +51,17 @@ public sealed class PurchasesHubViewModelTests
     {
         var inventoryRepo = new FakeInventoryRepository();
         var supplierRepo = new FakeSupplierRepository();
-        var purchaseRepo = new FakePurchaseRepository();
-        var storage = new FakeProductImageStorage();
+        var purchaseRepo = new FakePurchaseRepository(inventoryRepo);
         var toast = new FakeToastService();
 
-        var getProducts = new GetProductsHandler(inventoryRepo, storage);
+        var getPurchaseCatalog = new GetPurchaseCatalogHandler(purchaseRepo);
         var getSuppliers = new GetSuppliersHandler(supplierRepo);
         var getPurchases = new GetPurchasesHandler(purchaseRepo);
         var savePurchase = new SavePurchaseHandler(purchaseRepo, TimeProvider.System);
         var deleteDraft = new DeletePurchaseDraftHandler(purchaseRepo);
 
         var drafts = new PurchaseDraftsViewModel(getPurchases, deleteDraft, toast);
-        var create = new PurchaseCreateViewModel(getProducts, getSuppliers, getPurchases, savePurchase, toast);
+        var create = new PurchaseCreateViewModel(getPurchaseCatalog, getSuppliers, getPurchases, savePurchase, toast);
         var completed = new CompletedPurchasesViewModel(getPurchases);
         var hub = new PurchasesHubViewModel(drafts, create, completed);
 
@@ -242,30 +241,186 @@ public sealed class PurchasesHubViewModelTests
     }
 
     [Fact]
-    public async Task BarcodeScan_WithExactMatch_ShouldIncrementQuantityAndClearSearch()
+    public async Task SearchModeAndBarcodeScan_ShouldFocusSingleScannedRowSupportCellEditAndRestoreCatalogOnLupa()
     {
-        var (_, drafts, create, _, inventoryRepo, _, _) = CreateHarness();
+        var inventoryRepo = new FakeInventoryRepository();
+        var supplierRepo = new FakeSupplierRepository();
+        var purchaseRepo = new FakePurchaseRepository(inventoryRepo);
+        var toast = new FakeToastService();
 
+        var drafts = new PurchaseDraftsViewModel(new GetPurchasesHandler(purchaseRepo), new DeletePurchaseDraftHandler(purchaseRepo), toast);
+        var create = new PurchaseCreateViewModel(
+            new GetPurchaseCatalogHandler(purchaseRepo),
+            new GetSuppliersHandler(supplierRepo),
+            new GetPurchasesHandler(purchaseRepo),
+            new SavePurchaseHandler(purchaseRepo, TimeProvider.System),
+            toast);
+        var hub = new PurchasesHubViewModel(
+            drafts,
+            create,
+            new CompletedPurchasesViewModel(new GetPurchasesHandler(purchaseRepo)));
+
+        var bimboId = Guid.CreateVersion7();
+        supplierRepo.Suppliers.Add(new SupplierListItemDto(bimboId, "Bimbo", null, null, null, null, 1));
+
+        var agua = MakeProduct("Agua 1L", "75010001", 8m, 14m, supplierId: bimboId);
         var coca = MakeProduct("Coca 3L", "75010002", 15m, 25m);
-        inventoryRepo.Products.Add(coca);
+        inventoryRepo.Products.AddRange([agua, coca]);
 
         drafts.NewPurchaseCommand.Execute(null);
         await create.LoadNewAsync();
 
-        create.SearchText = "Coca"; // partial name -> not exact barcode match
-        Assert.False(create.TryProcessBarcodeScan());
-        Assert.Equal("Coca", create.SearchText);
+        // Starts in Lupa (manual) mode with full catalog
+        Assert.True(create.IsManualSearchMode);
+        Assert.False(create.IsBarcodeScannerMode);
+        Assert.Equal(2, create.VisibleRows.Count);
 
-        create.SearchText = "75010002";
-        Assert.True(create.TryProcessBarcodeScan());
+        // Activating scanner mode keeps current view until the first scan (when SearchText is empty)
+        create.ToggleSearchModeCommand.Execute(null);
+        Assert.True(create.IsBarcodeScannerMode);
+        Assert.False(create.IsScannerFocusedView);
+        Assert.Equal(2, create.VisibleRows.Count);
+
+        // Scanning Coca focuses ONLY Coca in the table, hides pagination, highlights it, and shows NO toast
+        await create.SubmitScannedBarcodeAsync("75010002");
+        Assert.True(create.IsScannerFocusedView);
+        Assert.False(create.HasPaginationResults);
+        var focusedCoca = Assert.Single(create.VisibleRows);
+        Assert.Equal(coca.Id, focusedCoca.ProductId);
+        Assert.Equal("1", focusedCoca.QuantityText);
+        Assert.True(focusedCoca.IsLastScanned);
+        Assert.Null(toast.Message);
+        Assert.False(create.HasHiddenScanNotice);
+
+        // Scanning Coca again increments in place; +/- adjusts last scanned and clears at 0
+        await create.SubmitScannedBarcodeAsync("75010002");
+        Assert.Equal("2", Assert.Single(create.VisibleRows).QuantityText);
+        create.IncrementLastScanned();
+        Assert.Equal("3", Assert.Single(create.VisibleRows).QuantityText);
+        create.DecrementLastScanned();
+        create.DecrementLastScanned();
+        create.DecrementLastScanned();
+        Assert.Equal(string.Empty, Assert.Single(create.VisibleRows).QuantityText);
+
+        // Scanning Agua switches the single-row view to Agua
+        await create.SubmitScannedBarcodeAsync("75010001");
+        var focusedAgua = Assert.Single(create.VisibleRows);
+        Assert.Equal(agua.Id, focusedAgua.ProductId);
+        Assert.Equal("1", focusedAgua.QuantityText);
+        Assert.True(focusedAgua.IsLastScanned);
+
+        // Not found barcode shows red error toast without changing the focused row
+        await create.SubmitScannedBarcodeAsync("99999999");
+        Assert.True(toast.IsError);
+        Assert.Contains("99999999", toast.Message);
+        Assert.Equal(agua.Id, Assert.Single(create.VisibleRows).ProductId);
+
+        // Clicking a cell switches to Lupa while keeping that scanned row visible with its barcode in SearchText
+        create.SwitchToManualModeForCellEdit();
+        Assert.True(create.IsManualSearchMode);
+        Assert.Equal("75010001", create.SearchText);
+        Assert.Equal(agua.Id, Assert.Single(create.VisibleRows).ProductId);
+
+        // Re-entering scanner mode and toggling back to Lupa restores full catalog cleanly
+        create.ToggleSearchModeCommand.Execute(null);
+        Assert.True(create.IsBarcodeScannerMode);
         Assert.Equal(string.Empty, create.SearchText);
+        await create.SubmitScannedBarcodeAsync("75010002");
+        Assert.Equal(coca.Id, Assert.Single(create.VisibleRows).ProductId);
 
-        var row = Assert.Single(create.VisibleRows);
-        Assert.Equal("1", row.QuantityText);
+        create.ToggleSearchModeCommand.Execute(null);
+        Assert.True(create.IsManualSearchMode);
+        Assert.False(create.IsScannerFocusedView);
+        Assert.Equal(string.Empty, create.SearchText);
+        Assert.Equal(2, create.VisibleRows.Count);
+        Assert.Equal(agua.Id, create.VisibleRows[0].ProductId);
+        Assert.Equal(coca.Id, create.VisibleRows[1].ProductId);
 
-        create.SearchText = "75010002";
-        Assert.True(create.TryProcessBarcodeScan());
-        Assert.Equal("2", row.QuantityText);
+        // Scanning product outside active supplier filter still shows the single row + discreet notice
+        create.ToggleSearchModeCommand.Execute(null);
+        create.SelectedSupplier = create.SupplierOptions.Single(s => s.Id == bimboId);
+        create.FilterBySelectedSupplier = true;
+        await create.SubmitScannedBarcodeAsync("75010002");
+        Assert.Equal(coca.Id, Assert.Single(create.VisibleRows).ProductId);
+        Assert.True(create.HasHiddenScanNotice);
+        Assert.Contains("Coca 3L", create.HiddenScanNotice);
+        Assert.Equal(2, create.CapturedItemsCount); // Agua (1) + Coca (1)
+
+        // Activating "Solo capturados" (without supplier filter) shows all captured products in order
+        create.ToggleSearchModeCommand.Execute(null);
+        Assert.True(create.IsManualSearchMode);
+        create.FilterBySelectedSupplier = false;
+        create.ShowOnlyCaptured = true;
+        Assert.False(create.IsScannerFocusedView);
+        Assert.Equal(2, create.VisibleRows.Count);
+
+        // Returning from another module always resets to Lupa and clears scanner focus
+        create.ToggleSearchModeCommand.Execute(null);
+        Assert.True(create.IsBarcodeScannerMode);
+        hub.OnNavigatedTo();
+        await create.RefreshCatalogPreservingEditsAsync();
+        Assert.True(create.IsManualSearchMode);
+        Assert.False(create.IsScannerFocusedView);
+    }
+
+    [Fact]
+    public async Task PaginationAndDebouncedSearch_ShouldPreserveCrossPageScansAndOnlyShowCapturedWhenToggled()
+    {
+        var (_, drafts, create, _, inventoryRepo, _, purchaseRepo) = CreateHarness();
+
+        for (var i = 1; i <= 30; i++)
+        {
+            inventoryRepo.Products.Add(MakeProduct($"Producto {i:00}", $"75030{i:0000}", 10m, 15m));
+        }
+
+        drafts.NewPurchaseCommand.Execute(null);
+        await create.LoadNewAsync();
+
+        Assert.Equal(25, create.VisibleRows.Count);
+        Assert.Equal(2, create.Pagination.TotalPages);
+        Assert.Equal(1, create.Pagination.CurrentPage);
+
+        // Scan Producto 30 (from page 2) in scanner mode -> focuses ONLY Producto 30
+        create.ToggleSearchModeCommand.Execute(null);
+        await create.SubmitScannedBarcodeAsync("750300030");
+        Assert.True(create.IsScannerFocusedView);
+        Assert.False(create.HasPaginationResults);
+        var prod30 = Assert.Single(create.VisibleRows);
+        Assert.Equal("Producto 30", prod30.Name);
+        Assert.Equal("1", prod30.QuantityText);
+        Assert.Equal(1, create.CapturedItemsCount);
+
+        // Switching back to Lupa restores full catalog on page 1 in original alphabetical order
+        create.ToggleSearchModeCommand.Execute(null);
+        Assert.False(create.IsScannerFocusedView);
+        Assert.True(create.HasPaginationResults);
+        Assert.Equal(25, create.VisibleRows.Count);
+        Assert.Equal("Producto 01", create.VisibleRows[0].Name);
+
+        // Navigating to page 2 shows Producto 30 with accumulated quantity = 1 and IsLastScanned = true
+        create.Pagination.NextPageCommand.Execute(null);
+        Assert.Equal(2, create.Pagination.CurrentPage);
+        var page2Prod30 = Assert.Single(create.VisibleRows, r => r.Name == "Producto 30");
+        Assert.Equal("1", page2Prod30.QuantityText);
+        Assert.True(page2Prod30.IsLastScanned);
+
+        // Toggling "Solo capturados" displays only Producto 30
+        create.ToggleOnlyCapturedCommand.Execute(null);
+        var onlyCaptured = Assert.Single(create.VisibleRows);
+        Assert.Equal("Producto 30", onlyCaptured.Name);
+
+        // Disabling "Solo capturados" + debounced search finds Producto 12
+        create.ToggleOnlyCapturedCommand.Execute(null);
+        create.SearchText = "Producto 12";
+        await Task.Delay(250);
+        var searched = Assert.Single(create.VisibleRows);
+        Assert.Equal("Producto 12", searched.Name);
+
+        // Saving draft persists Producto 30 from memory
+        await create.SaveDraftCommand.ExecuteAsync(null);
+        var savedItem = Assert.Single(purchaseRepo.LastSaveRequest!.Items);
+        Assert.Equal(prod30.ProductId, savedItem.ProductId);
+        Assert.Equal(1m, savedItem.Quantity);
     }
 
     [Fact]

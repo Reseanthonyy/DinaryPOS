@@ -3,15 +3,15 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using DinaryPOS.Desktop.Common;
 
 namespace DinaryPOS.Desktop.Features.Pos;
 
 public partial class PosView : UserControl
 {
-    private readonly BarcodeScannerInputBuffer _scannerBuffer = new();
+    private readonly BarcodeScannerKeyboardHandler _scannerKeyboard = new();
     private PosViewModel? _subscribedViewModel;
     private TopLevel? _attachedTopLevel;
-    private bool _suppressNextPlusMinusTextInput;
 
     public PosView()
     {
@@ -33,8 +33,7 @@ public partial class PosView : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         DetachTopLevelHandlers();
-        _scannerBuffer.Reset();
-        _suppressNextPlusMinusTextInput = false;
+        _scannerKeyboard.Reset();
         UnsubscribeFromViewModel();
         base.OnDetachedFromVisualTree(e);
     }
@@ -108,8 +107,7 @@ public partial class PosView : UserControl
 
     private void OnClearSearchFocusRequested(object? sender, EventArgs e)
     {
-        _scannerBuffer.Reset();
-        _suppressNextPlusMinusTextInput = false;
+        _scannerKeyboard.Reset();
         Dispatcher.UIThread.Post(() =>
             _attachedTopLevel?.FocusManager?.Focus(null, NavigationMethod.Unspecified, KeyModifiers.None));
     }
@@ -242,52 +240,12 @@ public partial class PosView : UserControl
     }
 
     private void HandleScannerModeKeyDown(PosViewModel vm, KeyEventArgs e)
-    {
-        if ((e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta)) != 0 ||
-            IsPureModifierKey(e.Key))
-        {
-            return;
-        }
-
-        var nowMs = Environment.TickCount64;
-
-        if (e.Key is Key.Enter or Key.Tab)
-        {
-            if (_scannerBuffer.TryCompleteScan(nowMs, out var scannedCode))
-            {
-                e.Handled = true;
-                _ = vm.SubmitScannedBarcodeAsync(scannedCode);
-            }
-
-            return;
-        }
-
-        if (!_scannerBuffer.IsActiveBurst(nowMs) && vm.CanAdjustLastAddedLine)
-        {
-            if (IsPlusKey(e))
-            {
-                _scannerBuffer.Reset();
-                vm.IncrementLastAddedLineCommand.Execute(null);
-                e.Handled = true;
-                return;
-            }
-
-            if (IsMinusKey(e))
-            {
-                _scannerBuffer.Reset();
-                vm.DecrementLastAddedLineCommand.Execute(null);
-                e.Handled = true;
-                return;
-            }
-        }
-
-        var symbol = ResolvePrintableSymbol(e);
-        if (symbol is not null)
-        {
-            _scannerBuffer.RecordCharacter(symbol, nowMs);
-            e.Handled = true;
-        }
-    }
+        => _scannerKeyboard.HandleScannerModeKeyDown(
+            e,
+            vm.CanAdjustLastAddedLine,
+            () => vm.IncrementLastAddedLineCommand.Execute(null),
+            () => vm.DecrementLastAddedLineCommand.Execute(null),
+            scannedCode => _ = vm.SubmitScannedBarcodeAsync(scannedCode));
 
     private void HandleManualModeKeyDown(PosViewModel vm, KeyEventArgs e)
     {
@@ -312,25 +270,12 @@ public partial class PosView : UserControl
             }
         }
 
-        if (string.IsNullOrEmpty(vm.SearchText) &&
-            vm.CanAdjustLastAddedLine &&
-            (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta)) == 0)
-        {
-            if (IsPlusKey(e))
-            {
-                vm.IncrementLastAddedLineCommand.Execute(null);
-                _suppressNextPlusMinusTextInput = true;
-                e.Handled = true;
-                return;
-            }
-
-            if (IsMinusKey(e))
-            {
-                vm.DecrementLastAddedLineCommand.Execute(null);
-                _suppressNextPlusMinusTextInput = true;
-                e.Handled = true;
-            }
-        }
+        _scannerKeyboard.TryHandleManualPlusMinusKeyDown(
+            e,
+            canTriggerShortcut: string.IsNullOrEmpty(vm.SearchText),
+            vm.CanAdjustLastAddedLine,
+            () => vm.IncrementLastAddedLineCommand.Execute(null),
+            () => vm.DecrementLastAddedLineCommand.Execute(null));
     }
 
     private void OnTopLevelTextInput(object? sender, TextInputEventArgs e)
@@ -340,52 +285,6 @@ public partial class PosView : UserControl
             return;
         }
 
-        if (vm.IsBarcodeScannerMode)
-        {
-            e.Handled = true;
-            return;
-        }
-
-        if (_suppressNextPlusMinusTextInput)
-        {
-            _suppressNextPlusMinusTextInput = false;
-            if (e.Text is "+" or "-")
-            {
-                e.Handled = true;
-            }
-        }
-    }
-
-    private static bool IsPlusKey(KeyEventArgs e)
-        => e.Key == Key.Add || string.Equals(e.KeySymbol, "+", StringComparison.Ordinal);
-
-    private static bool IsMinusKey(KeyEventArgs e)
-        => e.Key == Key.Subtract || string.Equals(e.KeySymbol, "-", StringComparison.Ordinal);
-
-    private static bool IsPureModifierKey(Key key)
-        => key is Key.LeftShift or Key.RightShift or
-            Key.LeftCtrl or Key.RightCtrl or
-            Key.LeftAlt or Key.RightAlt or
-            Key.LWin or Key.RWin or
-            Key.CapsLock or Key.NumLock;
-
-    private static string? ResolvePrintableSymbol(KeyEventArgs e)
-    {
-        if (!string.IsNullOrEmpty(e.KeySymbol) && !e.KeySymbol.Any(char.IsControl))
-        {
-            return e.KeySymbol;
-        }
-
-        if (e.Key is >= Key.NumPad0 and <= Key.NumPad9)
-        {
-            return ((char)('0' + (e.Key - Key.NumPad0))).ToString();
-        }
-
-        if ((e.KeyModifiers & KeyModifiers.Shift) == 0 && e.Key is >= Key.D0 and <= Key.D9)
-        {
-            return ((char)('0' + (e.Key - Key.D0))).ToString();
-        }
-
-        return null;
+        _scannerKeyboard.HandleTextInput(e, vm.IsBarcodeScannerMode);
     }
 }

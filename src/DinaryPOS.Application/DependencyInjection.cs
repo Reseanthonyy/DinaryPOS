@@ -21,9 +21,11 @@ using DinaryPOS.Application.Features.Inventory.SaveProduct;
 using DinaryPOS.Application.Features.Inventory.SetProductActive;
 using DinaryPOS.Application.Features.InventoryCounts.CompleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.DeleteInventoryCountDraft;
+using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountCatalog;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
 using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
 using DinaryPOS.Application.Features.Purchases.DeletePurchaseDraft;
+using DinaryPOS.Application.Features.Purchases.GetPurchaseCatalog;
 using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
 using DinaryPOS.Application.Features.Reports.CancelSale;
@@ -69,6 +71,7 @@ public static class DependencyInjection
         services.AddTransient<BulkUpdateProductsHandler>();
 
         // Inventory Counts (Stocktake)
+        services.AddTransient<GetInventoryCountCatalogHandler>();
         services.AddTransient<GetInventoryCountsHandler>();
         services.AddTransient<SaveInventoryCountHandler>();
         services.AddTransient<CompleteInventoryCountDraftHandler>();
@@ -100,6 +103,7 @@ public static class DependencyInjection
         services.AddTransient<CancelSaleHandler>();
 
         // Purchases
+        services.AddTransient<GetPurchaseCatalogHandler>();
         services.AddTransient<GetPurchasesHandler>();
         services.AddTransient<SavePurchaseHandler>();
         services.AddTransient<DeletePurchaseDraftHandler>();

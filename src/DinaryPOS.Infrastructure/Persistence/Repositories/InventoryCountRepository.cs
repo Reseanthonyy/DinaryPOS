@@ -1,8 +1,12 @@
 using System.Globalization;
+using System.Linq.Expressions;
 using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Common.Pagination;
+using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountCatalog;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
 using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
 using DinaryPOS.Domain.Common;
+using DinaryPOS.Domain.Inventory;
 using DinaryPOS.Domain.InventoryCounts;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,12 +14,221 @@ namespace DinaryPOS.Infrastructure.Persistence.Repositories;
 
 internal sealed class InventoryCountRepository : IInventoryCountRepository
 {
+    private const int SqlChunkSize = 500;
+
+    private static readonly Expression<Func<Product, InventoryCountCatalogProductDto>> ToCatalogDto = p =>
+        new InventoryCountCatalogProductDto(
+            p.Id,
+            p.Name,
+            p.Barcode,
+            p.UnitOfMeasure != null ? p.UnitOfMeasure.Symbol : "pz",
+            p.CurrentStock,
+            p.SupplierId,
+            p.Supplier != null ? p.Supplier.Name : null,
+            p.Category != null ? p.Category.Name : null,
+            p.PurchasePrice);
+
     private readonly IDbContextFactory<DinaryPosDbContext> _dbContextFactory;
 
     public InventoryCountRepository(IDbContextFactory<DinaryPosDbContext> dbContextFactory)
     {
         _dbContextFactory = dbContextFactory;
     }
+
+    private sealed record InventoryCountSearchCandidate(
+        Guid Id,
+        string Name,
+        string? Barcode,
+        string? CategoryName,
+        string? SupplierName);
+
+    public async Task<PagedResult<InventoryCountCatalogProductDto>> GetCatalogPageAsync(
+        InventoryCountCatalogFilter filter,
+        PageRequest pageRequest,
+        CancellationToken cancellationToken = default)
+    {
+        return await Task.Run(async () =>
+        {
+            await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+            var baseQuery = db.Products
+                .AsNoTracking()
+                .Where(p => p.IsActive);
+
+            if (filter.WithoutSupplierOnly)
+            {
+                baseQuery = baseQuery.Where(p => p.SupplierId == null);
+            }
+            else if (filter.SupplierId.HasValue)
+            {
+                var supplierId = filter.SupplierId.Value;
+                baseQuery = baseQuery.Where(p => p.SupplierId == supplierId);
+            }
+
+            var pageSize = pageRequest.NormalizedPageSize;
+            var requestedPage = pageRequest.NormalizedPageNumber;
+
+            if (!string.IsNullOrWhiteSpace(filter.SearchText))
+            {
+                var term = SearchTextHelper.Normalize(filter.SearchText);
+
+                var candidates = await baseQuery
+                    .OrderBy(p => EF.Functions.Collate(p.Name, "NOCASE"))
+                    .ThenBy(p => p.Id)
+                    .Select(p => new InventoryCountSearchCandidate(
+                        p.Id,
+                        p.Name,
+                        p.Barcode,
+                        p.Category != null ? p.Category.Name : null,
+                        p.Supplier != null ? p.Supplier.Name : null))
+                    .ToListAsync(cancellationToken);
+
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var matched = candidates
+                    .Where(c => MatchesCandidate(c, term))
+                    .ToList();
+
+                var totalMatched = matched.Count;
+                var totalMatchedPages = pageSize is > 0
+                    ? Math.Max(1, (int)Math.Ceiling(totalMatched / (double)pageSize.Value))
+                    : 1;
+                var clampedMatchedPage = Math.Clamp(requestedPage, 1, totalMatchedPages);
+
+                IEnumerable<InventoryCountSearchCandidate> pagedCandidates = matched;
+                if (pageSize is > 0)
+                {
+                    pagedCandidates = matched
+                        .Skip((clampedMatchedPage - 1) * pageSize.Value)
+                        .Take(pageSize.Value);
+                }
+
+                var pageIds = pagedCandidates.Select(c => c.Id).ToList();
+                if (pageIds.Count == 0)
+                {
+                    return new PagedResult<InventoryCountCatalogProductDto>([], totalMatched, clampedMatchedPage, pageSize);
+                }
+
+                var hydratedMap = new Dictionary<Guid, InventoryCountCatalogProductDto>(pageIds.Count);
+                for (var offset = 0; offset < pageIds.Count; offset += SqlChunkSize)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var chunkIds = pageIds.GetRange(offset, Math.Min(SqlChunkSize, pageIds.Count - offset));
+                    var chunkDtos = await db.Products
+                        .AsNoTracking()
+                        .Where(p => chunkIds.Contains(p.Id))
+                        .Select(ToCatalogDto)
+                        .ToListAsync(cancellationToken);
+
+                    foreach (var dto in chunkDtos)
+                    {
+                        hydratedMap[dto.Id] = dto;
+                    }
+                }
+
+                var orderedItems = new List<InventoryCountCatalogProductDto>(pageIds.Count);
+                foreach (var id in pageIds)
+                {
+                    if (hydratedMap.TryGetValue(id, out var dto))
+                    {
+                        orderedItems.Add(dto);
+                    }
+                }
+
+                return new PagedResult<InventoryCountCatalogProductDto>(orderedItems, totalMatched, clampedMatchedPage, pageSize);
+            }
+
+            var totalCount = await baseQuery.CountAsync(cancellationToken);
+            var totalPages = pageSize is > 0
+                ? Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize.Value))
+                : 1;
+            var clampedPage = Math.Clamp(requestedPage, 1, totalPages);
+
+            if (totalCount == 0)
+            {
+                return new PagedResult<InventoryCountCatalogProductDto>([], 0, clampedPage, pageSize);
+            }
+
+            IQueryable<Product> sortedQuery = baseQuery
+                .OrderBy(p => EF.Functions.Collate(p.Name, "NOCASE"))
+                .ThenBy(p => p.Id);
+
+            if (pageSize is > 0)
+            {
+                sortedQuery = sortedQuery
+                    .Skip((clampedPage - 1) * pageSize.Value)
+                    .Take(pageSize.Value);
+            }
+
+            var items = await sortedQuery
+                .Select(ToCatalogDto)
+                .ToListAsync(cancellationToken);
+
+            return new PagedResult<InventoryCountCatalogProductDto>(items, totalCount, clampedPage, pageSize);
+        }, cancellationToken);
+    }
+
+    public async Task<InventoryCountCatalogProductDto?> FindActiveProductByBarcodeAsync(
+        string barcode,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        var exact = await db.Products
+            .AsNoTracking()
+            .Where(p => p.IsActive && p.Barcode == barcode)
+            .Select(ToCatalogDto)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (exact is not null)
+        {
+            return exact;
+        }
+
+        return await db.Products
+            .AsNoTracking()
+            .Where(p => p.IsActive && p.Barcode != null && EF.Functions.Collate(p.Barcode, "NOCASE") == barcode)
+            .Select(ToCatalogDto)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, InventoryCountCatalogProductDto>> GetActiveProductsByIdsAsync(
+        IReadOnlyCollection<Guid> productIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (productIds.Count == 0)
+        {
+            return new Dictionary<Guid, InventoryCountCatalogProductDto>();
+        }
+
+        var distinctIds = productIds.Distinct().ToList();
+        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        var result = new Dictionary<Guid, InventoryCountCatalogProductDto>(distinctIds.Count);
+        for (var offset = 0; offset < distinctIds.Count; offset += SqlChunkSize)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var chunkIds = distinctIds.GetRange(offset, Math.Min(SqlChunkSize, distinctIds.Count - offset));
+            var chunkDtos = await db.Products
+                .AsNoTracking()
+                .Where(p => p.IsActive && chunkIds.Contains(p.Id))
+                .Select(ToCatalogDto)
+                .ToListAsync(cancellationToken);
+
+            foreach (var dto in chunkDtos)
+            {
+                result[dto.Id] = dto;
+            }
+        }
+
+        return result;
+    }
+
+    private static bool MatchesCandidate(InventoryCountSearchCandidate c, string term) =>
+        SearchTextHelper.Matches(c.Name, term) ||
+        SearchTextHelper.Matches(c.Barcode, term) ||
+        SearchTextHelper.Matches(c.CategoryName, term) ||
+        SearchTextHelper.Matches(c.SupplierName, term);
 
     public async Task<IReadOnlyList<InventoryCountSummaryDto>> GetInventoryCountsAsync(
         InventoryCountStatus status,

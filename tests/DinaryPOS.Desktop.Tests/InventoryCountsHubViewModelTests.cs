@@ -1,6 +1,7 @@
 using DinaryPOS.Application.Features.Inventory.GetProducts;
 using DinaryPOS.Application.Features.InventoryCounts.CompleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.DeleteInventoryCountDraft;
+using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountCatalog;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
 using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
 using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
@@ -55,7 +56,7 @@ public sealed class InventoryCountsHubViewModelTests
         var countRepo = new FakeInventoryCountRepository(inventoryRepo);
         var toast = new FakeToastService();
 
-        var getProducts = new GetProductsHandler(inventoryRepo, new FakeProductImageStorage());
+        var getCatalog = new GetInventoryCountCatalogHandler(countRepo);
         var getSuppliers = new GetSuppliersHandler(supplierRepo);
         var getCounts = new GetInventoryCountsHandler(countRepo);
         var saveCount = new SaveInventoryCountHandler(countRepo, TimeProvider.System);
@@ -63,7 +64,7 @@ public sealed class InventoryCountsHubViewModelTests
         var deleteDraft = new DeleteInventoryCountDraftHandler(countRepo);
 
         var drafts = new InventoryCountDraftsViewModel(getCounts, completeDraft, deleteDraft, toast);
-        var create = new InventoryCountCreateViewModel(getProducts, getSuppliers, getCounts, saveCount, toast);
+        var create = new InventoryCountCreateViewModel(getCatalog, getSuppliers, getCounts, saveCount, toast);
         var completed = new CompletedInventoryCountsViewModel(getCounts);
         var hub = new InventoryCountsHubViewModel(drafts, create, completed);
 
@@ -96,20 +97,34 @@ public sealed class InventoryCountsHubViewModelTests
         Assert.Equal(25, create.VisibleRows.Count);
         Assert.Equal(2, create.Pagination.TotalPages);
 
-        // Count row 1 explicitly to 0 and scan row 30 (which is on page 2!) with barcode scanner
+        // Count row 1 explicitly to 0 and scan row 30 (originally on page 2!) -> shows ONLY Pan 30 without toast
         create.VisibleRows[0].CountText = "0";
         Assert.True(create.VisibleRows[0].IsCounted);
         Assert.Equal("-10", create.VisibleRows[0].DifferenceText);
 
-        create.SearchText = "750200030";
-        Assert.True(create.TryProcessBarcodeScan());
-        Assert.Contains("+1 a Pan 30", toast.Message);
+        create.ToggleSearchModeCommand.Execute(null);
+        Assert.True(create.IsBarcodeScannerMode);
+        await create.SubmitScannedBarcodeAsync("750200030");
+        Assert.Null(toast.Message);
+        Assert.True(create.IsScannerFocusedView);
+        Assert.False(create.HasPaginationResults);
 
-        // Move to page 2 and check Pan 30 kept count = 1 (-9 difference)
-        create.Pagination.NextPageCommand.Execute(null);
-        var pan30 = Assert.Single(create.VisibleRows, r => r.Name == "Pan 30");
+        var pan30 = Assert.Single(create.VisibleRows);
+        Assert.Equal("Pan 30", pan30.Name);
+        Assert.True(pan30.IsLastScanned);
         Assert.Equal("1", pan30.CountText);
         Assert.Equal("-9", pan30.DifferenceText);
+
+        // Return to Lupa -> restores catalog on page 1 in alphabetical order, and page 2 keeps Pan 30's count
+        create.ToggleSearchModeCommand.Execute(null);
+        Assert.False(create.IsScannerFocusedView);
+        Assert.Equal(25, create.VisibleRows.Count);
+        Assert.Equal("Pan 01", create.VisibleRows[0].Name);
+
+        create.Pagination.NextPageCommand.Execute(null);
+        var page2Pan30 = Assert.Single(create.VisibleRows, r => r.Name == "Pan 30");
+        Assert.Equal("1", page2Pan30.CountText);
+        Assert.True(page2Pan30.IsLastScanned);
 
         // Filter by "Sin proveedor" (only Pan 29 & 30) and then "Solo contados" (Pan 01 & Pan 30)
         create.SelectedSupplierFilter = create.SupplierFilterOptions.Single(o => o.WithoutSupplierOnly);
@@ -117,6 +132,14 @@ public sealed class InventoryCountsHubViewModelTests
 
         create.SelectedSupplierFilter = create.SupplierFilterOptions[0]; // Todos
         create.ToggleOnlyCountedCommand.Execute(null);
+        Assert.Equal(2, create.VisibleRows.Count);
+
+        // Debounced search while in "Solo contados" finds Pan 30
+        create.SearchText = "Pan 30";
+        await Task.Delay(250);
+        Assert.Equal("Pan 30", Assert.Single(create.VisibleRows).Name);
+        create.SearchText = string.Empty;
+        await Task.Delay(250);
         Assert.Equal(2, create.VisibleRows.Count);
 
         // Simulate a sale while paused (Pan 01 stock drops from 10 to 8) -> RefreshCatalogPreservingEditsAsync
@@ -203,5 +226,73 @@ public sealed class InventoryCountsHubViewModelTests
         Assert.Equal("-4", lineChurrumais.DifferenceText);
         Assert.Equal("-$61.64", lineChurrumais.CostDifferenceText);
         Assert.True(lineChurrumais.IsNegativeCost);
+    }
+
+    [Fact]
+    public async Task ScannerMode_ShouldAdjustExplicitZeroVsEmptyShowRedToastOnMissAndNotifyWhenHiddenBySupplier()
+    {
+        var (hub, drafts, create, _, inventoryRepo, supplierRepo, _, toast) = CreateHarness();
+
+        var bimboId = Guid.CreateVersion7();
+        supplierRepo.Suppliers.Add(new SupplierListItemDto(bimboId, "Bimbo", null, null, null, null, 1));
+
+        inventoryRepo.Products.Add(MakeProduct("Bolillo", "750401", stock: 5m, purchasePrice: 2m, supplierId: bimboId));
+        inventoryRepo.Products.Add(MakeProduct("Refresco", "750402", stock: 8m, purchasePrice: 10m));
+
+        drafts.NewCountCommand.Execute(null);
+        await create.LoadNewAsync();
+
+        Assert.True(create.IsManualSearchMode);
+        create.ToggleSearchModeCommand.Execute(null);
+        Assert.True(create.IsBarcodeScannerMode);
+
+        // Scan Refresco -> focuses ONLY Refresco, count 1, no toast
+        await create.SubmitScannedBarcodeAsync("750402");
+        Assert.True(create.IsScannerFocusedView);
+        var refrescoRow = Assert.Single(create.VisibleRows);
+        Assert.Equal("Refresco", refrescoRow.Name);
+        Assert.Equal("1", refrescoRow.CountText);
+        Assert.True(refrescoRow.IsLastScanned);
+        Assert.Null(toast.Message);
+
+        // Decrement once -> explicit "0" (still counted); decrement again -> clears to empty ("Sin contar")
+        create.DecrementLastScanned();
+        Assert.Equal("0", refrescoRow.CountText);
+        Assert.True(refrescoRow.IsCounted);
+
+        create.DecrementLastScanned();
+        Assert.Equal(string.Empty, refrescoRow.CountText);
+        Assert.False(refrescoRow.IsCounted);
+
+        // Increment back from empty -> "1"
+        create.IncrementLastScanned();
+        Assert.Equal("1", refrescoRow.CountText);
+
+        // Unknown code -> red error toast without changing focused row
+        await create.SubmitScannedBarcodeAsync("00000000");
+        Assert.True(toast.IsError);
+        Assert.Contains("00000000", toast.Message);
+        Assert.Equal("Refresco", Assert.Single(create.VisibleRows).Name);
+
+        // Active supplier filter still shows scanned single row + discreet notice
+        create.SelectedSupplierFilter = create.SupplierFilterOptions.Single(o => o.SupplierId == bimboId);
+        await create.SubmitScannedBarcodeAsync("750402");
+        Assert.Equal("Refresco", Assert.Single(create.VisibleRows).Name);
+        Assert.True(create.HasHiddenScanNotice);
+        Assert.Contains("Refresco", create.HiddenScanNotice);
+
+        // Switching to manual cell edit keeps scanned row visible with its barcode in SearchText
+        create.SwitchToManualModeForCellEdit();
+        Assert.True(create.IsManualSearchMode);
+        Assert.Equal("750402", create.SearchText);
+        Assert.Equal("Refresco", Assert.Single(create.VisibleRows).Name);
+
+        // Returning from another module always resets to Lupa and clears scanner focus
+        create.ToggleSearchModeCommand.Execute(null);
+        Assert.True(create.IsBarcodeScannerMode);
+        hub.OnNavigatedTo();
+        await create.RefreshCatalogPreservingEditsAsync();
+        Assert.True(create.IsManualSearchMode);
+        Assert.False(create.IsScannerFocusedView);
     }
 }
