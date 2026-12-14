@@ -20,6 +20,7 @@ public sealed partial class SalesGroupsViewModel : PageViewModelBase
 
     private bool _suppressAutoRefresh;
     private int _loadVersion;
+    private CancellationTokenSource? _loadCts;
     private Guid? _editingGroupId;
 
     [ObservableProperty]
@@ -48,12 +49,6 @@ public sealed partial class SalesGroupsViewModel : PageViewModelBase
 
     [ObservableProperty]
     private string? _editorError;
-
-    [ObservableProperty]
-    private string? _feedbackMessage;
-
-    [ObservableProperty]
-    private bool _isFeedbackError;
 
     [ObservableProperty]
     private SalesGroupRowViewModel? _pendingDelete;
@@ -104,8 +99,6 @@ public sealed partial class SalesGroupsViewModel : PageViewModelBase
 
     public bool HasEditorError => !string.IsNullOrWhiteSpace(EditorError);
 
-    public bool HasFeedback => !string.IsNullOrWhiteSpace(FeedbackMessage);
-
     public bool IsDeleteConfirmOpen => PendingDelete is not null;
 
     public string DeleteConfirmTitle => PendingDelete is null
@@ -136,8 +129,6 @@ public sealed partial class SalesGroupsViewModel : PageViewModelBase
     partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(IsEmpty));
 
     partial void OnEditorErrorChanged(string? value) => OnPropertyChanged(nameof(HasEditorError));
-
-    partial void OnFeedbackMessageChanged(string? value) => OnPropertyChanged(nameof(HasFeedback));
 
     partial void OnPendingDeleteChanged(SalesGroupRowViewModel? value)
     {
@@ -287,33 +278,45 @@ public sealed partial class SalesGroupsViewModel : PageViewModelBase
         await LoadAsync();
     }
 
-    [RelayCommand]
-    private void DismissFeedback()
-    {
-        FeedbackMessage = null;
-        IsFeedbackError = false;
-    }
-
     private async Task DebouncedLoadAsync()
     {
         var version = ++_loadVersion;
-        await Task.Delay(180);
-        if (version != _loadVersion)
+        var token = ReplaceCts(ref _loadCts);
+        try
         {
-            return;
-        }
+            await Task.Delay(180, token);
+            if (version != _loadVersion || token.IsCancellationRequested)
+            {
+                return;
+            }
 
-        await LoadAsync();
+            await LoadCoreAsync(version, token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     private async Task LoadAsync()
     {
         var version = ++_loadVersion;
+        var token = ReplaceCts(ref _loadCts);
+        try
+        {
+            await LoadCoreAsync(version, token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task LoadCoreAsync(int version, CancellationToken cancellationToken)
+    {
         IsLoading = true;
         try
         {
-            var items = await _getSalesGroups.HandleAsync(new SalesGroupFilter(SearchText));
-            if (version != _loadVersion)
+            var items = await _getSalesGroups.HandleAsync(new SalesGroupFilter(SearchText), cancellationToken);
+            if (version != _loadVersion || cancellationToken.IsCancellationRequested)
             {
                 return;
             }
@@ -338,6 +341,15 @@ public sealed partial class SalesGroupsViewModel : PageViewModelBase
                 IsLoading = false;
             }
         }
+    }
+
+    private static CancellationToken ReplaceCts(ref CancellationTokenSource? slot)
+    {
+        slot?.Cancel();
+        slot?.Dispose();
+        var next = new CancellationTokenSource();
+        slot = next;
+        return next.Token;
     }
 
     private void SetFeedback(string message, bool isError)

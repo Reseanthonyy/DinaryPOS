@@ -2,6 +2,7 @@ using DinaryPOS.Application;
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Common.Pagination;
 using DinaryPOS.Application.Features.Inventory.BulkUpdateProducts;
+using DinaryPOS.Application.Features.Inventory.ExportProducts;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProductById;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
@@ -468,5 +469,112 @@ public sealed class InventoryIntegrationTests : IAsyncLifetime
         var active = await _getProducts.HandleAsync(new ProductFilter(Status: ProductStatusFilter.ActiveOnly));
         Assert.Equal(2, active.Count); // id1 and id3 remain active; id2 was soft-deleted
         Assert.DoesNotContain(active, p => p.Id == id2);
+    }
+
+    [Fact]
+    public async Task SaveProduct_DuplicateBarcodeDifferentCase_ShouldFailConflict()
+    {
+        var first = await _saveProduct.CreateAsync(new SaveProductRequest(
+            Name: "Producto Alfa",
+            Description: null,
+            LocationReference: null,
+            Barcode: "ABC-777",
+            CurrentStock: 5m,
+            MinStock: null,
+            MaxStock: null,
+            UnitOfMeasureId: Guid.Empty,
+            CategoryId: null,
+            SupplierId: null,
+            PurchasePrice: 10m,
+            SalePrice: 15m,
+            WholesaleMinQuantity: null,
+            WholesalePrice: null,
+            TaxRate: null,
+            SourceImageFilePath: null,
+            RemoveExistingImage: false,
+            SalesGroupIds: []));
+        Assert.True(first.IsSuccess);
+
+        var duplicateLower = await _saveProduct.CreateAsync(new SaveProductRequest(
+            Name: "Producto Beta",
+            Description: null,
+            LocationReference: null,
+            Barcode: "abc-777",
+            CurrentStock: 3m,
+            MinStock: null,
+            MaxStock: null,
+            UnitOfMeasureId: Guid.Empty,
+            CategoryId: null,
+            SupplierId: null,
+            PurchasePrice: 10m,
+            SalePrice: 16m,
+            WholesaleMinQuantity: null,
+            WholesalePrice: null,
+            TaxRate: null,
+            SourceImageFilePath: null,
+            RemoveExistingImage: false,
+            SalesGroupIds: []));
+
+        Assert.True(duplicateLower.IsFailure);
+        Assert.Equal("Product.DuplicateBarcode", duplicateLower.Error.Code);
+    }
+
+    [Fact]
+    public async Task GetLookups_AndCountProducts_ShouldSortNoCaseAndCountEfficiently()
+    {
+        var exportHandler = _services.GetRequiredService<ExportProductsHandler>();
+
+        var catZ = (await _quickCreateLookup.CreateCategoryAsync("Zapatos")).Value;
+        var catA = (await _quickCreateLookup.CreateCategoryAsync("abarrotes")).Value;
+        var supZ = (await _quickCreateLookup.CreateSupplierAsync("Zeta Proveedor")).Value;
+        var supA = (await _quickCreateLookup.CreateSupplierAsync("alimentos del Norte")).Value;
+
+        Assert.True((await _saveProduct.CreateAsync(new SaveProductRequest(
+            Name: "Arroz 1kg",
+            Description: null,
+            LocationReference: null,
+            Barcode: "7505001",
+            CurrentStock: 2m,
+            MinStock: 5m,
+            MaxStock: null,
+            UnitOfMeasureId: Guid.Empty,
+            CategoryId: catA.Id,
+            SupplierId: supA.Id,
+            PurchasePrice: 20m,
+            SalePrice: 30m,
+            WholesaleMinQuantity: null,
+            WholesalePrice: null,
+            TaxRate: null,
+            SourceImageFilePath: null,
+            RemoveExistingImage: false,
+            SalesGroupIds: []))).IsSuccess);
+
+        Assert.True((await _saveProduct.CreateAsync(new SaveProductRequest(
+            Name: "Frijol 1kg",
+            Description: null,
+            LocationReference: null,
+            Barcode: "7505002",
+            CurrentStock: 20m,
+            MinStock: 5m,
+            MaxStock: null,
+            UnitOfMeasureId: Guid.Empty,
+            CategoryId: catZ.Id,
+            SupplierId: supZ.Id,
+            PurchasePrice: 25m,
+            SalePrice: 35m,
+            WholesaleMinQuantity: null,
+            WholesalePrice: null,
+            TaxRate: null,
+            SourceImageFilePath: null,
+            RemoveExistingImage: false,
+            SalesGroupIds: []))).IsSuccess);
+
+        var lookups = await _getLookups.HandleAsync();
+        Assert.Equal(["abarrotes", "Zapatos"], lookups.Categories.Select(c => c.Name).ToArray());
+        Assert.Equal(["alimentos del Norte", "Zeta Proveedor"], lookups.Suppliers.Select(s => s.Name).ToArray());
+
+        Assert.Equal(2, await exportHandler.CountMatchingAsync(new ExportProductsFilter(null, null, LowStockOnly: false)));
+        Assert.Equal(1, await exportHandler.CountMatchingAsync(new ExportProductsFilter(null, null, LowStockOnly: true)));
+        Assert.Equal(1, await exportHandler.CountMatchingAsync(new ExportProductsFilter(supA.Id, catA.Id, LowStockOnly: false)));
     }
 }

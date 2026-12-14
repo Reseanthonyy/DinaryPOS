@@ -14,33 +14,34 @@ internal sealed class CategoryRepository : ICategoryRepository
         _dbContextFactory = dbContextFactory;
     }
 
-    public async Task<IReadOnlyList<CategoryListItemDto>> GetListAsync(
+    public Task<IReadOnlyList<CategoryListItemDto>> GetListAsync(
         CategoryFilter filter,
         CancellationToken cancellationToken = default)
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        var list = await db.Categories
-            .AsNoTracking()
-            .OrderBy(c => c.Name)
-            .Select(c => new CategoryListItemDto(
-                c.Id,
-                c.Name,
-                c.Description,
-                db.Products.Count(p => p.CategoryId == c.Id && p.IsActive)))
-            .ToListAsync(cancellationToken);
-
-        if (!string.IsNullOrWhiteSpace(filter.SearchText))
+        => Task.Run<IReadOnlyList<CategoryListItemDto>>(async () =>
         {
-            var term = SearchTextHelper.Normalize(filter.SearchText);
-            list = list.Where(c =>
-                SearchTextHelper.Matches(c.Name, term) ||
-                SearchTextHelper.Matches(c.Description, term))
-                .ToList();
-        }
+            await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
-        return list;
-    }
+            var list = await db.Categories
+                .AsNoTracking()
+                .OrderBy(c => EF.Functions.Collate(c.Name, "NOCASE"))
+                .Select(c => new CategoryListItemDto(
+                    c.Id,
+                    c.Name,
+                    c.Description,
+                    db.Products.Count(p => p.CategoryId == c.Id && p.IsActive)))
+                .ToListAsync(cancellationToken);
+
+            if (!string.IsNullOrWhiteSpace(filter.SearchText))
+            {
+                var term = SearchTextHelper.Normalize(filter.SearchText);
+                list = list.Where(c =>
+                    SearchTextHelper.Matches(c.Name, term) ||
+                    SearchTextHelper.Matches(c.Description, term))
+                    .ToList();
+            }
+
+            return list;
+        }, cancellationToken);
 
     public async Task<Category?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {

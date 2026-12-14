@@ -4,7 +4,10 @@ using DinaryPOS.Application.Features.Categories.DeleteCategory;
 using DinaryPOS.Application.Features.Categories.GetCategories;
 using DinaryPOS.Application.Features.Categories.SaveCategory;
 using DinaryPOS.Application.Features.Inventory.GetProductById;
+using DinaryPOS.Application.Features.Inventory.QuickCreateLookup;
 using DinaryPOS.Application.Features.Inventory.SaveProduct;
+using DinaryPOS.Application.Features.SalesGroups.GetSalesGroups;
+using DinaryPOS.Application.Features.SalesGroups.SaveSalesGroup;
 using DinaryPOS.Application.Features.Suppliers.DeleteSupplier;
 using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
 using DinaryPOS.Application.Features.Suppliers.SaveSupplier;
@@ -205,5 +208,36 @@ public sealed class CatalogManagementIntegrationTests : IAsyncLifetime
         Assert.Equal(
             ["abarrotes Central", "Bodega Norte", "Zeta Distribución"],
             suppliers.Select(s => s.Name).ToArray());
+    }
+
+    [Fact]
+    public async Task CategoriesSalesGroupsAndQuickCreateLookup_ShouldOrderNoCaseAndDetectDuplicates()
+    {
+        var getCategories = _services.GetRequiredService<GetCategoriesHandler>();
+        var saveSalesGroup = _services.GetRequiredService<SaveSalesGroupHandler>();
+        var getSalesGroups = _services.GetRequiredService<GetSalesGroupsHandler>();
+        var quickCreate = _services.GetRequiredService<QuickCreateLookupHandler>();
+
+        Assert.True((await quickCreate.CreateCategoryAsync("Lácteos")).IsSuccess);
+        Assert.True((await quickCreate.CreateCategoryAsync("abarrotes")).IsSuccess);
+        var dupCategory = await quickCreate.CreateCategoryAsync("lácteos");
+        Assert.True(dupCategory.IsFailure);
+        Assert.Equal("Category.Duplicate", dupCategory.Error.Code);
+
+        var categories = await getCategories.HandleAsync(new CategoryFilter());
+        Assert.Equal(["abarrotes", "Lácteos"], categories.Select(c => c.Name).ToArray());
+
+        Assert.True((await saveSalesGroup.CreateAsync(new SaveSalesGroupRequest("Zonas", null, 5))).IsSuccess);
+        Assert.True((await saveSalesGroup.CreateAsync(new SaveSalesGroupRequest("bebidas", null, 5))).IsSuccess);
+        var createdGroup = await quickCreate.CreateSalesGroupAsync("Ofertas");
+        Assert.True(createdGroup.IsSuccess);
+
+        var dupGroup = await quickCreate.CreateSalesGroupAsync("ofertas");
+        Assert.True(dupGroup.IsFailure);
+        Assert.Equal("SalesGroup.Duplicate", dupGroup.Error.Code);
+
+        var groups = await getSalesGroups.HandleAsync(new SalesGroupFilter());
+        var tiedOrder = groups.Where(g => g.DisplayOrder == 5).Select(g => g.Name).ToArray();
+        Assert.Equal(["bebidas", "Zonas"], tiedOrder);
     }
 }

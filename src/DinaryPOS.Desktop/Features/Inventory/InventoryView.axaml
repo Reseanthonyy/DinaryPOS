@@ -89,32 +89,6 @@
                         Content="{Binding LowStockFilterChipText}" />
             </StackPanel>
 
-            <!-- Optional Error Banner -->
-            <Border DockPanel.Dock="Top"
-                    IsVisible="{Binding HasBannerMessage}"
-                    Background="{DynamicResource DangerSoftBrush}"
-                    CornerRadius="4"
-                    Padding="12,8"
-                    Margin="0,0,0,12">
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="{Binding BannerMessage}"
-                               Foreground="{DynamicResource DangerTextBrush}"
-                               FontSize="12.5"
-                               VerticalAlignment="Center"
-                               TextWrapping="Wrap" />
-                    <Button Grid.Column="1"
-                            Classes="icon-btn"
-                            Width="28"
-                            Height="28"
-                            Command="{Binding DismissBannerCommand}"
-                            ToolTip.Tip="Cerrar mensaje">
-                        <PathIcon Data="{Binding CloseIconData, Converter={x:Static common:PathGeometryConverter.Instance}}"
-                                  Width="12"
-                                  Height="12" />
-                    </Button>
-                </Grid>
-            </Border>
-
             <!-- Selection & Bulk Actions Bar -->
             <Border DockPanel.Dock="Top"
                     IsVisible="{Binding HasSelection}"

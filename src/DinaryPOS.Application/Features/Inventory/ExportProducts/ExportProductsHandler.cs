@@ -57,17 +57,12 @@ public sealed class ExportProductsHandler
         _fileWriter = fileWriter;
     }
 
-    public async Task<int> CountMatchingAsync(
+    public Task<int> CountMatchingAsync(
         ExportProductsFilter filter,
         CancellationToken cancellationToken = default)
     {
         var productFilter = BuildProductFilter(filter.SupplierId, filter.CategoryId, filter.LowStockOnly);
-        var (page, _) = await _inventoryRepository.GetProductsPageAsync(
-            productFilter,
-            new PageRequest(1, 1),
-            cancellationToken);
-
-        return page.TotalCount;
+        return _inventoryRepository.CountProductsAsync(productFilter, cancellationToken);
     }
 
     public async Task<Result<ExportProductsResultDto>> HandleAsync(
@@ -82,7 +77,7 @@ public sealed class ExportProductsHandler
 
         var filter = BuildProductFilter(request.SupplierId, request.CategoryId, request.LowStockOnly);
 
-        var products = await _inventoryRepository.GetProductsAsync(filter, cancellationToken);
+        var products = await _inventoryRepository.GetProductsAsync(filter, includeSalesGroups: false, cancellationToken);
         if (products.Count == 0)
         {
             return Result.Failure<ExportProductsResultDto>(

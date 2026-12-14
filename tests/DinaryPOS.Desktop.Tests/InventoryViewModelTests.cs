@@ -66,7 +66,11 @@ public sealed class InventoryViewModelTests
             new SaveProductHandler(repo, imageStorage, TimeProvider.System),
             new SetProductActiveHandler(repo, TimeProvider.System),
             new BulkUpdateProductsHandler(repo, TimeProvider.System),
-            new QuickCreateLookupHandler(repo, TimeProvider.System),
+            new QuickCreateLookupHandler(
+                new FakeCategoryRepository(),
+                new FakeSupplierRepository(),
+                new FakeSalesGroupRepository(),
+                TimeProvider.System),
             new FakeImagePicker(),
             toast);
 

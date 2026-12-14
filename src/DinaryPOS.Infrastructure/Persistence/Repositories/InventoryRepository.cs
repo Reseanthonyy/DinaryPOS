@@ -34,6 +34,7 @@ internal sealed class InventoryRepository : IInventoryRepository
 
     public async Task<IReadOnlyList<Product>> GetProductsAsync(
         ProductFilter filter,
+        bool includeSalesGroups = true,
         CancellationToken cancellationToken = default)
     {
         return await Task.Run(async () =>
@@ -42,14 +43,20 @@ internal sealed class InventoryRepository : IInventoryRepository
 
             var query = ApplyFilters(db.Products.AsNoTracking(), filter);
 
-            var list = await ApplyDatabaseSort(query, filter.SortBy, filter.SortDirection)
-                .AsSplitQuery()
+            IQueryable<Product> sorted = ApplyDatabaseSort(query, filter.SortBy, filter.SortDirection)
                 .Include(p => p.UnitOfMeasure)
                 .Include(p => p.Category)
-                .Include(p => p.Supplier)
-                .Include(p => p.SalesGroupLinks)
-                    .ThenInclude(l => l.SalesGroup)
-                .ToListAsync(cancellationToken);
+                .Include(p => p.Supplier);
+
+            if (includeSalesGroups)
+            {
+                sorted = sorted
+                    .AsSplitQuery()
+                    .Include(p => p.SalesGroupLinks)
+                        .ThenInclude(l => l.SalesGroup);
+            }
+
+            var list = await sorted.ToListAsync(cancellationToken);
 
             if (!string.IsNullOrWhiteSpace(filter.SearchText))
             {
@@ -79,21 +86,7 @@ internal sealed class InventoryRepository : IInventoryRepository
                 var term = SearchTextHelper.Normalize(filter.SearchText);
 
                 // Phase 1: Lightweight scalar projection (avoids loading 3,500+ full entities and split-query joins)
-                var candidates = await baseQuery
-                    .Select(p => new ProductSearchCandidate(
-                        p.Id,
-                        p.Name,
-                        p.Barcode,
-                        p.LocationReference,
-                        p.Description,
-                        p.Category != null ? p.Category.Name : null,
-                        p.Supplier != null ? p.Supplier.Name : null,
-                        p.PurchasePrice,
-                        p.SalePrice,
-                        p.MinStock,
-                        p.CurrentStock,
-                        p.IsActive))
-                    .ToListAsync(cancellationToken);
+                var candidates = await ProjectSearchCandidates(baseQuery).ToListAsync(cancellationToken);
 
                 cancellationToken.ThrowIfCancellationRequested();
 
@@ -159,10 +152,17 @@ internal sealed class InventoryRepository : IInventoryRepository
                     lowStockMatched);
             }
 
-            var totalCount = await baseQuery.CountAsync(cancellationToken);
-            var lowStockCount = await baseQuery.CountAsync(
-                p => p.IsActive && p.MinStock.HasValue && p.CurrentStock <= p.MinStock.Value,
-                cancellationToken);
+            var counts = await baseQuery
+                .GroupBy(_ => 1)
+                .Select(g => new
+                {
+                    TotalCount = g.Count(),
+                    LowStockCount = g.Count(p => p.IsActive && p.MinStock.HasValue && p.CurrentStock <= p.MinStock.Value),
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            var totalCount = counts?.TotalCount ?? 0;
+            var lowStockCount = counts?.LowStockCount ?? 0;
 
             var totalPages = pageSize is > 0
                 ? Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize.Value))
@@ -190,6 +190,40 @@ internal sealed class InventoryRepository : IInventoryRepository
                 lowStockCount);
         }, cancellationToken);
     }
+
+    public Task<int> CountProductsAsync(
+        ProductFilter filter,
+        CancellationToken cancellationToken = default)
+        => Task.Run(async () =>
+        {
+            await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+            var baseQuery = ApplyFilters(db.Products.AsNoTracking(), filter);
+
+            if (string.IsNullOrWhiteSpace(filter.SearchText))
+            {
+                return await baseQuery.CountAsync(cancellationToken);
+            }
+
+            var term = SearchTextHelper.Normalize(filter.SearchText);
+            var candidates = await ProjectSearchCandidates(baseQuery).ToListAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return candidates.Count(c => MatchesCandidate(c, term));
+        }, cancellationToken);
+
+    private static IQueryable<ProductSearchCandidate> ProjectSearchCandidates(IQueryable<Product> query)
+        => query.Select(p => new ProductSearchCandidate(
+            p.Id,
+            p.Name,
+            p.Barcode,
+            p.LocationReference,
+            p.Description,
+            p.Category != null ? p.Category.Name : null,
+            p.Supplier != null ? p.Supplier.Name : null,
+            p.PurchasePrice,
+            p.SalePrice,
+            p.MinStock,
+            p.CurrentStock,
+            p.IsActive));
 
     private static IQueryable<Product> ApplyFilters(IQueryable<Product> query, ProductFilter filter)
     {
@@ -303,23 +337,31 @@ internal sealed class InventoryRepository : IInventoryRepository
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
     }
 
-    public async Task<bool> ActiveBarcodeExistsAsync(
+    public Task<bool> ActiveBarcodeExistsAsync(
         string barcode,
         Guid? excludeProductId = null,
         CancellationToken cancellationToken = default)
     {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        var query = db.Products
-            .AsNoTracking()
-            .Where(p => p.IsActive && p.Barcode == barcode);
-
-        if (excludeProductId.HasValue)
+        if (string.IsNullOrWhiteSpace(barcode))
         {
-            query = query.Where(p => p.Id != excludeProductId.Value);
+            return Task.FromResult(false);
         }
 
-        return await query.AnyAsync(cancellationToken);
+        return Task.Run(async () =>
+        {
+            await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+            var query = db.Products
+                .AsNoTracking()
+                .Where(p => p.IsActive && p.Barcode != null && EF.Functions.Collate(p.Barcode, "NOCASE") == barcode);
+
+            if (excludeProductId.HasValue)
+            {
+                query = query.Where(p => p.Id != excludeProductId.Value);
+            }
+
+            return await query.AnyAsync(cancellationToken);
+        }, cancellationToken);
     }
 
     public async Task AddProductAsync(Product product, CancellationToken cancellationToken = default)
@@ -372,42 +414,43 @@ internal sealed class InventoryRepository : IInventoryRepository
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<InventoryLookupsDto> GetLookupsAsync(CancellationToken cancellationToken = default)
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+    public Task<InventoryLookupsDto> GetLookupsAsync(CancellationToken cancellationToken = default)
+        => Task.Run(async () =>
+        {
+            await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
-        var units = await db.UnitsOfMeasure
-            .AsNoTracking()
-            .Where(u => u.IsActive)
-            .OrderByDescending(u => u.IsDefault)
-            .ThenBy(u => u.Name)
-            .Select(u => new UnitLookupDto(u.Id, u.Name, u.Symbol, u.IsDefault))
-            .ToListAsync(cancellationToken);
+            var units = await db.UnitsOfMeasure
+                .AsNoTracking()
+                .Where(u => u.IsActive)
+                .OrderByDescending(u => u.IsDefault)
+                .ThenBy(u => EF.Functions.Collate(u.Name, "NOCASE"))
+                .Select(u => new UnitLookupDto(u.Id, u.Name, u.Symbol, u.IsDefault))
+                .ToListAsync(cancellationToken);
 
-        var categories = await db.Categories
-            .AsNoTracking()
-            .Where(c => c.IsActive)
-            .OrderBy(c => c.Name)
-            .Select(c => new LookupItemDto(c.Id, c.Name))
-            .ToListAsync(cancellationToken);
+            var categories = await db.Categories
+                .AsNoTracking()
+                .Where(c => c.IsActive)
+                .OrderBy(c => EF.Functions.Collate(c.Name, "NOCASE"))
+                .Select(c => new LookupItemDto(c.Id, c.Name))
+                .ToListAsync(cancellationToken);
 
-        var suppliers = await db.Suppliers
-            .AsNoTracking()
-            .Where(s => s.IsActive)
-            .OrderBy(s => s.Name)
-            .Select(s => new LookupItemDto(s.Id, s.Name))
-            .ToListAsync(cancellationToken);
+            var suppliers = await db.Suppliers
+                .AsNoTracking()
+                .Where(s => s.IsActive)
+                .OrderBy(s => EF.Functions.Collate(s.Name, "NOCASE"))
+                .Select(s => new LookupItemDto(s.Id, s.Name))
+                .ToListAsync(cancellationToken);
 
-        var salesGroups = await db.SalesGroups
-            .AsNoTracking()
-            .Where(g => g.IsActive)
-            .OrderBy(g => g.DisplayOrder)
-            .ThenBy(g => g.Name)
-            .Select(g => new SalesGroupLookupDto(g.Id, g.Name, g.ColorHex, g.IsSystem))
-            .ToListAsync(cancellationToken);
+            var salesGroups = await db.SalesGroups
+                .AsNoTracking()
+                .Where(g => g.IsActive)
+                .OrderBy(g => g.DisplayOrder)
+                .ThenBy(g => EF.Functions.Collate(g.Name, "NOCASE"))
+                .Select(g => new SalesGroupLookupDto(g.Id, g.Name, g.ColorHex, g.IsSystem))
+                .ToListAsync(cancellationToken);
 
-        return new InventoryLookupsDto(units, categories, suppliers, salesGroups);
-    }
+            return new InventoryLookupsDto(units, categories, suppliers, salesGroups);
+        }, cancellationToken);
 
     public async Task<Guid> GetDefaultUnitIdAsync(CancellationToken cancellationToken = default)
     {
@@ -420,61 +463,6 @@ internal sealed class InventoryRepository : IInventoryRepository
             .FirstOrDefaultAsync(cancellationToken);
 
         return defaultId != Guid.Empty ? defaultId : DatabaseInitializer.DefaultPieceUnitId;
-    }
-
-    public async Task<bool> CategoryNameExistsAsync(string name, CancellationToken cancellationToken = default)
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var normalized = SearchTextHelper.Normalize(name);
-        var names = await db.Categories.AsNoTracking().Select(c => c.Name).ToListAsync(cancellationToken);
-        return names.Any(n => SearchTextHelper.Normalize(n) == normalized);
-    }
-
-    public async Task AddCategoryAsync(Category category, CancellationToken cancellationToken = default)
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        db.Categories.Add(category);
-        await db.SaveChangesAsync(cancellationToken);
-    }
-
-    public async Task<bool> SupplierNameExistsAsync(string name, CancellationToken cancellationToken = default)
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var normalized = SearchTextHelper.Normalize(name);
-        var names = await db.Suppliers.AsNoTracking().Select(s => s.Name).ToListAsync(cancellationToken);
-        return names.Any(n => SearchTextHelper.Normalize(n) == normalized);
-    }
-
-    public async Task AddSupplierAsync(Supplier supplier, CancellationToken cancellationToken = default)
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        db.Suppliers.Add(supplier);
-        await db.SaveChangesAsync(cancellationToken);
-    }
-
-    public async Task<bool> SalesGroupNameExistsAsync(string name, CancellationToken cancellationToken = default)
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var normalized = SearchTextHelper.Normalize(name);
-        var names = await db.SalesGroups.AsNoTracking().Select(g => g.Name).ToListAsync(cancellationToken);
-        return names.Any(n => SearchTextHelper.Normalize(n) == normalized);
-    }
-
-    public async Task<int> GetNextSalesGroupDisplayOrderAsync(CancellationToken cancellationToken = default)
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var max = await db.SalesGroups
-            .AsNoTracking()
-            .Select(g => (int?)g.DisplayOrder)
-            .MaxAsync(cancellationToken);
-        return (max ?? -1) + 1;
-    }
-
-    public async Task AddSalesGroupAsync(SalesGroup salesGroup, CancellationToken cancellationToken = default)
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        db.SalesGroups.Add(salesGroup);
-        await db.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<Result<BulkUpdateProductsResult>> BulkUpdateProductsAsync(
@@ -499,21 +487,7 @@ internal sealed class InventoryRepository : IInventoryRepository
                 if (!string.IsNullOrWhiteSpace(filter.SearchText))
                 {
                     var term = SearchTextHelper.Normalize(filter.SearchText);
-                    var candidates = await baseQuery
-                        .Select(p => new ProductSearchCandidate(
-                            p.Id,
-                            p.Name,
-                            p.Barcode,
-                            p.LocationReference,
-                            p.Description,
-                            p.Category != null ? p.Category.Name : null,
-                            p.Supplier != null ? p.Supplier.Name : null,
-                            p.PurchasePrice,
-                            p.SalePrice,
-                            p.MinStock,
-                            p.CurrentStock,
-                            p.IsActive))
-                        .ToListAsync(cancellationToken);
+                    var candidates = await ProjectSearchCandidates(baseQuery).ToListAsync(cancellationToken);
 
                     targetIds = candidates.Where(c => MatchesCandidate(c, term)).Select(c => c.Id).ToList();
                 }

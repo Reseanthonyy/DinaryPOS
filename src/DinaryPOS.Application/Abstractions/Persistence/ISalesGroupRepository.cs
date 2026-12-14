@@ -16,6 +16,8 @@ public interface ISalesGroupRepository
         Guid? excludeSalesGroupId = null,
         CancellationToken cancellationToken = default);
 
+    Task<int> GetNextDisplayOrderAsync(CancellationToken cancellationToken = default);
+
     Task AddAsync(SalesGroup salesGroup, CancellationToken cancellationToken = default);
 
     Task UpdateAsync(SalesGroup salesGroup, CancellationToken cancellationToken = default);

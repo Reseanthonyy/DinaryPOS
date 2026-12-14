@@ -49,35 +49,6 @@
         </Button>
       </Grid>
 
-      <!-- Feedback Banner -->
-      <Border DockPanel.Dock="Top"
-              IsVisible="{Binding HasFeedback}"
-              CornerRadius="6"
-              Padding="12,8"
-              Margin="0,0,0,12"
-              Background="{DynamicResource AccentSoftBrush}"
-              BorderBrush="{DynamicResource BorderSubtleBrush}"
-              BorderThickness="1">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Grid.Column="0"
-                     Text="{Binding FeedbackMessage}"
-                     FontSize="12.5"
-                     Foreground="{DynamicResource TextPrimaryBrush}"
-                     VerticalAlignment="Center"
-                     TextWrapping="Wrap" />
-          <Button Grid.Column="1"
-                  Classes="icon-btn"
-                  Width="24"
-                  Height="24"
-                  Command="{Binding DismissFeedbackCommand}"
-                  ToolTip.Tip="Cerrar aviso">
-            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
-                      Width="11"
-                      Height="11" />
-          </Button>
-        </Grid>
-      </Border>
-
       <!-- Categories Table Card -->
       <Border Classes="card" ClipToBounds="True">
         <DockPanel LastChildFill="True">

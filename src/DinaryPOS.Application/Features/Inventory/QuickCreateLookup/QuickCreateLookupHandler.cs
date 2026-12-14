@@ -7,14 +7,20 @@ namespace DinaryPOS.Application.Features.Inventory.QuickCreateLookup;
 
 public sealed class QuickCreateLookupHandler
 {
-    private readonly IInventoryRepository _repository;
+    private readonly ICategoryRepository _categoryRepository;
+    private readonly ISupplierRepository _supplierRepository;
+    private readonly ISalesGroupRepository _salesGroupRepository;
     private readonly TimeProvider _timeProvider;
 
     public QuickCreateLookupHandler(
-        IInventoryRepository repository,
+        ICategoryRepository categoryRepository,
+        ISupplierRepository supplierRepository,
+        ISalesGroupRepository salesGroupRepository,
         TimeProvider timeProvider)
     {
-        _repository = repository;
+        _categoryRepository = categoryRepository;
+        _supplierRepository = supplierRepository;
+        _salesGroupRepository = salesGroupRepository;
         _timeProvider = timeProvider;
     }
 
@@ -23,7 +29,7 @@ public sealed class QuickCreateLookupHandler
         CancellationToken cancellationToken = default)
     {
         var cleanName = name?.Trim() ?? string.Empty;
-        if (await _repository.CategoryNameExistsAsync(cleanName, cancellationToken))
+        if (await _categoryRepository.NameExistsAsync(cleanName, null, cancellationToken))
         {
             return Result.Failure<LookupItemDto>(
                 DomainError.Conflict("Category.Duplicate", $"La categoría '{cleanName}' ya existe."));
@@ -35,7 +41,7 @@ public sealed class QuickCreateLookupHandler
             return Result.Failure<LookupItemDto>(created.Error);
         }
 
-        await _repository.AddCategoryAsync(created.Value, cancellationToken);
+        await _categoryRepository.AddAsync(created.Value, cancellationToken);
         return Result.Success(new LookupItemDto(created.Value.Id, created.Value.Name));
     }
 
@@ -44,7 +50,7 @@ public sealed class QuickCreateLookupHandler
         CancellationToken cancellationToken = default)
     {
         var cleanName = name?.Trim() ?? string.Empty;
-        if (await _repository.SupplierNameExistsAsync(cleanName, cancellationToken))
+        if (await _supplierRepository.NameExistsAsync(cleanName, null, cancellationToken))
         {
             return Result.Failure<LookupItemDto>(
                 DomainError.Conflict("Supplier.Duplicate", $"El proveedor '{cleanName}' ya existe."));
@@ -56,7 +62,7 @@ public sealed class QuickCreateLookupHandler
             return Result.Failure<LookupItemDto>(created.Error);
         }
 
-        await _repository.AddSupplierAsync(created.Value, cancellationToken);
+        await _supplierRepository.AddAsync(created.Value, cancellationToken);
         return Result.Success(new LookupItemDto(created.Value.Id, created.Value.Name));
     }
 
@@ -66,20 +72,20 @@ public sealed class QuickCreateLookupHandler
         CancellationToken cancellationToken = default)
     {
         var cleanName = name?.Trim() ?? string.Empty;
-        if (await _repository.SalesGroupNameExistsAsync(cleanName, cancellationToken))
+        if (await _salesGroupRepository.NameExistsAsync(cleanName, null, cancellationToken))
         {
             return Result.Failure<SalesGroupLookupDto>(
                 DomainError.Conflict("SalesGroup.Duplicate", $"El grupo de venta '{cleanName}' ya existe."));
         }
 
-        var order = await _repository.GetNextSalesGroupDisplayOrderAsync(cancellationToken);
+        var order = await _salesGroupRepository.GetNextDisplayOrderAsync(cancellationToken);
         var created = SalesGroup.Create(cleanName, colorHex, order, isSystem: false, _timeProvider.GetUtcNow());
         if (created.IsFailure)
         {
             return Result.Failure<SalesGroupLookupDto>(created.Error);
         }
 
-        await _repository.AddSalesGroupAsync(created.Value, cancellationToken);
+        await _salesGroupRepository.AddAsync(created.Value, cancellationToken);
         return Result.Success(new SalesGroupLookupDto(
             created.Value.Id,
             created.Value.Name,

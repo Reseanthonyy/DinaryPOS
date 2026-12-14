@@ -81,10 +81,6 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     private bool _isEditorOpen;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasBannerMessage))]
-    private string? _bannerMessage;
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSelectAllMatching))]
     [NotifyPropertyChangedFor(nameof(SelectAllMatchingPromptText))]
     private int _totalCount;
@@ -227,8 +223,6 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     public bool IsEmpty => !IsLoading && Products.Count == 0;
 
     public bool HasProducts => Products.Count > 0;
-
-    public bool HasBannerMessage => !string.IsNullOrWhiteSpace(BannerMessage);
 
     public bool HasBulkModalError => !string.IsNullOrWhiteSpace(BulkModalError);
 
@@ -613,14 +607,10 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     [RelayCommand]
     private async Task NewProductAsync()
     {
-        BannerMessage = null;
         await LoadLookupsAsync();
         Editor.LoadForCreate(_latestLookups);
         IsEditorOpen = true;
     }
-
-    [RelayCommand]
-    private void DismissBanner() => BannerMessage = null;
 
     [RelayCommand]
     private async Task ConfirmDeleteProductAsync()
@@ -636,7 +626,6 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         _deleteConfirmProductId = null;
         DeleteConfirmProductName = string.Empty;
 
-        BannerMessage = null;
         var result = await _setProductActive.HandleAsync(productId, false);
         if (result.IsFailure)
         {
@@ -885,7 +874,6 @@ public sealed partial class InventoryViewModel : PageViewModelBase
 
     private async Task OpenEditProductAsync(Guid productId)
     {
-        BannerMessage = null;
         await LoadLookupsAsync();
         var detail = await _getProductById.HandleAsync(productId);
         if (detail is null)

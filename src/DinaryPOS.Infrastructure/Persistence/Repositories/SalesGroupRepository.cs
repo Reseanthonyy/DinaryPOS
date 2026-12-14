@@ -14,33 +14,34 @@ internal sealed class SalesGroupRepository : ISalesGroupRepository
         _dbContextFactory = dbContextFactory;
     }
 
-    public async Task<IReadOnlyList<SalesGroupListItemDto>> GetListAsync(
+    public Task<IReadOnlyList<SalesGroupListItemDto>> GetListAsync(
         SalesGroupFilter filter,
         CancellationToken cancellationToken = default)
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        var list = await db.SalesGroups
-            .AsNoTracking()
-            .OrderBy(g => g.DisplayOrder)
-            .ThenBy(g => g.Name)
-            .Select(g => new SalesGroupListItemDto(
-                g.Id,
-                g.Name,
-                g.ColorHex,
-                g.DisplayOrder,
-                g.IsSystem,
-                db.SalesGroupProducts.Count(l => l.SalesGroupId == g.Id && l.Product!.IsActive)))
-            .ToListAsync(cancellationToken);
-
-        if (!string.IsNullOrWhiteSpace(filter.SearchText))
+        => Task.Run<IReadOnlyList<SalesGroupListItemDto>>(async () =>
         {
-            var term = SearchTextHelper.Normalize(filter.SearchText);
-            list = list.Where(g => SearchTextHelper.Matches(g.Name, term)).ToList();
-        }
+            await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
-        return list;
-    }
+            var list = await db.SalesGroups
+                .AsNoTracking()
+                .OrderBy(g => g.DisplayOrder)
+                .ThenBy(g => EF.Functions.Collate(g.Name, "NOCASE"))
+                .Select(g => new SalesGroupListItemDto(
+                    g.Id,
+                    g.Name,
+                    g.ColorHex,
+                    g.DisplayOrder,
+                    g.IsSystem,
+                    db.SalesGroupProducts.Count(l => l.SalesGroupId == g.Id && l.Product!.IsActive)))
+                .ToListAsync(cancellationToken);
+
+            if (!string.IsNullOrWhiteSpace(filter.SearchText))
+            {
+                var term = SearchTextHelper.Normalize(filter.SearchText);
+                list = list.Where(g => SearchTextHelper.Matches(g.Name, term)).ToList();
+            }
+
+            return list;
+        }, cancellationToken);
 
     public async Task<SalesGroup?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
@@ -66,6 +67,17 @@ internal sealed class SalesGroupRepository : ISalesGroupRepository
         var names = await query.Select(g => g.Name).ToListAsync(cancellationToken);
         return names.Any(n => SearchTextHelper.Normalize(n) == normalized);
     }
+
+    public Task<int> GetNextDisplayOrderAsync(CancellationToken cancellationToken = default)
+        => Task.Run(async () =>
+        {
+            await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+            var max = await db.SalesGroups
+                .AsNoTracking()
+                .Select(g => (int?)g.DisplayOrder)
+                .MaxAsync(cancellationToken);
+            return (max ?? -1) + 1;
+        }, cancellationToken);
 
     public async Task AddAsync(SalesGroup salesGroup, CancellationToken cancellationToken = default)
     {

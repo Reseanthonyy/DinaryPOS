@@ -80,7 +80,7 @@ public sealed class GetProductsHandler
         ProductFilter filter,
         CancellationToken cancellationToken = default)
     {
-        var products = await _repository.GetProductsAsync(filter, cancellationToken);
+        var products = await _repository.GetProductsAsync(filter, includeSalesGroups: true, cancellationToken);
         return products.Select(MapToDto).ToList();
     }
 

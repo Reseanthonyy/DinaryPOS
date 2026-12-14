@@ -1,6 +1,7 @@
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Abstractions.Storage;
 using DinaryPOS.Application.Common.Pagination;
+using DinaryPOS.Application.Features.Categories.GetCategories;
 using DinaryPOS.Application.Features.Inventory.BulkUpdateProducts;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
@@ -400,11 +401,17 @@ internal sealed class FakeInventoryRepository : IInventoryRepository
 
     public bool ThrowOnUpdate { get; set; }
 
-    public Task<IReadOnlyList<Product>> GetProductsAsync(ProductFilter filter, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<Product>> GetProductsAsync(
+        ProductFilter filter,
+        bool includeSalesGroups = true,
+        CancellationToken cancellationToken = default)
     {
         var query = FilterProducts(filter);
         return Task.FromResult<IReadOnlyList<Product>>(SortProducts(query, filter.SortBy, filter.SortDirection).ToList());
     }
+
+    public Task<int> CountProductsAsync(ProductFilter filter, CancellationToken cancellationToken = default)
+        => Task.FromResult(FilterProducts(filter).Count());
 
     public Task<(PagedResult<Product> Page, int LowStockCount)> GetProductsPageAsync(
         ProductFilter filter,
@@ -480,7 +487,10 @@ internal sealed class FakeInventoryRepository : IInventoryRepository
         => Task.FromResult(Products.FirstOrDefault(p => p.Id == id));
 
     public Task<bool> ActiveBarcodeExistsAsync(string barcode, Guid? excludeProductId = null, CancellationToken cancellationToken = default)
-        => Task.FromResult(Products.Any(p => p.IsActive && p.Barcode == barcode && p.Id != excludeProductId));
+        => Task.FromResult(Products.Any(p =>
+            p.IsActive &&
+            string.Equals(p.Barcode, barcode, StringComparison.OrdinalIgnoreCase) &&
+            p.Id != excludeProductId));
 
     public Task AddProductAsync(Product product, CancellationToken cancellationToken = default)
     {
@@ -503,27 +513,6 @@ internal sealed class FakeInventoryRepository : IInventoryRepository
 
     public Task<Guid> GetDefaultUnitIdAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(DefaultUnitId);
-
-    public Task<bool> CategoryNameExistsAsync(string name, CancellationToken cancellationToken = default)
-        => Task.FromResult(false);
-
-    public Task AddCategoryAsync(Category category, CancellationToken cancellationToken = default)
-        => Task.CompletedTask;
-
-    public Task<bool> SupplierNameExistsAsync(string name, CancellationToken cancellationToken = default)
-        => Task.FromResult(false);
-
-    public Task AddSupplierAsync(Supplier supplier, CancellationToken cancellationToken = default)
-        => Task.CompletedTask;
-
-    public Task<bool> SalesGroupNameExistsAsync(string name, CancellationToken cancellationToken = default)
-        => Task.FromResult(false);
-
-    public Task<int> GetNextSalesGroupDisplayOrderAsync(CancellationToken cancellationToken = default)
-        => Task.FromResult(1);
-
-    public Task AddSalesGroupAsync(SalesGroup salesGroup, CancellationToken cancellationToken = default)
-        => Task.CompletedTask;
 
     public Task<Result<BulkUpdateProductsResult>> BulkUpdateProductsAsync(
         BulkUpdateProductsRequest request,
@@ -598,6 +587,9 @@ internal sealed class FakeSalesGroupRepository : ISalesGroupRepository
     public Task<bool> NameExistsAsync(string name, Guid? excludeSalesGroupId = null, CancellationToken cancellationToken = default)
         => Task.FromResult(Groups.Any(g => string.Equals(g.Name, name.Trim(), StringComparison.OrdinalIgnoreCase) && g.Id != excludeSalesGroupId));
 
+    public Task<int> GetNextDisplayOrderAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult(Groups.Count == 0 ? 0 : Groups.Max(g => g.DisplayOrder) + 1);
+
     public Task AddAsync(SalesGroup salesGroup, CancellationToken cancellationToken = default)
     {
         Groups.Add(salesGroup);
@@ -636,6 +628,38 @@ internal sealed class FakeSupplierRepository : ISupplierRepository
 
     public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
         => Task.CompletedTask;
+}
+
+internal sealed class FakeCategoryRepository : ICategoryRepository
+{
+    public List<Category> Categories { get; } = [];
+
+    public Task<IReadOnlyList<CategoryListItemDto>> GetListAsync(CategoryFilter filter, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<CategoryListItemDto>>(
+            Categories.Select(c => new CategoryListItemDto(c.Id, c.Name, c.Description, 0)).ToList());
+
+    public Task<Category?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+        => Task.FromResult(Categories.FirstOrDefault(c => c.Id == id));
+
+    public Task<bool> NameExistsAsync(string name, Guid? excludeCategoryId = null, CancellationToken cancellationToken = default)
+        => Task.FromResult(Categories.Any(c =>
+            string.Equals(c.Name, name.Trim(), StringComparison.OrdinalIgnoreCase) &&
+            c.Id != excludeCategoryId));
+
+    public Task AddAsync(Category category, CancellationToken cancellationToken = default)
+    {
+        Categories.Add(category);
+        return Task.CompletedTask;
+    }
+
+    public Task UpdateAsync(Category category, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        Categories.RemoveAll(c => c.Id == id);
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class FakePurchaseRepository : IPurchaseRepository
