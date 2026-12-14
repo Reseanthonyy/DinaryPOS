@@ -1,12 +1,18 @@
 using DinaryPOS.Application;
 using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Common.Pagination;
+using DinaryPOS.Application.Features.Expenses.ConfirmRecurringPayment;
 using DinaryPOS.Application.Features.Expenses.DeleteExpense;
 using DinaryPOS.Application.Features.Expenses.DeleteExpenseCategory;
+using DinaryPOS.Application.Features.Expenses.DeleteRecurringExpense;
 using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
 using DinaryPOS.Application.Features.Expenses.GetExpenses;
-using DinaryPOS.Application.Features.Expenses.Recurring;
+using DinaryPOS.Application.Features.Expenses.ProcessDueRecurringExpenses;
 using DinaryPOS.Application.Features.Expenses.SaveExpense;
 using DinaryPOS.Application.Features.Expenses.SaveExpenseCategory;
+using DinaryPOS.Application.Features.Expenses.SaveRecurringExpense;
+using DinaryPOS.Application.Features.Expenses.SkipRecurringPeriod;
+using DinaryPOS.Application.Features.Expenses.ToggleRecurringExpense;
 using DinaryPOS.Domain.Expenses;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -305,5 +311,49 @@ public sealed class ExpensesIntegrationTests : IAsyncLifetime
             ToDate: new DateOnly(2026, 12, 1)));
         Assert.Empty(inverted.Rows);
         Assert.Equal(0m, inverted.TotalAmount);
+    }
+
+    [Fact]
+    public async Task GetExpenses_PaginationLeftJoinAndSearchPagination_ShouldPreserveFullDatasetTotalAmount()
+    {
+        var saveCategory = _services.GetRequiredService<SaveExpenseCategoryHandler>();
+        var saveExpense = _services.GetRequiredService<SaveExpenseHandler>();
+        var getExpenses = _services.GetRequiredService<GetExpensesHandler>();
+
+        var catRes = await saveCategory.HandleAsync(new SaveExpenseCategoryRequest(null, "Logística"));
+        Assert.True(catRes.IsSuccess);
+
+        // Create 5 expenses: 3 with category "Logística" ($100, $200, $300), 2 without category ($50, $75) -> Total = $725
+        await saveExpense.HandleAsync(new SaveExpenseRequest(null, "Flete 1", catRes.Value, 100m, new DateOnly(2026, 12, 1), ExpenseFrequency.OneTime, "Envío"));
+        await saveExpense.HandleAsync(new SaveExpenseRequest(null, "Flete 2", catRes.Value, 200m, new DateOnly(2026, 12, 2), ExpenseFrequency.OneTime, "Envío"));
+        await saveExpense.HandleAsync(new SaveExpenseRequest(null, "Papel", null, 50m, new DateOnly(2026, 12, 3), ExpenseFrequency.OneTime, null));
+        await saveExpense.HandleAsync(new SaveExpenseRequest(null, "Flete 3", catRes.Value, 300m, new DateOnly(2026, 12, 4), ExpenseFrequency.OneTime, "Envío"));
+        await saveExpense.HandleAsync(new SaveExpenseRequest(null, "Cinta", null, 75m, new DateOnly(2026, 12, 5), ExpenseFrequency.OneTime, null));
+
+        var page1 = await getExpenses.HandleAsync(new ExpensesFilter(), new PageRequest(1, 2));
+        Assert.Equal(5, page1.Count);
+        Assert.Equal(725.00m, page1.TotalAmount);
+        Assert.Equal(1, page1.PageNumber);
+        Assert.Equal(2, page1.Rows.Count);
+        Assert.Equal(["Cinta", "Flete 3"], page1.Rows.Select(r => r.Concept).ToArray());
+        Assert.Equal("Sin categoría", page1.Rows[0].CategoryName);
+        Assert.Equal("Logística", page1.Rows[1].CategoryName);
+
+        var page3 = await getExpenses.HandleAsync(new ExpensesFilter(), new PageRequest(3, 2));
+        Assert.Equal(5, page3.Count);
+        Assert.Equal(725.00m, page3.TotalAmount);
+        Assert.Equal(3, page3.PageNumber);
+        Assert.Equal("Flete 1", Assert.Single(page3.Rows).Concept);
+
+        // Accent-insensitive search by category "logistica" across pages -> 3 matches, total = $600
+        var searchPage1 = await getExpenses.HandleAsync(new ExpensesFilter(SearchText: "logistica"), new PageRequest(1, 2));
+        Assert.Equal(3, searchPage1.Count);
+        Assert.Equal(600.00m, searchPage1.TotalAmount);
+        Assert.Equal(["Flete 3", "Flete 2"], searchPage1.Rows.Select(r => r.Concept).ToArray());
+
+        var searchPage2 = await getExpenses.HandleAsync(new ExpensesFilter(SearchText: "logistica"), new PageRequest(2, 2));
+        Assert.Equal(3, searchPage2.Count);
+        Assert.Equal(600.00m, searchPage2.TotalAmount);
+        Assert.Equal("Flete 1", Assert.Single(searchPage2.Rows).Concept);
     }
 }

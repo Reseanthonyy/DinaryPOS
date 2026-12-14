@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using DinaryPOS.Application.Common.Pagination;
 using DinaryPOS.Application.Features.Inventory;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountCatalog;
-using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
+using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountDetail;
 using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
 using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
 using DinaryPOS.Desktop.Common;
@@ -32,7 +32,7 @@ public sealed partial class InventoryCountCreateViewModel : PageViewModelBase, I
 
     private readonly GetInventoryCountCatalogHandler _getCatalog;
     private readonly GetSuppliersHandler _getSuppliers;
-    private readonly GetInventoryCountsHandler _getInventoryCounts;
+    private readonly GetInventoryCountDetailHandler _getInventoryCountDetail;
     private readonly SaveInventoryCountHandler _saveInventoryCount;
     private readonly IToastService _toast;
 
@@ -119,13 +119,13 @@ public sealed partial class InventoryCountCreateViewModel : PageViewModelBase, I
     public InventoryCountCreateViewModel(
         GetInventoryCountCatalogHandler getCatalog,
         GetSuppliersHandler getSuppliers,
-        GetInventoryCountsHandler getInventoryCounts,
+        GetInventoryCountDetailHandler getInventoryCountDetail,
         SaveInventoryCountHandler saveInventoryCount,
         IToastService toast)
     {
         _getCatalog = getCatalog;
         _getSuppliers = getSuppliers;
-        _getInventoryCounts = getInventoryCounts;
+        _getInventoryCountDetail = getInventoryCountDetail;
         _saveInventoryCount = saveInventoryCount;
         _toast = toast;
         Pagination = new PaginationStateViewModel(() => _ = LoadPageFromPaginationAsync(), defaultPageSize: 25);
@@ -273,7 +273,7 @@ public sealed partial class InventoryCountCreateViewModel : PageViewModelBase, I
         {
             var suppliersTask = _getSuppliers.HandleAsync(new SupplierFilter());
             var draftTask = draftInventoryCountId.HasValue
-                ? _getInventoryCounts.GetDetailAsync(draftInventoryCountId.Value)
+                ? _getInventoryCountDetail.HandleAsync(draftInventoryCountId.Value)
                 : Task.FromResult<InventoryCountDetailDto?>(null);
 
             await Task.WhenAll(suppliersTask, draftTask);

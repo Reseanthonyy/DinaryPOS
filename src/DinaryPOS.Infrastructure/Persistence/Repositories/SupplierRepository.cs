@@ -14,39 +14,40 @@ internal sealed class SupplierRepository : ISupplierRepository
         _dbContextFactory = dbContextFactory;
     }
 
-    public async Task<IReadOnlyList<SupplierListItemDto>> GetListAsync(
+    public Task<IReadOnlyList<SupplierListItemDto>> GetListAsync(
         SupplierFilter filter,
         CancellationToken cancellationToken = default)
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        var list = await db.Suppliers
-            .AsNoTracking()
-            .OrderBy(s => s.Name)
-            .Select(s => new SupplierListItemDto(
-                s.Id,
-                s.Name,
-                s.ContactName,
-                s.Phone,
-                s.Email,
-                s.Notes,
-                db.Products.Count(p => p.SupplierId == s.Id && p.IsActive)))
-            .ToListAsync(cancellationToken);
-
-        if (!string.IsNullOrWhiteSpace(filter.SearchText))
+        => Task.Run<IReadOnlyList<SupplierListItemDto>>(async () =>
         {
-            var term = SearchTextHelper.Normalize(filter.SearchText);
-            list = list.Where(s =>
-                SearchTextHelper.Matches(s.Name, term) ||
-                SearchTextHelper.Matches(s.ContactName, term) ||
-                SearchTextHelper.Matches(s.Phone, term) ||
-                SearchTextHelper.Matches(s.Email, term) ||
-                SearchTextHelper.Matches(s.Notes, term))
-                .ToList();
-        }
+            await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
-        return list;
-    }
+            var list = await db.Suppliers
+                .AsNoTracking()
+                .OrderBy(s => EF.Functions.Collate(s.Name, "NOCASE"))
+                .Select(s => new SupplierListItemDto(
+                    s.Id,
+                    s.Name,
+                    s.ContactName,
+                    s.Phone,
+                    s.Email,
+                    s.Notes,
+                    db.Products.Count(p => p.SupplierId == s.Id && p.IsActive)))
+                .ToListAsync(cancellationToken);
+
+            if (!string.IsNullOrWhiteSpace(filter.SearchText))
+            {
+                var term = SearchTextHelper.Normalize(filter.SearchText);
+                list = list.Where(s =>
+                    SearchTextHelper.Matches(s.Name, term) ||
+                    SearchTextHelper.Matches(s.ContactName, term) ||
+                    SearchTextHelper.Matches(s.Phone, term) ||
+                    SearchTextHelper.Matches(s.Email, term) ||
+                    SearchTextHelper.Matches(s.Notes, term))
+                    .ToList();
+            }
+
+            return list;
+        }, cancellationToken);
 
     public async Task<Supplier?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {

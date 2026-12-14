@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DinaryPOS.Application.Features.InventoryCounts.CompleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.DeleteInventoryCountDraft;
+using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountDetail;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
 using DinaryPOS.Desktop.Common;
 using DinaryPOS.Desktop.Services;
@@ -13,6 +14,7 @@ namespace DinaryPOS.Desktop.Features.InventoryCounts;
 public sealed partial class InventoryCountDraftsViewModel : PageViewModelBase
 {
     private readonly GetInventoryCountsHandler _getInventoryCounts;
+    private readonly GetInventoryCountDetailHandler _getInventoryCountDetail;
     private readonly CompleteInventoryCountDraftHandler _completeDraft;
     private readonly DeleteInventoryCountDraftHandler _deleteDraft;
     private readonly IToastService _toast;
@@ -44,11 +46,13 @@ public sealed partial class InventoryCountDraftsViewModel : PageViewModelBase
 
     public InventoryCountDraftsViewModel(
         GetInventoryCountsHandler getInventoryCounts,
+        GetInventoryCountDetailHandler getInventoryCountDetail,
         CompleteInventoryCountDraftHandler completeDraft,
         DeleteInventoryCountDraftHandler deleteDraft,
         IToastService toast)
     {
         _getInventoryCounts = getInventoryCounts;
+        _getInventoryCountDetail = getInventoryCountDetail;
         _completeDraft = completeDraft;
         _deleteDraft = deleteDraft;
         _toast = toast;
@@ -139,7 +143,7 @@ public sealed partial class InventoryCountDraftsViewModel : PageViewModelBase
 
     private async Task OpenDetailAsync(Guid inventoryCountId)
     {
-        var detail = await _getInventoryCounts.GetDetailAsync(inventoryCountId);
+        var detail = await _getInventoryCountDetail.HandleAsync(inventoryCountId);
         if (detail is not null)
         {
             SelectedDetail = new InventoryCountDetailModalViewModel(detail);

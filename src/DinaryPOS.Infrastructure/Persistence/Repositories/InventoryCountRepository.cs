@@ -3,6 +3,7 @@ using System.Linq.Expressions;
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Common.Pagination;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountCatalog;
+using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountDetail;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
 using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
 using DinaryPOS.Domain.Common;
@@ -230,18 +231,139 @@ internal sealed class InventoryCountRepository : IInventoryCountRepository
         SearchTextHelper.Matches(c.CategoryName, term) ||
         SearchTextHelper.Matches(c.SupplierName, term);
 
+    private sealed record InventoryCountListSearchCandidate(
+        Guid Id,
+        long Folio,
+        string? UserName,
+        string? Notes);
+
     public async Task<IReadOnlyList<InventoryCountSummaryDto>> GetInventoryCountsAsync(
         InventoryCountStatus status,
         string? searchText = null,
         CancellationToken cancellationToken = default)
     {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var page = await GetInventoryCountsPageAsync(status, new PageRequest(1, null), searchText, cancellationToken);
+        return page.Items;
+    }
 
-        var raw = await db.InventoryCounts
-            .AsNoTracking()
-            .Where(c => c.Status == status)
-            .OrderByDescending(c => c.CompletedAtUtc ?? c.UpdatedAtUtc)
-            .ThenByDescending(c => c.Folio)
+    public async Task<PagedResult<InventoryCountSummaryDto>> GetInventoryCountsPageAsync(
+        InventoryCountStatus status,
+        PageRequest pageRequest,
+        string? searchText = null,
+        CancellationToken cancellationToken = default)
+    {
+        return await Task.Run(async () =>
+        {
+            await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+            var baseQuery = db.InventoryCounts
+                .AsNoTracking()
+                .Where(c => c.Status == status);
+
+            var pageSize = pageRequest.NormalizedPageSize;
+            var requestedPage = pageRequest.NormalizedPageNumber;
+
+            if (!string.IsNullOrWhiteSpace(searchText))
+            {
+                var term = SearchTextHelper.Normalize(searchText);
+
+                var candidates = await baseQuery
+                    .OrderByDescending(c => c.CompletedAtUtc ?? c.UpdatedAtUtc)
+                    .ThenByDescending(c => c.Folio)
+                    .ThenByDescending(c => c.Id)
+                    .Select(c => new InventoryCountListSearchCandidate(
+                        c.Id,
+                        c.Folio,
+                        c.UserNameSnapshot,
+                        c.Notes))
+                    .ToListAsync(cancellationToken);
+
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var matched = candidates
+                    .Where(c => MatchesListCandidate(c, term))
+                    .ToList();
+
+                var totalMatched = matched.Count;
+                var totalMatchedPages = pageSize is > 0
+                    ? Math.Max(1, (int)Math.Ceiling(totalMatched / (double)pageSize.Value))
+                    : 1;
+                var clampedMatchedPage = Math.Clamp(requestedPage, 1, totalMatchedPages);
+
+                IEnumerable<InventoryCountListSearchCandidate> pagedCandidates = matched;
+                if (pageSize is > 0)
+                {
+                    pagedCandidates = matched
+                        .Skip((clampedMatchedPage - 1) * pageSize.Value)
+                        .Take(pageSize.Value);
+                }
+
+                var pageIds = pagedCandidates.Select(c => c.Id).ToList();
+                if (pageIds.Count == 0)
+                {
+                    return new PagedResult<InventoryCountSummaryDto>([], totalMatched, clampedMatchedPage, pageSize);
+                }
+
+                var hydratedMap = new Dictionary<Guid, InventoryCountSummaryDto>(pageIds.Count);
+                for (var offset = 0; offset < pageIds.Count; offset += SqlChunkSize)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var chunkIds = pageIds.GetRange(offset, Math.Min(SqlChunkSize, pageIds.Count - offset));
+                    var chunkDtos = await ProjectInventoryCountSummariesAsync(
+                        db.InventoryCounts.AsNoTracking().Where(c => chunkIds.Contains(c.Id)),
+                        cancellationToken);
+
+                    foreach (var dto in chunkDtos)
+                    {
+                        hydratedMap[dto.Id] = dto;
+                    }
+                }
+
+                var orderedItems = new List<InventoryCountSummaryDto>(pageIds.Count);
+                foreach (var id in pageIds)
+                {
+                    if (hydratedMap.TryGetValue(id, out var dto))
+                    {
+                        orderedItems.Add(dto);
+                    }
+                }
+
+                return new PagedResult<InventoryCountSummaryDto>(orderedItems, totalMatched, clampedMatchedPage, pageSize);
+            }
+
+            var totalCount = await baseQuery.CountAsync(cancellationToken);
+            var totalPages = pageSize is > 0
+                ? Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize.Value))
+                : 1;
+            var clampedPage = Math.Clamp(requestedPage, 1, totalPages);
+
+            if (totalCount == 0)
+            {
+                return new PagedResult<InventoryCountSummaryDto>([], 0, clampedPage, pageSize);
+            }
+
+            IQueryable<InventoryCount> sortedQuery = baseQuery
+                .OrderByDescending(c => c.CompletedAtUtc ?? c.UpdatedAtUtc)
+                .ThenByDescending(c => c.Folio)
+                .ThenByDescending(c => c.Id);
+
+            if (pageSize is > 0)
+            {
+                sortedQuery = sortedQuery
+                    .Skip((clampedPage - 1) * pageSize.Value)
+                    .Take(pageSize.Value);
+            }
+
+            var items = await ProjectInventoryCountSummariesAsync(sortedQuery, cancellationToken);
+            return new PagedResult<InventoryCountSummaryDto>(items, totalCount, clampedPage, pageSize);
+        }, cancellationToken);
+    }
+
+    private static async Task<List<InventoryCountSummaryDto>> ProjectInventoryCountSummariesAsync(
+        IQueryable<InventoryCount> query,
+        CancellationToken cancellationToken)
+    {
+        var raw = await query
             .Select(c => new
             {
                 c.Id,
@@ -256,11 +378,12 @@ internal sealed class InventoryCountRepository : IInventoryCountRepository
                 c.NetUnitDifference,
                 c.TotalCostDifference,
                 c.UserNameSnapshot,
-                Items = c.Items.Select(i => i.Difference).ToList(),
+                ItemsCount = c.Items.Count(),
+                AdjustedItemsCount = c.Items.Count(i => i.Difference != 0m),
             })
             .ToListAsync(cancellationToken);
 
-        var summaries = raw.Select(c => new InventoryCountSummaryDto(
+        return raw.Select(c => new InventoryCountSummaryDto(
             Id: c.Id,
             Folio: c.Folio,
             FolioDisplay: $"#I{c.Folio:D5}",
@@ -269,27 +392,23 @@ internal sealed class InventoryCountRepository : IInventoryCountRepository
             UpdatedAtUtc: c.UpdatedAtUtc,
             CompletedAtUtc: c.CompletedAtUtc,
             Notes: c.Notes,
-            ItemsCount: c.Items.Count,
-            AdjustedItemsCount: c.Items.Count(d => d != 0m),
+            ItemsCount: c.ItemsCount,
+            AdjustedItemsCount: c.AdjustedItemsCount,
             TotalOverageUnits: c.TotalOverageUnits,
             TotalShortageUnits: c.TotalShortageUnits,
             NetUnitDifference: c.NetUnitDifference,
             TotalCostDifference: c.TotalCostDifference,
             UserName: c.UserNameSnapshot))
             .ToList();
+    }
 
-        if (!string.IsNullOrWhiteSpace(searchText))
-        {
-            var term = SearchTextHelper.Normalize(searchText);
-            summaries = summaries.Where(s =>
-                SearchTextHelper.Matches(s.FolioDisplay, term) ||
-                SearchTextHelper.Matches(s.Folio.ToString(CultureInfo.InvariantCulture), term) ||
-                SearchTextHelper.Matches(s.UserName, term) ||
-                SearchTextHelper.Matches(s.Notes, term))
-                .ToList();
-        }
-
-        return summaries;
+    private static bool MatchesListCandidate(InventoryCountListSearchCandidate c, string term)
+    {
+        var folioDisplay = $"#I{c.Folio:D5}";
+        return SearchTextHelper.Matches(folioDisplay, term) ||
+               SearchTextHelper.Matches(c.Folio.ToString(CultureInfo.InvariantCulture), term) ||
+               SearchTextHelper.Matches(c.UserName, term) ||
+               SearchTextHelper.Matches(c.Notes, term);
     }
 
     public async Task<InventoryCountDetailDto?> GetInventoryCountDetailAsync(

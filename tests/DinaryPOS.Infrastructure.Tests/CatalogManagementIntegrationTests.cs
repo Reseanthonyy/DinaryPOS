@@ -190,4 +190,20 @@ public sealed class CatalogManagementIntegrationTests : IAsyncLifetime
         Assert.NotNull(productAfterDelete);
         Assert.Null(productAfterDelete.SupplierId);
     }
+
+    [Fact]
+    public async Task GetSuppliers_ShouldOrderCaseInsensitively()
+    {
+        var saveSupplier = _services.GetRequiredService<SaveSupplierHandler>();
+        var getSuppliers = _services.GetRequiredService<GetSuppliersHandler>();
+
+        Assert.True((await saveSupplier.CreateAsync(new SaveSupplierRequest("Zeta Distribución", null, null, null, null))).IsSuccess);
+        Assert.True((await saveSupplier.CreateAsync(new SaveSupplierRequest("abarrotes Central", null, null, null, null))).IsSuccess);
+        Assert.True((await saveSupplier.CreateAsync(new SaveSupplierRequest("Bodega Norte", null, null, null, null))).IsSuccess);
+
+        var suppliers = await getSuppliers.HandleAsync(new SupplierFilter());
+        Assert.Equal(
+            ["abarrotes Central", "Bodega Norte", "Zeta Distribución"],
+            suppliers.Select(s => s.Name).ToArray());
+    }
 }

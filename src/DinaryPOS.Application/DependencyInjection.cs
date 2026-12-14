@@ -3,13 +3,19 @@ using DinaryPOS.Application.Features.Categories.DeleteCategory;
 using DinaryPOS.Application.Features.Categories.GetCategories;
 using DinaryPOS.Application.Features.Categories.SaveCategory;
 using DinaryPOS.Application.Features.Dashboard.GetDashboardSummary;
+using DinaryPOS.Application.Features.Expenses.ConfirmRecurringPayment;
 using DinaryPOS.Application.Features.Expenses.DeleteExpense;
 using DinaryPOS.Application.Features.Expenses.DeleteExpenseCategory;
+using DinaryPOS.Application.Features.Expenses.DeleteRecurringExpense;
 using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
 using DinaryPOS.Application.Features.Expenses.GetExpenses;
-using DinaryPOS.Application.Features.Expenses.Recurring;
+using DinaryPOS.Application.Features.Expenses.GetRecurringExpenses;
+using DinaryPOS.Application.Features.Expenses.ProcessDueRecurringExpenses;
 using DinaryPOS.Application.Features.Expenses.SaveExpense;
 using DinaryPOS.Application.Features.Expenses.SaveExpenseCategory;
+using DinaryPOS.Application.Features.Expenses.SaveRecurringExpense;
+using DinaryPOS.Application.Features.Expenses.SkipRecurringPeriod;
+using DinaryPOS.Application.Features.Expenses.ToggleRecurringExpense;
 using DinaryPOS.Application.Features.Inventory.BulkUpdateProducts;
 using DinaryPOS.Application.Features.Inventory.ExportProducts;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
@@ -22,15 +28,20 @@ using DinaryPOS.Application.Features.Inventory.SetProductActive;
 using DinaryPOS.Application.Features.InventoryCounts.CompleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.DeleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountCatalog;
+using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountDetail;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
 using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
 using DinaryPOS.Application.Features.Purchases.DeletePurchaseDraft;
 using DinaryPOS.Application.Features.Purchases.GetPurchaseCatalog;
+using DinaryPOS.Application.Features.Purchases.GetPurchaseDetail;
 using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
 using DinaryPOS.Application.Features.Reports.CancelSale;
+using DinaryPOS.Application.Features.Reports.GetMonthlyExpenseDetails;
 using DinaryPOS.Application.Features.Reports.GetMonthlyProfit;
+using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
+using DinaryPOS.Application.Features.Reports.ReturnSaleItem;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
 using DinaryPOS.Application.Features.Sales.PosCustomers;
@@ -73,6 +84,7 @@ public static class DependencyInjection
         // Inventory Counts (Stocktake)
         services.AddTransient<GetInventoryCountCatalogHandler>();
         services.AddTransient<GetInventoryCountsHandler>();
+        services.AddTransient<GetInventoryCountDetailHandler>();
         services.AddTransient<SaveInventoryCountHandler>();
         services.AddTransient<CompleteInventoryCountDraftHandler>();
         services.AddTransient<DeleteInventoryCountDraftHandler>();
@@ -99,12 +111,16 @@ public static class DependencyInjection
 
         // Reports
         services.AddTransient<GetSalesReportHandler>();
+        services.AddTransient<GetSaleDetailHandler>();
         services.AddTransient<GetMonthlyProfitHandler>();
+        services.AddTransient<GetMonthlyExpenseDetailsHandler>();
         services.AddTransient<CancelSaleHandler>();
+        services.AddTransient<ReturnSaleItemHandler>();
 
         // Purchases
         services.AddTransient<GetPurchaseCatalogHandler>();
         services.AddTransient<GetPurchasesHandler>();
+        services.AddTransient<GetPurchaseDetailHandler>();
         services.AddTransient<SavePurchaseHandler>();
         services.AddTransient<DeletePurchaseDraftHandler>();
 

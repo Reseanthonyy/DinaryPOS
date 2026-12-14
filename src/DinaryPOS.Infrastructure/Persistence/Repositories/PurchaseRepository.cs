@@ -3,6 +3,7 @@ using System.Linq.Expressions;
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Common.Pagination;
 using DinaryPOS.Application.Features.Purchases.GetPurchaseCatalog;
+using DinaryPOS.Application.Features.Purchases.GetPurchaseDetail;
 using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
 using DinaryPOS.Domain.Common;
@@ -228,18 +229,141 @@ internal sealed class PurchaseRepository : IPurchaseRepository
         SearchTextHelper.Matches(c.CategoryName, term) ||
         SearchTextHelper.Matches(c.SupplierName, term);
 
+    private sealed record PurchaseListSearchCandidate(
+        Guid Id,
+        long Folio,
+        string? SupplierName,
+        string? UserName,
+        string? Notes);
+
     public async Task<IReadOnlyList<PurchaseSummaryDto>> GetPurchasesAsync(
         PurchaseStatus status,
         string? searchText = null,
         CancellationToken cancellationToken = default)
     {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var page = await GetPurchasesPageAsync(status, new PageRequest(1, null), searchText, cancellationToken);
+        return page.Items;
+    }
 
-        var raw = await db.Purchases
-            .AsNoTracking()
-            .Where(p => p.Status == status)
-            .OrderByDescending(p => p.CompletedAtUtc ?? p.UpdatedAtUtc)
-            .ThenByDescending(p => p.Folio)
+    public async Task<PagedResult<PurchaseSummaryDto>> GetPurchasesPageAsync(
+        PurchaseStatus status,
+        PageRequest pageRequest,
+        string? searchText = null,
+        CancellationToken cancellationToken = default)
+    {
+        return await Task.Run(async () =>
+        {
+            await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+            var baseQuery = db.Purchases
+                .AsNoTracking()
+                .Where(p => p.Status == status);
+
+            var pageSize = pageRequest.NormalizedPageSize;
+            var requestedPage = pageRequest.NormalizedPageNumber;
+
+            if (!string.IsNullOrWhiteSpace(searchText))
+            {
+                var term = SearchTextHelper.Normalize(searchText);
+
+                var candidates = await baseQuery
+                    .OrderByDescending(p => p.CompletedAtUtc ?? p.UpdatedAtUtc)
+                    .ThenByDescending(p => p.Folio)
+                    .ThenByDescending(p => p.Id)
+                    .Select(p => new PurchaseListSearchCandidate(
+                        p.Id,
+                        p.Folio,
+                        p.SupplierNameSnapshot,
+                        p.UserNameSnapshot,
+                        p.Notes))
+                    .ToListAsync(cancellationToken);
+
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var matched = candidates
+                    .Where(c => MatchesListCandidate(c, term))
+                    .ToList();
+
+                var totalMatched = matched.Count;
+                var totalMatchedPages = pageSize is > 0
+                    ? Math.Max(1, (int)Math.Ceiling(totalMatched / (double)pageSize.Value))
+                    : 1;
+                var clampedMatchedPage = Math.Clamp(requestedPage, 1, totalMatchedPages);
+
+                IEnumerable<PurchaseListSearchCandidate> pagedCandidates = matched;
+                if (pageSize is > 0)
+                {
+                    pagedCandidates = matched
+                        .Skip((clampedMatchedPage - 1) * pageSize.Value)
+                        .Take(pageSize.Value);
+                }
+
+                var pageIds = pagedCandidates.Select(c => c.Id).ToList();
+                if (pageIds.Count == 0)
+                {
+                    return new PagedResult<PurchaseSummaryDto>([], totalMatched, clampedMatchedPage, pageSize);
+                }
+
+                var hydratedMap = new Dictionary<Guid, PurchaseSummaryDto>(pageIds.Count);
+                for (var offset = 0; offset < pageIds.Count; offset += SqlChunkSize)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var chunkIds = pageIds.GetRange(offset, Math.Min(SqlChunkSize, pageIds.Count - offset));
+                    var chunkDtos = await ProjectPurchaseSummariesAsync(
+                        db.Purchases.AsNoTracking().Where(p => chunkIds.Contains(p.Id)),
+                        cancellationToken);
+
+                    foreach (var dto in chunkDtos)
+                    {
+                        hydratedMap[dto.Id] = dto;
+                    }
+                }
+
+                var orderedItems = new List<PurchaseSummaryDto>(pageIds.Count);
+                foreach (var id in pageIds)
+                {
+                    if (hydratedMap.TryGetValue(id, out var dto))
+                    {
+                        orderedItems.Add(dto);
+                    }
+                }
+
+                return new PagedResult<PurchaseSummaryDto>(orderedItems, totalMatched, clampedMatchedPage, pageSize);
+            }
+
+            var totalCount = await baseQuery.CountAsync(cancellationToken);
+            var totalPages = pageSize is > 0
+                ? Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize.Value))
+                : 1;
+            var clampedPage = Math.Clamp(requestedPage, 1, totalPages);
+
+            if (totalCount == 0)
+            {
+                return new PagedResult<PurchaseSummaryDto>([], 0, clampedPage, pageSize);
+            }
+
+            IQueryable<Purchase> sortedQuery = baseQuery
+                .OrderByDescending(p => p.CompletedAtUtc ?? p.UpdatedAtUtc)
+                .ThenByDescending(p => p.Folio)
+                .ThenByDescending(p => p.Id);
+
+            if (pageSize is > 0)
+            {
+                sortedQuery = sortedQuery
+                    .Skip((clampedPage - 1) * pageSize.Value)
+                    .Take(pageSize.Value);
+            }
+
+            var items = await ProjectPurchaseSummariesAsync(sortedQuery, cancellationToken);
+            return new PagedResult<PurchaseSummaryDto>(items, totalCount, clampedPage, pageSize);
+        }, cancellationToken);
+    }
+
+    private static async Task<List<PurchaseSummaryDto>> ProjectPurchaseSummariesAsync(
+        IQueryable<Purchase> query,
+        CancellationToken cancellationToken)
+    {
+        var raw = await query
             .Select(p => new
             {
                 p.Id,
@@ -254,11 +378,13 @@ internal sealed class PurchaseRepository : IPurchaseRepository
                 p.Notes,
                 p.AveragePurchasePrice,
                 p.Total,
-                Items = p.Items.Select(i => new { i.Quantity, i.BonusQuantity }).ToList(),
+                ItemsCount = p.Items.Count(),
+                TotalUnitsReceived = (p.Items.Sum(i => (decimal?)i.Quantity) ?? 0m) +
+                                     (p.Items.Sum(i => (decimal?)i.BonusQuantity) ?? 0m),
             })
             .ToListAsync(cancellationToken);
 
-        var summaries = raw.Select(p => new PurchaseSummaryDto(
+        return raw.Select(p => new PurchaseSummaryDto(
             Id: p.Id,
             Folio: p.Folio,
             FolioDisplay: $"#C{p.Folio:D5}",
@@ -270,25 +396,21 @@ internal sealed class PurchaseRepository : IPurchaseRepository
             SupplierName: p.SupplierNameSnapshot,
             Notes: p.Notes,
             AveragePurchasePrice: p.AveragePurchasePrice,
-            ItemsCount: p.Items.Count,
-            TotalUnitsReceived: PurchasePricingCalculator.RoundQuantity(p.Items.Sum(i => i.Quantity + i.BonusQuantity)),
+            ItemsCount: p.ItemsCount,
+            TotalUnitsReceived: PurchasePricingCalculator.RoundQuantity(p.TotalUnitsReceived),
             Total: p.Total,
             UserName: p.UserNameSnapshot))
             .ToList();
+    }
 
-        if (!string.IsNullOrWhiteSpace(searchText))
-        {
-            var term = SearchTextHelper.Normalize(searchText);
-            summaries = summaries.Where(s =>
-                SearchTextHelper.Matches(s.FolioDisplay, term) ||
-                SearchTextHelper.Matches(s.Folio.ToString(CultureInfo.InvariantCulture), term) ||
-                SearchTextHelper.Matches(s.SupplierName, term) ||
-                SearchTextHelper.Matches(s.UserName, term) ||
-                SearchTextHelper.Matches(s.Notes, term))
-                .ToList();
-        }
-
-        return summaries;
+    private static bool MatchesListCandidate(PurchaseListSearchCandidate c, string term)
+    {
+        var folioDisplay = $"#C{c.Folio:D5}";
+        return SearchTextHelper.Matches(folioDisplay, term) ||
+               SearchTextHelper.Matches(c.Folio.ToString(CultureInfo.InvariantCulture), term) ||
+               SearchTextHelper.Matches(c.SupplierName, term) ||
+               SearchTextHelper.Matches(c.UserName, term) ||
+               SearchTextHelper.Matches(c.Notes, term);
     }
 
     public async Task<PurchaseDetailDto?> GetPurchaseDetailAsync(

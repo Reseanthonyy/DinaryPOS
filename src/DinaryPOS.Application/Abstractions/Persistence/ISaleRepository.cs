@@ -1,4 +1,3 @@
-using DinaryPOS.Application.Features.Reports.GetSalesReport;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
 using DinaryPOS.Domain.Common;
@@ -10,6 +9,7 @@ public interface ISaleRepository
     Task<PosCatalogDto> GetPosCatalogAsync(
         string? searchText = null,
         Guid? salesGroupId = null,
+        bool defaultToFirstGroup = false,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<PosProductDto>> SearchPosProductsAsync(
@@ -23,26 +23,6 @@ public interface ISaleRepository
 
     Task<Result<CompletedSaleDto>> CompleteSaleAsync(
         CompleteSaleRequest request,
-        DateTimeOffset utcNow,
-        CancellationToken cancellationToken = default);
-
-    Task<SalesReportResultDto> GetSalesReportAsync(
-        SalesReportFilter filter,
-        CancellationToken cancellationToken = default);
-
-    Task<SaleDetailDto?> GetSaleDetailAsync(
-        Guid saleId,
-        CancellationToken cancellationToken = default);
-
-    Task<Result> CancelSaleAsync(
-        Guid saleId,
-        DateTimeOffset utcNow,
-        CancellationToken cancellationToken = default);
-
-    Task<Result<bool>> ReturnSaleItemAsync(
-        Guid saleId,
-        Guid saleItemId,
-        decimal? quantityToReturn,
         DateTimeOffset utcNow,
         CancellationToken cancellationToken = default);
 }

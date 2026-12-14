@@ -1,5 +1,6 @@
 using DinaryPOS.Application.Common.Pagination;
 using DinaryPOS.Application.Features.Purchases.GetPurchaseCatalog;
+using DinaryPOS.Application.Features.Purchases.GetPurchaseDetail;
 using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
 using DinaryPOS.Domain.Common;
@@ -24,6 +25,12 @@ public interface IPurchaseRepository
 
     Task<IReadOnlyList<PurchaseSummaryDto>> GetPurchasesAsync(
         PurchaseStatus status,
+        string? searchText = null,
+        CancellationToken cancellationToken = default);
+
+    Task<PagedResult<PurchaseSummaryDto>> GetPurchasesPageAsync(
+        PurchaseStatus status,
+        PageRequest pageRequest,
         string? searchText = null,
         CancellationToken cancellationToken = default);
 

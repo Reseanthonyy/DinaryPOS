@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DinaryPOS.Application.Features.Reports.GetMonthlyExpenseDetails;
 using DinaryPOS.Application.Features.Reports.GetMonthlyProfit;
 using DinaryPOS.Desktop.Common;
 using DinaryPOS.Desktop.Controls;
@@ -11,6 +12,7 @@ namespace DinaryPOS.Desktop.Features.Reports;
 public sealed partial class MonthlyProfitReportViewModel : PageViewModelBase
 {
     private readonly GetMonthlyProfitHandler _handler;
+    private readonly GetMonthlyExpenseDetailsHandler _getExpenseDetails;
     private List<MonthlyProfitRowDto> _allRows = [];
     private int _loadVersion;
     private int _detailLoadVersion;
@@ -62,9 +64,12 @@ public sealed partial class MonthlyProfitReportViewModel : PageViewModelBase
     [ObservableProperty]
     private string _expenseDetailTotalText = "$0.00";
 
-    public MonthlyProfitReportViewModel(GetMonthlyProfitHandler handler)
+    public MonthlyProfitReportViewModel(
+        GetMonthlyProfitHandler handler,
+        GetMonthlyExpenseDetailsHandler getExpenseDetails)
     {
         _handler = handler;
+        _getExpenseDetails = getExpenseDetails;
         Pagination = new PaginationStateViewModel(ApplyPage, defaultPageSize: 25);
     }
 
@@ -135,7 +140,7 @@ public sealed partial class MonthlyProfitReportViewModel : PageViewModelBase
             HasTaxSummary = summary.TaxTotal > 0m;
             TotalTaxText = FormatCurrency(summary.TaxTotal);
             IsTotalNetProfitNegative = summary.NetProfit < 0m;
-            TotalNetProfitText = SalesReportViewModel.FormatSignedCurrency(summary.NetProfit);
+            TotalNetProfitText = CurrencyFormatting.FormatSignedCurrency(summary.NetProfit);
             ItemsWithoutCostNote = summary.ItemsWithoutCostCount switch
             {
                 0 => null,
@@ -196,7 +201,7 @@ public sealed partial class MonthlyProfitReportViewModel : PageViewModelBase
 
         try
         {
-            var items = await _handler.GetExpenseDetailsAsync(row.Dto.Year, row.Dto.Month);
+            var items = await _getExpenseDetails.HandleAsync(row.Dto.Year, row.Dto.Month);
             if (version != _detailLoadVersion)
             {
                 return;
@@ -261,7 +266,7 @@ public sealed class MonthlyProfitRowViewModel
 
     public bool IsNetProfitNegative => Dto.NetProfit < 0m;
 
-    public string NetProfitText => SalesReportViewModel.FormatSignedCurrency(Dto.NetProfit);
+    public string NetProfitText => CurrencyFormatting.FormatSignedCurrency(Dto.NetProfit);
 
     public IRelayCommand ViewExpensesCommand { get; }
 }

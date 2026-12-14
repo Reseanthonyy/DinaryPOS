@@ -1,8 +1,12 @@
+using DinaryPOS.Application.Common.Pagination;
+using DinaryPOS.Application.Features.Expenses.ConfirmRecurringPayment;
 using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
 using DinaryPOS.Application.Features.Expenses.GetExpenses;
-using DinaryPOS.Application.Features.Expenses.Recurring;
+using DinaryPOS.Application.Features.Expenses.GetRecurringExpenses;
+using DinaryPOS.Application.Features.Expenses.ProcessDueRecurringExpenses;
 using DinaryPOS.Application.Features.Expenses.SaveExpense;
 using DinaryPOS.Application.Features.Expenses.SaveExpenseCategory;
+using DinaryPOS.Application.Features.Expenses.SaveRecurringExpense;
 using DinaryPOS.Domain.Common;
 
 namespace DinaryPOS.Application.Abstractions.Persistence;
@@ -23,6 +27,7 @@ public interface IExpenseRepository
 
     Task<ExpensesQueryResult> GetExpensesAsync(
         ExpensesFilter filter,
+        PageRequest? pageRequest = null,
         CancellationToken cancellationToken = default);
 
     Task<Result<Guid>> SaveExpenseAsync(

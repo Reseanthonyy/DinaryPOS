@@ -3,11 +3,13 @@ using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Abstractions.Security;
 using DinaryPOS.Application.Abstractions.Storage;
 using DinaryPOS.Application.Features.Expenses.GetExpenses;
-using DinaryPOS.Application.Features.Expenses.Recurring;
+using DinaryPOS.Application.Features.Expenses.ProcessDueRecurringExpenses;
 using DinaryPOS.Application.Features.Expenses.SaveExpense;
+using DinaryPOS.Application.Features.Expenses.SaveRecurringExpense;
 using DinaryPOS.Application.Features.Inventory.SaveProduct;
 using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
+using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Users;
@@ -195,6 +197,7 @@ public sealed class UsersAndAuditIntegrationTests : IAsyncLifetime
         var saveProduct = _services.GetRequiredService<SaveProductHandler>();
         var completeSale = _services.GetRequiredService<CompleteSaleHandler>();
         var salesReport = _services.GetRequiredService<GetSalesReportHandler>();
+        var getSaleDetail = _services.GetRequiredService<GetSaleDetailHandler>();
         var savePurchase = _services.GetRequiredService<SavePurchaseHandler>();
         var getPurchases = _services.GetRequiredService<GetPurchasesHandler>();
         var saveExpense = _services.GetRequiredService<SaveExpenseHandler>();
@@ -291,7 +294,7 @@ public sealed class UsersAndAuditIntegrationTests : IAsyncLifetime
         var searchRosa = await salesReport.HandleAsync(new SalesReportFilter(SearchText: "rosa"));
         Assert.Equal("Rosa", Assert.Single(searchRosa.Rows).UserName);
 
-        var detail = await salesReport.GetDetailAsync(anaSale.Id);
+        var detail = await getSaleDetail.HandleAsync(anaSale.Id);
         Assert.Equal("Ana Prima", detail?.UserName);
 
         // Purchases & Expenses

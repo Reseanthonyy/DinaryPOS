@@ -3,14 +3,18 @@ using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Features.Dashboard.GetDashboardSummary;
 using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
 using DinaryPOS.Application.Features.Expenses.GetExpenses;
-using DinaryPOS.Application.Features.Expenses.Recurring;
+using DinaryPOS.Application.Features.Expenses.ProcessDueRecurringExpenses;
 using DinaryPOS.Application.Features.Expenses.SaveExpense;
+using DinaryPOS.Application.Features.Expenses.SaveRecurringExpense;
 using DinaryPOS.Application.Features.Inventory.SaveProduct;
 using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
 using DinaryPOS.Application.Features.Reports.CancelSale;
+using DinaryPOS.Application.Features.Reports.GetMonthlyExpenseDetails;
 using DinaryPOS.Application.Features.Reports.GetMonthlyProfit;
+using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
+using DinaryPOS.Application.Features.Reports.ReturnSaleItem;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Suppliers.SaveSupplier;
 using DinaryPOS.Domain.Expenses;
@@ -120,6 +124,7 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
         var processRecurring = _services.GetRequiredService<ProcessDueRecurringExpensesHandler>();
         var getSalesReport = _services.GetRequiredService<GetSalesReportHandler>();
         var getMonthlyProfit = _services.GetRequiredService<GetMonthlyProfitHandler>();
+        var getMonthlyExpenseDetails = _services.GetRequiredService<GetMonthlyExpenseDetailsHandler>();
         var getExpenses = _services.GetRequiredService<GetExpensesHandler>();
         var dashboard = _services.GetRequiredService<GetDashboardSummaryHandler>();
 
@@ -417,7 +422,7 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
         Assert.Equal(SalePricingCalculator.RoundCurrency(dashMonth.GrossProfitTotal - dashMonth.ExpensesTotal), dec2026.NetProfit);
         Assert.Equal(dashMonth.ItemsWithoutCostCount, dec2026.ItemsWithoutCostCount);
 
-        var dec2026ExpenseDetails = await getMonthlyProfit.GetExpenseDetailsAsync(2026, 12);
+        var dec2026ExpenseDetails = await getMonthlyExpenseDetails.HandleAsync(2026, 12);
         Assert.Equal(3, dec2026ExpenseDetails.Count);
         Assert.Equal(dashMonth.ExpensesTotal, dec2026ExpenseDetails.Sum(e => e.Amount));
 
@@ -457,6 +462,8 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
     {
         var completeSale = _services.GetRequiredService<CompleteSaleHandler>();
         var cancelSale = _services.GetRequiredService<CancelSaleHandler>();
+        var returnSaleItem = _services.GetRequiredService<ReturnSaleItemHandler>();
+        var getSaleDetail = _services.GetRequiredService<GetSaleDetailHandler>();
         var getSalesReport = _services.GetRequiredService<GetSalesReportHandler>();
         var getMonthlyProfit = _services.GetRequiredService<GetMonthlyProfitHandler>();
         var dashboard = _services.GetRequiredService<GetDashboardSummaryHandler>();
@@ -473,9 +480,9 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
         _clock.SetLocal(Local(2026, 2, 2, 11, 0));
         Assert.True((await completeSale.HandleAsync(new CompleteSaleRequest([new(prodId, 1m)], 50m, 0m, 0m))).IsSuccess);
 
-        var janDetail = await getSalesReport.GetDetailAsync(janSale.Value.SaleId);
+        var janDetail = await getSaleDetail.HandleAsync(janSale.Value.SaleId);
         Assert.NotNull(janDetail);
-        Assert.True((await cancelSale.ReturnItemAsync(janSale.Value.SaleId, janDetail!.Items[0].Id, 1m)).IsSuccess);
+        Assert.True((await returnSaleItem.HandleAsync(janSale.Value.SaleId, janDetail!.Items[0].Id, 1m)).IsSuccess);
 
         // Feb Dashboard: must remain strictly $50 sales / $20 profit (unaffected by Jan's return)
         var febDashAfterReturn = await dashboard.HandleAsync(DashboardPeriod.ThisMonth);
@@ -554,6 +561,8 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
     {
         var completeSale = _services.GetRequiredService<CompleteSaleHandler>();
         var cancelSale = _services.GetRequiredService<CancelSaleHandler>();
+        var returnSaleItem = _services.GetRequiredService<ReturnSaleItemHandler>();
+        var getSaleDetail = _services.GetRequiredService<GetSaleDetailHandler>();
         var getSalesReport = _services.GetRequiredService<GetSalesReportHandler>();
         var getMonthlyProfit = _services.GetRequiredService<GetMonthlyProfitHandler>();
         var dashboard = _services.GetRequiredService<GetDashboardSummaryHandler>();
@@ -586,13 +595,13 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
         Assert.Equal(2, monthlyBefore.ItemsWithoutCostCount);
 
         // Return the zero-cost item completely and 1 unit of priced item => 1*priced ($20, profit $8) + 1*null ($5)
-        var detail = await getSalesReport.GetDetailAsync(saleRes.Value.SaleId);
+        var detail = await getSaleDetail.HandleAsync(saleRes.Value.SaleId);
         Assert.NotNull(detail);
         var pricedLine = detail!.Items.Single(i => i.ProductName == "Galletas");
         var zeroLine = detail.Items.Single(i => i.ProductName == "Muestra costo cero");
 
-        Assert.True((await cancelSale.ReturnItemAsync(saleRes.Value.SaleId, zeroLine.Id, 1m)).IsSuccess);
-        Assert.True((await cancelSale.ReturnItemAsync(saleRes.Value.SaleId, pricedLine.Id, 1m)).IsSuccess);
+        Assert.True((await returnSaleItem.HandleAsync(saleRes.Value.SaleId, zeroLine.Id, 1m)).IsSuccess);
+        Assert.True((await returnSaleItem.HandleAsync(saleRes.Value.SaleId, pricedLine.Id, 1m)).IsSuccess);
 
         var dashAfter = await dashboard.HandleAsync(DashboardPeriod.Today);
         var reportAfter = await getSalesReport.HandleAsync(new SalesReportFilter());
@@ -619,12 +628,14 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
         var savePurchase = _services.GetRequiredService<SavePurchaseHandler>();
         var getPurchases = _services.GetRequiredService<GetPurchasesHandler>();
         var completeSale = _services.GetRequiredService<CompleteSaleHandler>();
-        var cancelSale = _services.GetRequiredService<CancelSaleHandler>();
+        var returnSaleItem = _services.GetRequiredService<ReturnSaleItemHandler>();
+        var getSaleDetail = _services.GetRequiredService<GetSaleDetailHandler>();
         var getExpenseCategories = _services.GetRequiredService<GetExpenseCategoriesHandler>();
         var saveExpense = _services.GetRequiredService<SaveExpenseHandler>();
         var getExpenses = _services.GetRequiredService<GetExpensesHandler>();
         var getSalesReport = _services.GetRequiredService<GetSalesReportHandler>();
         var getMonthlyProfit = _services.GetRequiredService<GetMonthlyProfitHandler>();
+        var getMonthlyExpenseDetails = _services.GetRequiredService<GetMonthlyExpenseDetailsHandler>();
         var dashboard = _services.GetRequiredService<GetDashboardSummaryHandler>();
 
         _clock.SetLocal(Local(2026, 12, 1, 9, 0));
@@ -701,9 +712,9 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
             CardAmount: 40m,
             TransferAmount: 0m));
         Assert.True(sale3Res.IsSuccess);
-        var sale3Detail = await getSalesReport.GetDetailAsync(sale3Res.Value.SaleId);
+        var sale3Detail = await getSaleDetail.HandleAsync(sale3Res.Value.SaleId);
         Assert.NotNull(sale3Detail);
-        Assert.True((await cancelSale.ReturnItemAsync(sale3Res.Value.SaleId, sale3Detail!.Items[0].Id, 1m)).IsSuccess);
+        Assert.True((await returnSaleItem.HandleAsync(sale3Res.Value.SaleId, sale3Detail!.Items[0].Id, 1m)).IsSuccess);
 
         // 6. Reconcile Today vs ThisMonth across Dashboard, SalesReport, Expenses, Purchases & MonthlyProfit at Dec 10 18:00
         _clock.SetLocal(Local(2026, 12, 10, 18, 0));
@@ -765,7 +776,7 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
             SalePricingCalculator.RoundCurrency(decRow.RevenueTotal - decRow.CostOfGoodsSold - decRow.TaxTotal - decRow.ExpensesTotal));
 
         // Expense breakdown eye modal for Dec 2026
-        var details = await getMonthlyProfit.GetExpenseDetailsAsync(2026, 12);
+        var details = await getMonthlyExpenseDetails.HandleAsync(2026, 12);
         Assert.Equal(4, details.Count);
         Assert.Equal(decRow.ExpensesTotal, details.Sum(d => d.Amount));
         Assert.Contains(details, d => d.Concept == "Servicio de internet" && d.CategoryName == "Servicios" && d.Amount == 499.00m);

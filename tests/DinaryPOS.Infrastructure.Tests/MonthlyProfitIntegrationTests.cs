@@ -4,8 +4,10 @@ using DinaryPOS.Application.Features.Expenses.SaveExpense;
 using DinaryPOS.Application.Features.Expenses.SaveExpenseCategory;
 using DinaryPOS.Application.Features.Inventory.SaveProduct;
 using DinaryPOS.Application.Features.Reports.CancelSale;
+using DinaryPOS.Application.Features.Reports.GetMonthlyExpenseDetails;
 using DinaryPOS.Application.Features.Reports.GetMonthlyProfit;
-using DinaryPOS.Application.Features.Reports.GetSalesReport;
+using DinaryPOS.Application.Features.Reports.GetSaleDetail;
+using DinaryPOS.Application.Features.Reports.ReturnSaleItem;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Users;
 using DinaryPOS.Domain.Expenses;
@@ -69,10 +71,12 @@ public sealed class MonthlyProfitIntegrationTests : IAsyncLifetime
         var saveProduct = _services.GetRequiredService<SaveProductHandler>();
         var completeSale = _services.GetRequiredService<CompleteSaleHandler>();
         var cancelSale = _services.GetRequiredService<CancelSaleHandler>();
-        var getSalesReport = _services.GetRequiredService<GetSalesReportHandler>();
+        var returnSaleItem = _services.GetRequiredService<ReturnSaleItemHandler>();
+        var getSaleDetail = _services.GetRequiredService<GetSaleDetailHandler>();
         var saveExpenseCategory = _services.GetRequiredService<SaveExpenseCategoryHandler>();
         var saveExpense = _services.GetRequiredService<SaveExpenseHandler>();
         var getMonthlyProfit = _services.GetRequiredService<GetMonthlyProfitHandler>();
+        var getExpenseDetails = _services.GetRequiredService<GetMonthlyExpenseDetailsHandler>();
 
         await setupAdmin.HandleAsync(new SetupInitialAdminRequest("Rosa Admin", "rosa", null, "1234"));
 
@@ -100,9 +104,9 @@ public sealed class MonthlyProfitIntegrationTests : IAsyncLifetime
 
         // Partial return done in Dec must still adjust Nov
         _clock.SetLocal(Local(2026, 12, 2, 11, 0));
-        var novDetail = await getSalesReport.GetDetailAsync(novSale.Value.SaleId);
+        var novDetail = await getSaleDetail.HandleAsync(novSale.Value.SaleId);
         Assert.NotNull(novDetail);
-        Assert.True((await cancelSale.ReturnItemAsync(novSale.Value.SaleId, novDetail!.Items[0].Id, 1m)).IsSuccess);
+        Assert.True((await returnSaleItem.HandleAsync(novSale.Value.SaleId, novDetail!.Items[0].Id, 1m)).IsSuccess);
 
         // Month 3 (2026-12):
         // Sale 1: 1*pTax ($23.20, sub $20, tax $3.20, cost $10, gross $10) + 1*pNoCost ($15, no cost -> excluded from profit, ItemsWithoutCost=1)
@@ -163,7 +167,7 @@ public sealed class MonthlyProfitIntegrationTests : IAsyncLifetime
         Assert.Equal(1, result.Summary.ItemsWithoutCostCount);
 
         // Expense breakdown modal query for 2026-12
-        var decExpenses = await getMonthlyProfit.GetExpenseDetailsAsync(2026, 12);
+        var decExpenses = await getExpenseDetails.HandleAsync(2026, 12);
         Assert.Equal(2, decExpenses.Count);
         Assert.Equal("Escalera", decExpenses[0].Concept);
         Assert.Equal("Sin categoría", decExpenses[0].CategoryName);

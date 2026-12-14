@@ -5,14 +5,17 @@ using DinaryPOS.Application.Features.Inventory.BulkUpdateProducts;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountCatalog;
+using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountDetail;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
 using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
+using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
 using DinaryPOS.Application.Features.Sales.PosCustomers;
 using DinaryPOS.Application.Features.SalesGroups.GetSalesGroups;
 using DinaryPOS.Application.Features.Purchases.GetPurchaseCatalog;
+using DinaryPOS.Application.Features.Purchases.GetPurchaseDetail;
 using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
 using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
@@ -92,17 +95,33 @@ internal sealed class FakeSaleRepository : ISaleRepository
 
     public List<CompleteSaleRequest> CompletedRequests { get; } = [];
 
+    public List<(string? SearchText, Guid? SalesGroupId, bool DefaultToFirstGroup)> CatalogCalls { get; } = [];
+
     public Result<CompletedSaleDto>? ForcedCompleteSaleFailure { get; set; }
 
     public Task<PosCatalogDto> GetPosCatalogAsync(
         string? searchText = null,
         Guid? salesGroupId = null,
+        bool defaultToFirstGroup = false,
         CancellationToken cancellationToken = default)
     {
-        IEnumerable<(PosProductDto Product, IReadOnlySet<Guid> GroupIds)> query = Catalog;
-        if (salesGroupId.HasValue)
+        CatalogCalls.Add((searchText, salesGroupId, defaultToFirstGroup));
+
+        Guid? effectiveGroupId = salesGroupId.HasValue && Groups.Any(g => g.Id == salesGroupId.Value)
+            ? salesGroupId
+            : defaultToFirstGroup
+                ? (Groups.Count > 0 ? Groups[0].Id : null)
+                : salesGroupId;
+
+        if (defaultToFirstGroup && effectiveGroupId is null)
         {
-            query = query.Where(x => x.GroupIds.Contains(salesGroupId.Value));
+            return Task.FromResult(new PosCatalogDto(Groups.ToList(), [], null));
+        }
+
+        IEnumerable<(PosProductDto Product, IReadOnlySet<Guid> GroupIds)> query = Catalog;
+        if (effectiveGroupId.HasValue)
+        {
+            query = query.Where(x => x.GroupIds.Contains(effectiveGroupId.Value));
         }
 
         if (!string.IsNullOrWhiteSpace(searchText))
@@ -112,7 +131,7 @@ internal sealed class FakeSaleRepository : ISaleRepository
                 (x.Product.Barcode?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false));
         }
 
-        return Task.FromResult(new PosCatalogDto(Groups.ToList(), query.Select(x => x.Product).ToList()));
+        return Task.FromResult(new PosCatalogDto(Groups.ToList(), query.Select(x => x.Product).ToList(), effectiveGroupId));
     }
 
     public Task<IReadOnlyList<PosProductDto>> SearchPosProductsAsync(
@@ -135,7 +154,9 @@ internal sealed class FakeSaleRepository : ISaleRepository
         string barcode,
         CancellationToken cancellationToken = default)
     {
-        var product = Catalog.Select(x => x.Product).FirstOrDefault(p => p.Barcode == barcode);
+        var product = Catalog
+            .Select(x => x.Product)
+            .FirstOrDefault(p => string.Equals(p.Barcode, barcode, StringComparison.OrdinalIgnoreCase));
         return Task.FromResult(product);
     }
 
@@ -193,18 +214,136 @@ internal sealed class FakeSaleRepository : ISaleRepository
             ChangeAmount: SalePricingCalculator.RoundCurrency(tendered - total),
             PaymentMethod: method)));
     }
+}
 
-    public Task<SalesReportResultDto> GetSalesReportAsync(SalesReportFilter filter, CancellationToken cancellationToken = default)
-        => throw new NotSupportedException();
+internal sealed class FakeSalesReportRepository : ISalesReportRepository
+{
+    public List<SaleDetailDto> Sales { get; } = [];
+
+    public List<Guid> CancelledIds { get; } = [];
+
+    public List<(Guid SaleId, Guid SaleItemId, decimal? Quantity)> ReturnedItems { get; } = [];
+
+    public Task<SalesReportResultDto> GetSalesReportAsync(
+        SalesReportFilter filter,
+        PageRequest? pageRequest = null,
+        CancellationToken cancellationToken = default)
+    {
+        IEnumerable<SaleDetailDto> query = Sales;
+
+        if (filter.FromUtc.HasValue)
+        {
+            var from = filter.FromUtc.Value.ToUniversalTime();
+            query = query.Where(s => s.SoldAtUtc.ToUniversalTime() >= from);
+        }
+
+        if (filter.ToUtc.HasValue)
+        {
+            var to = filter.ToUtc.Value.ToUniversalTime();
+            query = query.Where(s => s.SoldAtUtc.ToUniversalTime() <= to);
+        }
+
+        if (filter.UserId.HasValue)
+        {
+            query = query.Where(s => string.Equals(s.UserName, filter.UserId.Value.ToString(), StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.SearchText))
+        {
+            var term = filter.SearchText.Trim();
+            query = query.Where(s =>
+                s.FolioDisplay.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                (s.CustomerName?.Contains(term, StringComparison.OrdinalIgnoreCase) == true) ||
+                (s.UserName?.Contains(term, StringComparison.OrdinalIgnoreCase) == true) ||
+                (s.Notes?.Contains(term, StringComparison.OrdinalIgnoreCase) == true));
+        }
+
+        var desc = pageRequest?.SortDirection == SortDirection.Descending;
+        var sortBy = pageRequest?.SortBy?.Trim().ToLowerInvariant();
+        IOrderedEnumerable<SaleDetailDto> ordered = sortBy switch
+        {
+            "folio" => desc ? query.OrderByDescending(s => s.Folio) : query.OrderBy(s => s.Folio),
+            "customer" => desc
+                ? query.OrderByDescending(s => s.CustomerName ?? "Público en general", StringComparer.CurrentCultureIgnoreCase).ThenByDescending(s => s.Folio)
+                : query.OrderBy(s => s.CustomerName ?? "Público en general", StringComparer.CurrentCultureIgnoreCase).ThenBy(s => s.Folio),
+            "user" => desc
+                ? query.OrderByDescending(s => s.UserName ?? "—", StringComparer.CurrentCultureIgnoreCase).ThenByDescending(s => s.Folio)
+                : query.OrderBy(s => s.UserName ?? "—", StringComparer.CurrentCultureIgnoreCase).ThenBy(s => s.Folio),
+            "subtotal" => desc ? query.OrderByDescending(s => s.Subtotal).ThenByDescending(s => s.Folio) : query.OrderBy(s => s.Subtotal).ThenBy(s => s.Folio),
+            "tax" => desc ? query.OrderByDescending(s => s.TaxTotal).ThenByDescending(s => s.Folio) : query.OrderBy(s => s.TaxTotal).ThenBy(s => s.Folio),
+            "discount" => desc ? query.OrderByDescending(s => s.DiscountTotal).ThenByDescending(s => s.Folio) : query.OrderBy(s => s.DiscountTotal).ThenBy(s => s.Folio),
+            "total" => desc ? query.OrderByDescending(s => s.Total).ThenByDescending(s => s.Folio) : query.OrderBy(s => s.Total).ThenBy(s => s.Folio),
+            _ => desc ? query.OrderByDescending(s => s.SoldAtUtc).ThenByDescending(s => s.Folio) : query.OrderBy(s => s.SoldAtUtc).ThenBy(s => s.Folio),
+        };
+
+        var allRows = ordered.Select(s => new SaleReportRowDto(
+            s.Id,
+            s.Folio,
+            s.FolioDisplay,
+            s.SoldAtUtc,
+            s.CustomerName,
+            s.PaymentMethod,
+            s.Status,
+            s.Subtotal,
+            s.TaxTotal,
+            s.DiscountTotal,
+            s.Total,
+            s.RefundedAmount,
+            s.TotalProfit,
+            s.Items.Count,
+            s.Items.Count(i => !i.IsReturned && !i.Profit.HasValue),
+            s.Notes,
+            s.UserName)).ToList();
+
+        var active = allRows.Where(r => r.Status == SaleStatus.Completed).ToList();
+        var summary = new SalesReportSummaryDto(
+            ActiveTicketsCount: active.Count,
+            CancelledTicketsCount: allRows.Count - active.Count,
+            SubtotalTotal: active.Sum(r => r.Subtotal),
+            TaxTotal: active.Sum(r => r.TaxTotal),
+            DiscountTotal: active.Sum(r => r.DiscountTotal),
+            TotalSold: active.Sum(r => r.Total),
+            TotalProfit: active.Where(r => r.TotalProfit.HasValue).Sum(r => r.TotalProfit!.Value),
+            ItemsWithoutCostCount: active.Sum(r => r.ItemsWithoutCostCount));
+
+        var pageSize = pageRequest?.NormalizedPageSize;
+        var requestedPage = pageRequest?.NormalizedPageNumber ?? 1;
+        var totalPages = pageSize is > 0 && allRows.Count > 0
+            ? (int)Math.Ceiling(allRows.Count / (double)pageSize.Value)
+            : 1;
+        var clampedPage = Math.Clamp(requestedPage, 1, totalPages);
+        var pagedRows = pageSize is > 0
+            ? allRows.Skip((clampedPage - 1) * pageSize.Value).Take(pageSize.Value).ToList()
+            : allRows;
+
+        return Task.FromResult(new SalesReportResultDto(pagedRows, summary, allRows.Count, clampedPage, pageSize));
+    }
 
     public Task<SaleDetailDto?> GetSaleDetailAsync(Guid saleId, CancellationToken cancellationToken = default)
-        => throw new NotSupportedException();
+        => Task.FromResult(Sales.FirstOrDefault(s => s.Id == saleId));
 
     public Task<Result> CancelSaleAsync(Guid saleId, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
-        => throw new NotSupportedException();
+    {
+        CancelledIds.Add(saleId);
+        var idx = Sales.FindIndex(s => s.Id == saleId);
+        if (idx >= 0)
+        {
+            Sales[idx] = Sales[idx] with { Status = SaleStatus.Cancelled };
+        }
 
-    public Task<Result<bool>> ReturnSaleItemAsync(Guid saleId, Guid saleItemId, decimal? quantityToReturn, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
-        => throw new NotSupportedException();
+        return Task.FromResult(Result.Success());
+    }
+
+    public Task<Result<bool>> ReturnSaleItemAsync(
+        Guid saleId,
+        Guid saleItemId,
+        decimal? quantityToReturn,
+        DateTimeOffset utcNow,
+        CancellationToken cancellationToken = default)
+    {
+        ReturnedItems.Add((saleId, saleItemId, quantityToReturn));
+        return Task.FromResult(Result.Success(false));
+    }
 }
 
 internal sealed class FakeCustomerRepository : ICustomerRepository
@@ -213,15 +352,24 @@ internal sealed class FakeCustomerRepository : ICustomerRepository
 
     public Task<IReadOnlyList<CustomerLookupDto>> SearchActiveAsync(
         string? searchText = null,
+        int limit = 50,
         CancellationToken cancellationToken = default)
     {
-        IEnumerable<Customer> query = Customers.Where(c => c.IsActive);
+        if (limit <= 0)
+        {
+            return Task.FromResult<IReadOnlyList<CustomerLookupDto>>([]);
+        }
+
+        IEnumerable<Customer> query = Customers
+            .Where(c => c.IsActive)
+            .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase);
         if (!string.IsNullOrWhiteSpace(searchText))
         {
             query = query.Where(c => c.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase));
         }
 
         IReadOnlyList<CustomerLookupDto> list = query
+            .Take(limit)
             .Select(c => new CustomerLookupDto(c.Id, c.Name, c.Phone, c.Email))
             .ToList();
         return Task.FromResult(list);
@@ -584,13 +732,34 @@ internal sealed class FakePurchaseRepository : IPurchaseRepository
         PurchasePrice: p.PurchasePrice,
         SalePrice: p.SalePrice);
 
-    public Task<IReadOnlyList<PurchaseSummaryDto>> GetPurchasesAsync(
+    public async Task<IReadOnlyList<PurchaseSummaryDto>> GetPurchasesAsync(
         PurchaseStatus status,
         string? searchText = null,
         CancellationToken cancellationToken = default)
+        => (await GetPurchasesPageAsync(status, new PageRequest(1, null), searchText, cancellationToken)).Items;
+
+    public Task<PagedResult<PurchaseSummaryDto>> GetPurchasesPageAsync(
+        PurchaseStatus status,
+        PageRequest pageRequest,
+        string? searchText = null,
+        CancellationToken cancellationToken = default)
     {
-        IReadOnlyList<PurchaseSummaryDto> list = Stored
+        IEnumerable<PurchaseDetailDto> query = Stored
             .Where(p => p.Status == status)
+            .OrderByDescending(p => p.CompletedAtUtc ?? p.UpdatedAtUtc)
+            .ThenByDescending(p => p.Folio);
+
+        if (!string.IsNullOrWhiteSpace(searchText))
+        {
+            var term = searchText.Trim();
+            query = query.Where(p =>
+                p.FolioDisplay.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                (p.SupplierName?.Contains(term, StringComparison.OrdinalIgnoreCase) == true) ||
+                (p.UserName?.Contains(term, StringComparison.OrdinalIgnoreCase) == true) ||
+                (p.Notes?.Contains(term, StringComparison.OrdinalIgnoreCase) == true));
+        }
+
+        var ordered = query
             .Select(p => new PurchaseSummaryDto(
                 p.Id,
                 p.Folio,
@@ -605,9 +774,21 @@ internal sealed class FakePurchaseRepository : IPurchaseRepository
                 p.AveragePurchasePrice,
                 p.Items.Count,
                 p.Items.Sum(i => i.TotalReceivedQuantity),
-                p.Total))
+                p.Total,
+                p.UserName))
             .ToList();
-        return Task.FromResult(list);
+
+        var pageSize = pageRequest.NormalizedPageSize;
+        var totalPages = pageSize is > 0 && ordered.Count > 0
+            ? (int)Math.Ceiling(ordered.Count / (double)pageSize.Value)
+            : 1;
+        var pageNumber = Math.Clamp(pageRequest.NormalizedPageNumber, 1, totalPages);
+
+        var items = pageSize is > 0
+            ? ordered.Skip((pageNumber - 1) * pageSize.Value).Take(pageSize.Value).ToList()
+            : ordered;
+
+        return Task.FromResult(new PagedResult<PurchaseSummaryDto>(items, ordered.Count, pageNumber, pageSize));
     }
 
     public Task<PurchaseDetailDto?> GetPurchaseDetailAsync(Guid purchaseId, CancellationToken cancellationToken = default)
@@ -771,13 +952,33 @@ internal sealed class FakeInventoryCountRepository : IInventoryCountRepository
         CategoryName: p.Category?.Name,
         PurchasePrice: p.PurchasePrice);
 
-    public Task<IReadOnlyList<InventoryCountSummaryDto>> GetInventoryCountsAsync(
+    public async Task<IReadOnlyList<InventoryCountSummaryDto>> GetInventoryCountsAsync(
         InventoryCountStatus status,
         string? searchText = null,
         CancellationToken cancellationToken = default)
+        => (await GetInventoryCountsPageAsync(status, new PageRequest(1, null), searchText, cancellationToken)).Items;
+
+    public Task<PagedResult<InventoryCountSummaryDto>> GetInventoryCountsPageAsync(
+        InventoryCountStatus status,
+        PageRequest pageRequest,
+        string? searchText = null,
+        CancellationToken cancellationToken = default)
     {
-        IReadOnlyList<InventoryCountSummaryDto> list = Stored
+        IEnumerable<InventoryCountDetailDto> query = Stored
             .Where(c => c.Status == status)
+            .OrderByDescending(c => c.CompletedAtUtc ?? c.UpdatedAtUtc)
+            .ThenByDescending(c => c.Folio);
+
+        if (!string.IsNullOrWhiteSpace(searchText))
+        {
+            var term = searchText.Trim();
+            query = query.Where(c =>
+                c.FolioDisplay.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                (c.UserName?.Contains(term, StringComparison.OrdinalIgnoreCase) == true) ||
+                (c.Notes?.Contains(term, StringComparison.OrdinalIgnoreCase) == true));
+        }
+
+        var ordered = query
             .Select(c => new InventoryCountSummaryDto(
                 c.Id,
                 c.Folio,
@@ -795,7 +996,18 @@ internal sealed class FakeInventoryCountRepository : IInventoryCountRepository
                 c.TotalCostDifference,
                 c.UserName))
             .ToList();
-        return Task.FromResult(list);
+
+        var pageSize = pageRequest.NormalizedPageSize;
+        var totalPages = pageSize is > 0 && ordered.Count > 0
+            ? (int)Math.Ceiling(ordered.Count / (double)pageSize.Value)
+            : 1;
+        var pageNumber = Math.Clamp(pageRequest.NormalizedPageNumber, 1, totalPages);
+
+        var items = pageSize is > 0
+            ? ordered.Skip((pageNumber - 1) * pageSize.Value).Take(pageSize.Value).ToList()
+            : ordered;
+
+        return Task.FromResult(new PagedResult<InventoryCountSummaryDto>(items, ordered.Count, pageNumber, pageSize));
     }
 
     public Task<InventoryCountDetailDto?> GetInventoryCountDetailAsync(Guid inventoryCountId, CancellationToken cancellationToken = default)

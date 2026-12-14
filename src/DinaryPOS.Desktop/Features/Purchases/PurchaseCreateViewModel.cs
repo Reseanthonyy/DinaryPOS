@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using DinaryPOS.Application.Common.Pagination;
 using DinaryPOS.Application.Features.Inventory;
 using DinaryPOS.Application.Features.Purchases.GetPurchaseCatalog;
-using DinaryPOS.Application.Features.Purchases.GetPurchases;
+using DinaryPOS.Application.Features.Purchases.GetPurchaseDetail;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
 using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
 using DinaryPOS.Desktop.Common;
@@ -24,7 +24,7 @@ public sealed partial class PurchaseCreateViewModel : PageViewModelBase, IScanne
 {
     private readonly GetPurchaseCatalogHandler _getCatalog;
     private readonly GetSuppliersHandler _getSuppliers;
-    private readonly GetPurchasesHandler _getPurchases;
+    private readonly GetPurchaseDetailHandler _getPurchaseDetail;
     private readonly SavePurchaseHandler _savePurchase;
     private readonly IToastService _toast;
 
@@ -141,13 +141,13 @@ public sealed partial class PurchaseCreateViewModel : PageViewModelBase, IScanne
     public PurchaseCreateViewModel(
         GetPurchaseCatalogHandler getCatalog,
         GetSuppliersHandler getSuppliers,
-        GetPurchasesHandler getPurchases,
+        GetPurchaseDetailHandler getPurchaseDetail,
         SavePurchaseHandler savePurchase,
         IToastService toast)
     {
         _getCatalog = getCatalog;
         _getSuppliers = getSuppliers;
-        _getPurchases = getPurchases;
+        _getPurchaseDetail = getPurchaseDetail;
         _savePurchase = savePurchase;
         _toast = toast;
         Pagination = new PaginationStateViewModel(() => _ = LoadPageFromPaginationAsync(), defaultPageSize: 25);
@@ -330,7 +330,7 @@ public sealed partial class PurchaseCreateViewModel : PageViewModelBase, IScanne
         {
             var suppliersTask = _getSuppliers.HandleAsync(new SupplierFilter());
             var draftTask = draftPurchaseId.HasValue
-                ? _getPurchases.GetDetailAsync(draftPurchaseId.Value)
+                ? _getPurchaseDetail.HandleAsync(draftPurchaseId.Value)
                 : Task.FromResult<PurchaseDetailDto?>(null);
 
             await Task.WhenAll(suppliersTask, draftTask);

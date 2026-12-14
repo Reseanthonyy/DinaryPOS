@@ -23,7 +23,8 @@ public sealed record PosProductDto(
 
 public sealed record PosCatalogDto(
     IReadOnlyList<SalesGroupLookupDto> SalesGroups,
-    IReadOnlyList<PosProductDto> Products);
+    IReadOnlyList<PosProductDto> Products,
+    Guid? SelectedSalesGroupId = null);
 
 public sealed class GetPosCatalogHandler
 {
@@ -41,14 +42,19 @@ public sealed class GetPosCatalogHandler
     public async Task<PosCatalogDto> HandleAsync(
         string? searchText = null,
         Guid? salesGroupId = null,
+        bool defaultToFirstGroup = false,
         CancellationToken cancellationToken = default)
     {
-        var catalog = await _repository.GetPosCatalogAsync(searchText, salesGroupId, cancellationToken);
+        var catalog = await _repository.GetPosCatalogAsync(
+            searchText,
+            salesGroupId,
+            defaultToFirstGroup,
+            cancellationToken);
         var resolvedProducts = catalog.Products
             .Select(p => p with { ImageAbsolutePath = _imageStorage.ResolveAbsolutePath(p.ImagePath) })
             .ToList();
 
-        return new PosCatalogDto(catalog.SalesGroups, resolvedProducts);
+        return new PosCatalogDto(catalog.SalesGroups, resolvedProducts, catalog.SelectedSalesGroupId);
     }
 
     public async Task<IReadOnlyList<PosProductDto>> SearchAsync(

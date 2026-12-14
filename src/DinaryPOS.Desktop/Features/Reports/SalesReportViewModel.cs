@@ -2,10 +2,14 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DinaryPOS.Application.Common.Pagination;
 using DinaryPOS.Application.Features.Reports.CancelSale;
+using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
+using DinaryPOS.Application.Features.Reports.ReturnSaleItem;
 using DinaryPOS.Application.Features.Users;
 using DinaryPOS.Desktop.Common;
+using DinaryPOS.Desktop.Controls;
 using DinaryPOS.Desktop.Services;
 using DinaryPOS.Domain.Sales;
 
@@ -21,11 +25,15 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     private static readonly UserFilterOption AllUsersOption = new(null, "Todos los usuarios");
 
     private readonly GetSalesReportHandler _handler;
+    private readonly GetSaleDetailHandler _getSaleDetail;
     private readonly CancelSaleHandler _cancelSale;
+    private readonly ReturnSaleItemHandler _returnSaleItem;
     private readonly IToastService _toast;
     private readonly GetUsersHandler? _getUsers;
-    private List<SaleReportRowDto> _loadedRows = [];
+    private readonly TimeProvider _timeProvider;
     private int _loadVersion;
+    private CancellationTokenSource? _searchDebounceCts;
+    private CancellationTokenSource? _loadCts;
     private bool _suppressFilterReload;
     private Guid? _pendingActionSaleId;
     private Guid? _pendingReturnItemId;
@@ -131,15 +139,24 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
 
     public SalesReportViewModel(
         GetSalesReportHandler handler,
+        GetSaleDetailHandler getSaleDetail,
         CancelSaleHandler cancelSale,
+        ReturnSaleItemHandler returnSaleItem,
         IToastService toast,
-        GetUsersHandler? getUsers = null)
+        GetUsersHandler? getUsers = null,
+        TimeProvider? timeProvider = null)
     {
         _handler = handler;
+        _getSaleDetail = getSaleDetail;
         _cancelSale = cancelSale;
+        _returnSaleItem = returnSaleItem;
         _toast = toast;
         _getUsers = getUsers;
+        _timeProvider = timeProvider ?? TimeProvider.System;
+        Pagination = new PaginationStateViewModel(() => _ = LoadAsync(), defaultPageSize: 25);
     }
+
+    public PaginationStateViewModel Pagination { get; }
 
     public override string ModuleKey => "reports-sales";
 
@@ -200,6 +217,7 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     {
         if (!_suppressFilterReload)
         {
+            Pagination.ResetToFirstPage();
             _ = DebouncedLoadAsync();
         }
     }
@@ -208,6 +226,7 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     {
         if (!_suppressFilterReload)
         {
+            Pagination.ResetToFirstPage();
             _ = LoadAsync();
         }
     }
@@ -216,6 +235,7 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     {
         if (IsCustomSelected)
         {
+            Pagination.ResetToFirstPage();
             _ = LoadAsync();
         }
     }
@@ -224,6 +244,7 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     {
         if (IsCustomSelected)
         {
+            Pagination.ResetToFirstPage();
             _ = LoadAsync();
         }
     }
@@ -234,6 +255,7 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     private void SetDatePreset(string preset)
     {
         DatePreset = preset;
+        Pagination.ResetToFirstPage();
         _ = LoadAsync();
     }
 
@@ -250,7 +272,8 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
             IsSortAscending = true;
         }
 
-        ApplySort();
+        Pagination.ResetToFirstPage();
+        _ = LoadAsync();
     }
 
     [RelayCommand]
@@ -353,7 +376,7 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
 
         if (itemId.HasValue)
         {
-            var result = await _cancelSale.ReturnItemAsync(saleId, itemId.Value, parsedReturnQty);
+            var result = await _returnSaleItem.HandleAsync(saleId, itemId.Value, parsedReturnQty);
             if (result.IsFailure)
             {
                 _toast.ShowError(result.Error.Message);
@@ -384,17 +407,25 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
 
     private async Task DebouncedLoadAsync()
     {
-        var version = ++_loadVersion;
-        await Task.Delay(180);
-        if (version != _loadVersion)
-        {
-            return;
-        }
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _searchDebounceCts = cts;
 
-        await LoadAsync();
+        try
+        {
+            await Task.Delay(180, cts.Token);
+            if (!cts.IsCancellationRequested)
+            {
+                await LoadAsync();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
-    private async Task RefreshAllAsync()
+    public async Task RefreshAllAsync()
     {
         await LoadUserFilterOptionsAsync();
         await LoadAsync();
@@ -431,27 +462,46 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
         }
     }
 
-    private async Task LoadAsync()
+    public async Task LoadAsync()
     {
+        _searchDebounceCts?.Cancel();
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _loadCts = cts;
+
         var version = ++_loadVersion;
         IsLoading = true;
         try
         {
-            var (fromUtc, toUtc) = ResolveDateRange(DatePreset, CustomFromDate, CustomToDate);
-            var report = await _handler.HandleAsync(new SalesReportFilter(SearchText, fromUtc, toUtc, SelectedUserFilter?.Id));
-            if (version != _loadVersion)
+            var (fromUtc, toUtc) = ResolveDateRange(_timeProvider.GetLocalNow(), DatePreset, CustomFromDate, CustomToDate);
+            var pageRequest = Pagination.ToPageRequest(
+                SortColumn,
+                IsSortAscending ? SortDirection.Ascending : SortDirection.Descending);
+
+            var report = await _handler.HandleAsync(
+                new SalesReportFilter(SearchText, fromUtc, toUtc, SelectedUserFilter?.Id),
+                pageRequest,
+                cts.Token);
+
+            if (version != _loadVersion || cts.IsCancellationRequested)
             {
                 return;
             }
 
-            _loadedRows = report.Rows.ToList();
-            ApplySort();
+            Sales.Clear();
+            foreach (var row in report.Rows)
+            {
+                Sales.Add(new SaleReportItemViewModel(row, OpenDetailAsync));
+            }
+
+            Pagination.UpdateTotals(report.TotalCount, report.PageNumber);
 
             var summary = report.Summary;
             SalesCount = summary.ActiveTicketsCount;
             TotalSalesText = $"${summary.TotalSold.ToString("N2", CultureInfo.InvariantCulture)}";
             IsTotalProfitNegative = summary.TotalProfit < 0m;
-            TotalProfitText = FormatSignedCurrency(summary.TotalProfit);
+            TotalProfitText = CurrencyFormatting.FormatSignedCurrency(summary.TotalProfit);
             ItemsWithoutCostNote = summary.ItemsWithoutCostCount switch
             {
                 0 => null,
@@ -465,6 +515,9 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
             OnPropertyChanged(nameof(HasSales));
             OnPropertyChanged(nameof(IsEmpty));
         }
+        catch (OperationCanceledException)
+        {
+        }
         finally
         {
             if (version == _loadVersion)
@@ -474,47 +527,8 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
         }
     }
 
-    private void ApplySort()
-    {
-        IEnumerable<SaleReportRowDto> ordered = SortColumn switch
-        {
-            "folio" => IsSortAscending
-                ? _loadedRows.OrderBy(r => r.Folio)
-                : _loadedRows.OrderByDescending(r => r.Folio),
-            "customer" => IsSortAscending
-                ? _loadedRows.OrderBy(r => string.IsNullOrWhiteSpace(r.CustomerName) ? "Público en general" : r.CustomerName, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.Folio)
-                : _loadedRows.OrderByDescending(r => string.IsNullOrWhiteSpace(r.CustomerName) ? "Público en general" : r.CustomerName, StringComparer.CurrentCultureIgnoreCase).ThenByDescending(r => r.Folio),
-            "user" => IsSortAscending
-                ? _loadedRows.OrderBy(r => string.IsNullOrWhiteSpace(r.UserName) ? "—" : r.UserName, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.Folio)
-                : _loadedRows.OrderByDescending(r => string.IsNullOrWhiteSpace(r.UserName) ? "—" : r.UserName, StringComparer.CurrentCultureIgnoreCase).ThenByDescending(r => r.Folio),
-            "subtotal" => IsSortAscending
-                ? _loadedRows.OrderBy(r => r.Subtotal).ThenBy(r => r.Folio)
-                : _loadedRows.OrderByDescending(r => r.Subtotal).ThenByDescending(r => r.Folio),
-            "tax" => IsSortAscending
-                ? _loadedRows.OrderBy(r => r.TaxTotal).ThenBy(r => r.Folio)
-                : _loadedRows.OrderByDescending(r => r.TaxTotal).ThenByDescending(r => r.Folio),
-            "discount" => IsSortAscending
-                ? _loadedRows.OrderBy(r => r.DiscountTotal).ThenBy(r => r.Folio)
-                : _loadedRows.OrderByDescending(r => r.DiscountTotal).ThenByDescending(r => r.Folio),
-            "total" => IsSortAscending
-                ? _loadedRows.OrderBy(r => r.Total).ThenBy(r => r.Folio)
-                : _loadedRows.OrderByDescending(r => r.Total).ThenByDescending(r => r.Folio),
-            _ => IsSortAscending
-                ? _loadedRows.OrderBy(r => r.SoldAtUtc).ThenBy(r => r.Folio)
-                : _loadedRows.OrderByDescending(r => r.SoldAtUtc).ThenByDescending(r => r.Folio),
-        };
-
-        Sales.Clear();
-        foreach (var row in ordered)
-        {
-            Sales.Add(new SaleReportItemViewModel(row, OpenDetailAsync));
-        }
-    }
-
     public static string FormatSignedCurrency(decimal value)
-        => value < 0m
-            ? $"-${Math.Abs(value).ToString("N2", CultureInfo.InvariantCulture)}"
-            : $"${value.ToString("N2", CultureInfo.InvariantCulture)}";
+        => CurrencyFormatting.FormatSignedCurrency(value);
 
     private string FormatHeader(string label, string columnKey) =>
         SortColumn == columnKey
@@ -523,7 +537,7 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
 
     private async Task OpenDetailAsync(Guid saleId)
     {
-        var detail = await _handler.GetDetailAsync(saleId);
+        var detail = await _getSaleDetail.HandleAsync(saleId);
         if (detail is not null)
         {
             SelectedDetail = new SaleDetailViewModel(detail, RequestReturnItem);
@@ -531,11 +545,11 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     }
 
     private static (DateTimeOffset? FromUtc, DateTimeOffset? ToUtc) ResolveDateRange(
+        DateTimeOffset localNow,
         string preset,
         DateTime? customFromDate,
         DateTime? customToDate)
     {
-        var localNow = DateTimeOffset.Now;
         var todayStartLocal = new DateTimeOffset(localNow.Year, localNow.Month, localNow.Day, 0, 0, 0, localNow.Offset);
 
         return preset switch
@@ -662,7 +676,7 @@ public sealed class SaleDetailViewModel
     public bool IsProfitNegative => Dto.TotalProfit is < 0m;
 
     public string ProfitText => Dto.TotalProfit.HasValue
-        ? SalesReportViewModel.FormatSignedCurrency(Dto.TotalProfit.Value)
+        ? CurrencyFormatting.FormatSignedCurrency(Dto.TotalProfit.Value)
         : "—";
 
     public bool HasNotes => !string.IsNullOrWhiteSpace(Dto.Notes);

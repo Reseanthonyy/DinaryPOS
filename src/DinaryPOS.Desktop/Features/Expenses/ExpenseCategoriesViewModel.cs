@@ -224,9 +224,18 @@ public sealed partial class ExpenseCategoriesViewModel : PageViewModelBase
     private void ApplyFilter()
     {
         var term = SearchText?.Trim() ?? string.Empty;
-        var filtered = string.IsNullOrEmpty(term)
-            ? _allCategories
-            : _allCategories.Where(c => c.Name.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+        IReadOnlyList<ExpenseCategoryDto> filtered;
+        if (string.IsNullOrEmpty(term))
+        {
+            filtered = _allCategories;
+        }
+        else
+        {
+            var normalizedTerm = SearchTextNormalizer.Normalize(term);
+            filtered = _allCategories
+                .Where(c => SearchTextNormalizer.Matches(c.Name, normalizedTerm))
+                .ToList();
+        }
 
         Categories.Clear();
         foreach (var dto in filtered)

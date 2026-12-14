@@ -1,9 +1,12 @@
 using DinaryPOS.Application;
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Features.Inventory.GetProductById;
+using DinaryPOS.Application.Features.Inventory.QuickCreateLookup;
 using DinaryPOS.Application.Features.Inventory.SaveProduct;
 using DinaryPOS.Application.Features.Reports.CancelSale;
+using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
+using DinaryPOS.Application.Features.Reports.ReturnSaleItem;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
 using DinaryPOS.Application.Features.Sales.PosCustomers;
@@ -219,6 +222,7 @@ public sealed class SalesIntegrationTests : IAsyncLifetime
 
         // Verify Sales Report query + Summary + Detail query + SQLite native UTC range filter
         var reportHandler = _services.GetRequiredService<GetSalesReportHandler>();
+        var getSaleDetail = _services.GetRequiredService<GetSaleDetailHandler>();
         var nowUtc = DateTimeOffset.UtcNow;
         var report = await reportHandler.HandleAsync(new SalesReportFilter(
             SearchText: "Carlos",
@@ -237,7 +241,7 @@ public sealed class SalesIntegrationTests : IAsyncLifetime
         Assert.Empty(outOfRange.Rows);
         Assert.Equal(0, outOfRange.Summary.ActiveTicketsCount);
 
-        var detail = await reportHandler.GetDetailAsync(row.Id);
+        var detail = await getSaleDetail.HandleAsync(row.Id);
         Assert.NotNull(detail);
         Assert.Single(detail.Items);
         Assert.Equal("Jabón Zote", detail.Items[0].ProductName);
@@ -248,8 +252,9 @@ public sealed class SalesIntegrationTests : IAsyncLifetime
     {
         var saveProduct = _services.GetRequiredService<SaveProductHandler>();
         var completeSale = _services.GetRequiredService<CompleteSaleHandler>();
-        var reportHandler = _services.GetRequiredService<GetSalesReportHandler>();
+        var getSaleDetail = _services.GetRequiredService<GetSaleDetailHandler>();
         var cancelSale = _services.GetRequiredService<CancelSaleHandler>();
+        var returnSaleItem = _services.GetRequiredService<ReturnSaleItemHandler>();
         var dbFactory = _services.GetRequiredService<IDbContextFactory<DinaryPosDbContext>>();
 
         var p1 = await saveProduct.CreateAsync(new SaveProductRequest(
@@ -304,16 +309,16 @@ public sealed class SalesIntegrationTests : IAsyncLifetime
         // 2*20 + 3*15 = 85
         Assert.Equal(85m, saleResult.Value.Total);
 
-        var detailBefore = await reportHandler.GetDetailAsync(saleResult.Value.SaleId);
+        var detailBefore = await getSaleDetail.HandleAsync(saleResult.Value.SaleId);
         Assert.NotNull(detailBefore);
         var p1ItemId = detailBefore.Items.Single(i => i.ProductName == "Refresco 600ml").Id;
 
         // 1) Partial return of p1 (2 units): stock of p1 goes 8 -> 10, ticket stays Completed with Total = 45
-        var returnRes = await cancelSale.ReturnItemAsync(saleResult.Value.SaleId, p1ItemId);
+        var returnRes = await returnSaleItem.HandleAsync(saleResult.Value.SaleId, p1ItemId);
         Assert.True(returnRes.IsSuccess);
         Assert.False(returnRes.Value);
 
-        var detailMid = await reportHandler.GetDetailAsync(saleResult.Value.SaleId);
+        var detailMid = await getSaleDetail.HandleAsync(saleResult.Value.SaleId);
         Assert.NotNull(detailMid);
         Assert.Equal(SaleStatus.Completed, detailMid.Status);
         Assert.Equal(45m, detailMid.Total);
@@ -324,7 +329,7 @@ public sealed class SalesIntegrationTests : IAsyncLifetime
         var cancelRes = await cancelSale.CancelTicketAsync(saleResult.Value.SaleId);
         Assert.True(cancelRes.IsSuccess);
 
-        var detailAfterCancel = await reportHandler.GetDetailAsync(saleResult.Value.SaleId);
+        var detailAfterCancel = await getSaleDetail.HandleAsync(saleResult.Value.SaleId);
         Assert.NotNull(detailAfterCancel);
         Assert.Equal(SaleStatus.Cancelled, detailAfterCancel.Status);
         Assert.Equal(85m, detailAfterCancel.RefundedAmount);
@@ -418,5 +423,109 @@ public sealed class SalesIntegrationTests : IAsyncLifetime
         // Partial barcode match via SQLite LIKE fast path
         var byBarcode = await posCatalog.SearchAsync("999000", limit: 12);
         Assert.Single(byBarcode);
+    }
+
+    [Fact]
+    public async Task GetPosCatalog_DefaultToFirstGroupAndCaseInsensitiveBarcode_ShouldFilterAndSortNoCase()
+    {
+        var quickCreate = _services.GetRequiredService<QuickCreateLookupHandler>();
+        var saveProduct = _services.GetRequiredService<SaveProductHandler>();
+        var posCatalog = _services.GetRequiredService<GetPosCatalogHandler>();
+
+        var initial = await posCatalog.HandleAsync(defaultToFirstGroup: true);
+        Assert.NotEmpty(initial.SalesGroups);
+        var firstGroupId = initial.SalesGroups[0].Id;
+
+        var secondGroup = await quickCreate.CreateSalesGroupAsync("Botanas");
+        Assert.True(secondGroup.IsSuccess);
+
+        var refresco = await saveProduct.CreateAsync(new SaveProductRequest(
+            Name: "Refresco Naranja",
+            Description: null,
+            LocationReference: null,
+            Barcode: "AbC-001",
+            CurrentStock: 10m,
+            MinStock: null,
+            MaxStock: null,
+            UnitOfMeasureId: Guid.Empty,
+            CategoryId: null,
+            SupplierId: null,
+            PurchasePrice: 10m,
+            SalePrice: 18m,
+            WholesaleMinQuantity: null,
+            WholesalePrice: null,
+            TaxRate: null,
+            SourceImageFilePath: null,
+            RemoveExistingImage: false,
+            SalesGroupIds: [firstGroupId]));
+        Assert.True(refresco.IsSuccess);
+
+        var aguaLowercase = await saveProduct.CreateAsync(new SaveProductRequest(
+            Name: "agua mineral 600ml",
+            Description: null,
+            LocationReference: null,
+            Barcode: "750900001",
+            CurrentStock: 12m,
+            MinStock: null,
+            MaxStock: null,
+            UnitOfMeasureId: Guid.Empty,
+            CategoryId: null,
+            SupplierId: null,
+            PurchasePrice: 8m,
+            SalePrice: 14m,
+            WholesaleMinQuantity: null,
+            WholesalePrice: null,
+            TaxRate: null,
+            SourceImageFilePath: null,
+            RemoveExistingImage: false,
+            SalesGroupIds: [firstGroupId]));
+        Assert.True(aguaLowercase.IsSuccess);
+
+        var otherGroupProd = await saveProduct.CreateAsync(new SaveProductRequest(
+            Name: "Papas Saladas",
+            Description: null,
+            LocationReference: null,
+            Barcode: "750900002",
+            CurrentStock: 15m,
+            MinStock: null,
+            MaxStock: null,
+            UnitOfMeasureId: Guid.Empty,
+            CategoryId: null,
+            SupplierId: null,
+            PurchasePrice: 9m,
+            SalePrice: 16m,
+            WholesaleMinQuantity: null,
+            WholesalePrice: null,
+            TaxRate: null,
+            SourceImageFilePath: null,
+            RemoveExistingImage: false,
+            SalesGroupIds: [secondGroup.Value.Id]));
+        Assert.True(otherGroupProd.IsSuccess);
+
+        var catalog = await posCatalog.HandleAsync(defaultToFirstGroup: true);
+        Assert.Equal(firstGroupId, catalog.SelectedSalesGroupId);
+        Assert.Equal(["agua mineral 600ml", "Refresco Naranja"], catalog.Products.Select(p => p.Name).ToArray());
+
+        var scannedUpper = await posCatalog.FindByBarcodeAsync("abc-001");
+        Assert.NotNull(scannedUpper);
+        Assert.Equal(refresco.Value, scannedUpper.Id);
+    }
+
+    [Fact]
+    public async Task PosCustomers_SearchAsync_ShouldRespectLimitSortNoCaseAndMatchAccents()
+    {
+        var customersHandler = _services.GetRequiredService<PosCustomersHandler>();
+
+        Assert.True((await customersHandler.CreateAsync(new QuickCreateCustomerRequest("Zaira López", "55-3000-0001", null))).IsSuccess);
+        Assert.True((await customersHandler.CreateAsync(new QuickCreateCustomerRequest("andrés Pérez", "55-3000-0002", null))).IsSuccess);
+        Assert.True((await customersHandler.CreateAsync(new QuickCreateCustomerRequest("Beatriz Gómez", "55-3000-0003", null))).IsSuccess);
+
+        var limited = await customersHandler.SearchAsync(limit: 2);
+        Assert.Equal(2, limited.Count);
+        Assert.Equal(["andrés Pérez", "Beatriz Gómez"], limited.Select(c => c.Name).ToArray());
+
+        var accentMatch = await customersHandler.SearchAsync("andres", limit: 10);
+        var matched = Assert.Single(accentMatch);
+        Assert.Equal("andrés Pérez", matched.Name);
     }
 }

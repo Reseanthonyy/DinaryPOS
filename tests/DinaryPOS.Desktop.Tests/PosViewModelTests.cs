@@ -359,6 +359,38 @@ public sealed class PosViewModelTests
         Assert.Empty(ticket2.Lines);
         Assert.Equal(2m, ticket1.Lines[0].Quantity);
     }
+
+    [Fact]
+    public async Task OnNavigatedTo_FirstLoad_ShouldLoadDefaultGroupInSingleCallWithoutUnfilteredFetch()
+    {
+        var (vm, _, saleRepo, _, _) = CreatePosHarness();
+        var secondGroupId = Guid.CreateVersion7();
+        saleRepo.Groups.Add(new SalesGroupLookupDto(secondGroupId, "Bebidas", "#0EA5E9", false));
+
+        var secondGroupProduct = new PosProductDto(
+            Id: Guid.CreateVersion7(),
+            Name: "Jugo Verde 500ml",
+            Barcode: "75010099",
+            UnitSymbol: "pz",
+            CurrentStock: 10m,
+            SalePrice: 25m,
+            WholesaleMinQuantity: null,
+            WholesalePrice: null,
+            TaxRate: null,
+            ImagePath: null,
+            ImageAbsolutePath: null);
+        saleRepo.Catalog.Add((secondGroupProduct, new HashSet<Guid> { secondGroupId }));
+
+        await vm.LoadGroupCatalogAsyncForTest();
+
+        var call = Assert.Single(saleRepo.CatalogCalls);
+        Assert.Null(call.SearchText);
+        Assert.Null(call.SalesGroupId);
+        Assert.True(call.DefaultToFirstGroup);
+
+        Assert.Equal(2, vm.GroupProducts.Count);
+        Assert.DoesNotContain(vm.GroupProducts, p => p.Product.Id == secondGroupProduct.Id);
+    }
 }
 
 internal static class PosViewModelTestExtensions

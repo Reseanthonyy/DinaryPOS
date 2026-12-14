@@ -2,8 +2,10 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountDetail;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
 using DinaryPOS.Desktop.Common;
+using DinaryPOS.Desktop.Controls;
 using DinaryPOS.Domain.InventoryCounts;
 
 namespace DinaryPOS.Desktop.Features.InventoryCounts;
@@ -47,7 +49,10 @@ internal static class InventoryCountFormatting
 public sealed partial class CompletedInventoryCountsViewModel : PageViewModelBase
 {
     private readonly GetInventoryCountsHandler _getInventoryCounts;
+    private readonly GetInventoryCountDetailHandler _getInventoryCountDetail;
     private int _loadVersion;
+    private CancellationTokenSource? _searchDebounceCts;
+    private CancellationTokenSource? _loadCts;
 
     [ObservableProperty]
     private string _searchText = string.Empty;
@@ -59,10 +64,16 @@ public sealed partial class CompletedInventoryCountsViewModel : PageViewModelBas
     [NotifyPropertyChangedFor(nameof(IsDetailOpen))]
     private InventoryCountDetailModalViewModel? _selectedDetail;
 
-    public CompletedInventoryCountsViewModel(GetInventoryCountsHandler getInventoryCounts)
+    public CompletedInventoryCountsViewModel(
+        GetInventoryCountsHandler getInventoryCounts,
+        GetInventoryCountDetailHandler getInventoryCountDetail)
     {
         _getInventoryCounts = getInventoryCounts;
+        _getInventoryCountDetail = getInventoryCountDetail;
+        Pagination = new PaginationStateViewModel(() => _ = LoadAsync(), defaultPageSize: 25);
     }
+
+    public PaginationStateViewModel Pagination { get; }
 
     public override string ModuleKey => "inventory-counts-completed";
 
@@ -87,30 +98,48 @@ public sealed partial class CompletedInventoryCountsViewModel : PageViewModelBas
         _ = LoadAsync();
     }
 
-    partial void OnSearchTextChanged(string value) => _ = DebouncedLoadAsync();
+    partial void OnSearchTextChanged(string value)
+    {
+        Pagination.ResetToFirstPage();
+        _ = DebouncedLoadAsync();
+    }
 
     partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(IsEmpty));
 
     public async Task LoadAsync()
     {
+        _searchDebounceCts?.Cancel();
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _loadCts = cts;
+
         var version = ++_loadVersion;
         IsLoading = true;
         try
         {
-            var items = await _getInventoryCounts.GetCompletedAsync(SearchText);
-            if (version != _loadVersion)
+            var page = await _getInventoryCounts.GetCompletedPageAsync(
+                Pagination.ToPageRequest(),
+                SearchText,
+                cts.Token);
+
+            if (version != _loadVersion || cts.IsCancellationRequested)
             {
                 return;
             }
 
             Counts.Clear();
-            foreach (var item in items)
+            foreach (var item in page.Items)
             {
                 Counts.Add(new CompletedInventoryCountRowViewModel(item, OpenDetailAsync));
             }
 
+            Pagination.UpdateTotals(page.TotalCount, page.PageNumber);
             OnPropertyChanged(nameof(HasCounts));
             OnPropertyChanged(nameof(IsEmpty));
+        }
+        catch (OperationCanceledException)
+        {
         }
         finally
         {
@@ -123,19 +152,27 @@ public sealed partial class CompletedInventoryCountsViewModel : PageViewModelBas
 
     private async Task DebouncedLoadAsync()
     {
-        var version = ++_loadVersion;
-        await Task.Delay(200);
-        if (version != _loadVersion)
-        {
-            return;
-        }
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _searchDebounceCts = cts;
 
-        await LoadAsync();
+        try
+        {
+            await Task.Delay(180, cts.Token);
+            if (!cts.IsCancellationRequested)
+            {
+                await LoadAsync();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     private async Task OpenDetailAsync(Guid inventoryCountId)
     {
-        var detail = await _getInventoryCounts.GetDetailAsync(inventoryCountId);
+        var detail = await _getInventoryCountDetail.HandleAsync(inventoryCountId);
         if (detail is not null)
         {
             SelectedDetail = new InventoryCountDetailModalViewModel(detail);

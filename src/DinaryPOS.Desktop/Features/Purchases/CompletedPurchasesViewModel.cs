@@ -2,8 +2,10 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DinaryPOS.Application.Features.Purchases.GetPurchaseDetail;
 using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Desktop.Common;
+using DinaryPOS.Desktop.Controls;
 using DinaryPOS.Domain.Purchases;
 
 namespace DinaryPOS.Desktop.Features.Purchases;
@@ -11,7 +13,10 @@ namespace DinaryPOS.Desktop.Features.Purchases;
 public sealed partial class CompletedPurchasesViewModel : PageViewModelBase
 {
     private readonly GetPurchasesHandler _getPurchases;
+    private readonly GetPurchaseDetailHandler _getPurchaseDetail;
     private int _loadVersion;
+    private CancellationTokenSource? _searchDebounceCts;
+    private CancellationTokenSource? _loadCts;
 
     [ObservableProperty]
     private string _searchText = string.Empty;
@@ -23,10 +28,16 @@ public sealed partial class CompletedPurchasesViewModel : PageViewModelBase
     [NotifyPropertyChangedFor(nameof(IsDetailOpen))]
     private PurchaseDetailModalViewModel? _selectedDetail;
 
-    public CompletedPurchasesViewModel(GetPurchasesHandler getPurchases)
+    public CompletedPurchasesViewModel(
+        GetPurchasesHandler getPurchases,
+        GetPurchaseDetailHandler getPurchaseDetail)
     {
         _getPurchases = getPurchases;
+        _getPurchaseDetail = getPurchaseDetail;
+        Pagination = new PaginationStateViewModel(() => _ = LoadAsync(), defaultPageSize: 25);
     }
+
+    public PaginationStateViewModel Pagination { get; }
 
     public override string ModuleKey => "purchases-completed";
 
@@ -51,30 +62,48 @@ public sealed partial class CompletedPurchasesViewModel : PageViewModelBase
         _ = LoadAsync();
     }
 
-    partial void OnSearchTextChanged(string value) => _ = DebouncedLoadAsync();
+    partial void OnSearchTextChanged(string value)
+    {
+        Pagination.ResetToFirstPage();
+        _ = DebouncedLoadAsync();
+    }
 
     partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(IsEmpty));
 
     public async Task LoadAsync()
     {
+        _searchDebounceCts?.Cancel();
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _loadCts = cts;
+
         var version = ++_loadVersion;
         IsLoading = true;
         try
         {
-            var items = await _getPurchases.GetCompletedAsync(SearchText);
-            if (version != _loadVersion)
+            var page = await _getPurchases.GetCompletedPageAsync(
+                Pagination.ToPageRequest(),
+                SearchText,
+                cts.Token);
+
+            if (version != _loadVersion || cts.IsCancellationRequested)
             {
                 return;
             }
 
             Purchases.Clear();
-            foreach (var item in items)
+            foreach (var item in page.Items)
             {
                 Purchases.Add(new CompletedPurchaseRowViewModel(item, OpenDetailAsync));
             }
 
+            Pagination.UpdateTotals(page.TotalCount, page.PageNumber);
             OnPropertyChanged(nameof(HasPurchases));
             OnPropertyChanged(nameof(IsEmpty));
+        }
+        catch (OperationCanceledException)
+        {
         }
         finally
         {
@@ -87,19 +116,27 @@ public sealed partial class CompletedPurchasesViewModel : PageViewModelBase
 
     private async Task DebouncedLoadAsync()
     {
-        var version = ++_loadVersion;
-        await Task.Delay(200);
-        if (version != _loadVersion)
-        {
-            return;
-        }
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _searchDebounceCts = cts;
 
-        await LoadAsync();
+        try
+        {
+            await Task.Delay(180, cts.Token);
+            if (!cts.IsCancellationRequested)
+            {
+                await LoadAsync();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     private async Task OpenDetailAsync(Guid purchaseId)
     {
-        var detail = await _getPurchases.GetDetailAsync(purchaseId);
+        var detail = await _getPurchaseDetail.HandleAsync(purchaseId);
         if (detail is not null)
         {
             SelectedDetail = new PurchaseDetailModalViewModel(detail);

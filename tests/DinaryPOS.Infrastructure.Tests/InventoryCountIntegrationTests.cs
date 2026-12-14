@@ -10,6 +10,7 @@ using DinaryPOS.Application.Features.Inventory.SetProductActive;
 using DinaryPOS.Application.Features.InventoryCounts.CompleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.DeleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountCatalog;
+using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountDetail;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
 using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
 using DinaryPOS.Application.Features.Reports.GetMonthlyProfit;
@@ -244,7 +245,8 @@ public sealed class InventoryCountIntegrationTests : IAsyncLifetime
             RemoveExistingImage: false,
             SalesGroupIds: []))).IsSuccess);
 
-        var completedDetailAfterLaterChanges = await getCounts.GetDetailAsync(completedSummary.Id);
+        var getCountDetail = _services.GetRequiredService<GetInventoryCountDetailHandler>();
+        var completedDetailAfterLaterChanges = await getCountDetail.HandleAsync(completedSummary.Id);
         Assert.NotNull(completedDetailAfterLaterChanges);
         var frozenCoca = Assert.Single(completedDetailAfterLaterChanges!.Items, i => i.ProductId == p1);
         Assert.Equal(14m, frozenCoca.PreviousStockSnapshot); // Was 14 at completion (after selling 1 from 15), NOT 20!
@@ -314,7 +316,8 @@ public sealed class InventoryCountIntegrationTests : IAsyncLifetime
             SalesGroupIds: []))).IsSuccess);
 
         // Opening draft detail should calculate live difference against 10 and $16.00
-        var liveDraftDetail = await getCounts.GetDetailAsync(draftRes.Value.InventoryCountId);
+        var getCountDetail = _services.GetRequiredService<GetInventoryCountDetailHandler>();
+        var liveDraftDetail = await getCountDetail.HandleAsync(draftRes.Value.InventoryCountId);
         Assert.NotNull(liveDraftDetail);
         var liveLine = Assert.Single(liveDraftDetail!.Items);
         Assert.Equal(10m, liveLine.PreviousStockSnapshot);
@@ -462,5 +465,69 @@ public sealed class InventoryCountIntegrationTests : IAsyncLifetime
         Assert.True(byIds.ContainsKey(cafe));
         Assert.True(byIds.ContainsKey(sinProv));
         Assert.False(byIds.ContainsKey(inactivo));
+    }
+
+    [Fact]
+    public async Task GetCompletedPage_SqlAggregatesPaginationAndAccentInsensitiveSearch_ShouldQuerySqliteCleanly()
+    {
+        var saveProduct = _services.GetRequiredService<SaveProductHandler>();
+        var saveCount = _services.GetRequiredService<SaveInventoryCountHandler>();
+        var getCounts = _services.GetRequiredService<GetInventoryCountsHandler>();
+
+        async Task<Guid> MakeProdAsync(string name, decimal stock)
+            => (await saveProduct.CreateAsync(new SaveProductRequest(
+                Name: name,
+                Description: null,
+                LocationReference: null,
+                Barcode: null,
+                CurrentStock: stock,
+                MinStock: 1m,
+                MaxStock: null,
+                UnitOfMeasureId: Guid.Empty,
+                CategoryId: null,
+                SupplierId: null,
+                PurchasePrice: 10m,
+                SalePrice: 20m,
+                WholesaleMinQuantity: null,
+                WholesalePrice: null,
+                TaxRate: null,
+                SourceImageFilePath: null,
+                RemoveExistingImage: false,
+                SalesGroupIds: []))).Value;
+
+        var prodA = await MakeProdAsync("Arroz", 5m);
+        var prodB = await MakeProdAsync("Frijol", 10m);
+
+        // #I00001: prodA adjusted (5 -> 7), prodB unchanged (10 -> 10) => ItemsCount = 2, AdjustedItemsCount = 1
+        Assert.True((await saveCount.HandleAsync(new SaveInventoryCountRequest(
+            null,
+            "Pasillo lácteos",
+            CompleteNow: true,
+            [
+                new SaveInventoryCountItemRequest(prodA, 7m),
+                new SaveInventoryCountItemRequest(prodB, 10m),
+            ]))).IsSuccess);
+
+        // #I00002 & #I00003
+        Assert.True((await saveCount.HandleAsync(new SaveInventoryCountRequest(
+            null, "Conteo almacén", CompleteNow: true, [new SaveInventoryCountItemRequest(prodA, 7m)]))).IsSuccess);
+        Assert.True((await saveCount.HandleAsync(new SaveInventoryCountRequest(
+            null, "Cierre viernes", CompleteNow: true, [new SaveInventoryCountItemRequest(prodB, 12m)]))).IsSuccess);
+
+        var page1 = await getCounts.GetCompletedPageAsync(new PageRequest(1, 2));
+        Assert.Equal(3, page1.TotalCount);
+        Assert.Equal(["#I00003", "#I00002"], page1.Items.Select(x => x.FolioDisplay).ToArray());
+
+        var page2 = await getCounts.GetCompletedPageAsync(new PageRequest(2, 2));
+        var firstCount = Assert.Single(page2.Items);
+        Assert.Equal("#I00001", firstCount.FolioDisplay);
+        Assert.Equal(2, firstCount.ItemsCount);
+        Assert.Equal(1, firstCount.AdjustedItemsCount);
+
+        var searchLacteos = await getCounts.GetCompletedPageAsync(new PageRequest(1, 10), searchText: "lacteos");
+        Assert.Equal("#I00001", Assert.Single(searchLacteos.Items).FolioDisplay);
+
+        var searchAlmacen = await getCounts.GetCompletedPageAsync(new PageRequest(1, 10), searchText: "almacen");
+        Assert.Equal("#I00002", Assert.Single(searchAlmacen.Items).FolioDisplay);
     }
 }

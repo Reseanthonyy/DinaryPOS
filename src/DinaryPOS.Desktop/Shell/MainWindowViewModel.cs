@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DinaryPOS.Application.Abstractions.Security;
 using DinaryPOS.Application.Abstractions.Storage;
-using DinaryPOS.Application.Features.Expenses.Recurring;
+using DinaryPOS.Application.Features.Expenses.ProcessDueRecurringExpenses;
 using DinaryPOS.Application.Features.Users;
 using DinaryPOS.Desktop.Common;
 using DinaryPOS.Desktop.Features.CashRegister;

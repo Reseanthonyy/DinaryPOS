@@ -37,8 +37,9 @@ public sealed class PosCustomersHandler
 
     public Task<IReadOnlyList<CustomerLookupDto>> SearchAsync(
         string? searchText = null,
+        int limit = 50,
         CancellationToken cancellationToken = default)
-        => _repository.SearchActiveAsync(searchText, cancellationToken);
+        => _repository.SearchActiveAsync(searchText, limit, cancellationToken);
 
     public async Task<Result<CustomerLookupDto>> CreateAsync(
         QuickCreateCustomerRequest request,

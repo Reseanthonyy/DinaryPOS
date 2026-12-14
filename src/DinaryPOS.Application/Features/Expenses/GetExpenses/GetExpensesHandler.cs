@@ -1,4 +1,5 @@
 using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Common.Pagination;
 using DinaryPOS.Domain.Expenses;
 
 namespace DinaryPOS.Application.Features.Expenses.GetExpenses;
@@ -24,7 +25,9 @@ public sealed record ExpenseDto(
 public sealed record ExpensesQueryResult(
     IReadOnlyList<ExpenseDto> Rows,
     int Count,
-    decimal TotalAmount);
+    decimal TotalAmount,
+    int PageNumber = 1,
+    int? PageSize = null);
 
 public sealed class GetExpensesHandler
 {
@@ -38,5 +41,11 @@ public sealed class GetExpensesHandler
     public Task<ExpensesQueryResult> HandleAsync(
         ExpensesFilter filter,
         CancellationToken cancellationToken = default)
-        => _repository.GetExpensesAsync(filter, cancellationToken);
+        => _repository.GetExpensesAsync(filter, pageRequest: null, cancellationToken);
+
+    public Task<ExpensesQueryResult> HandleAsync(
+        ExpensesFilter filter,
+        PageRequest pageRequest,
+        CancellationToken cancellationToken = default)
+        => _repository.GetExpensesAsync(filter, pageRequest, cancellationToken);
 }

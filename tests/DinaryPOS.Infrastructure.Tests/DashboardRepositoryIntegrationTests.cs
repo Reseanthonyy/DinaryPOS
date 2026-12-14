@@ -5,7 +5,8 @@ using DinaryPOS.Application.Features.Expenses.SaveExpense;
 using DinaryPOS.Application.Features.Inventory.SaveProduct;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
 using DinaryPOS.Application.Features.Reports.CancelSale;
-using DinaryPOS.Application.Features.Reports.GetSalesReport;
+using DinaryPOS.Application.Features.Reports.GetSaleDetail;
+using DinaryPOS.Application.Features.Reports.ReturnSaleItem;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Domain.Expenses;
 using Microsoft.Extensions.DependencyInjection;
@@ -162,8 +163,8 @@ public sealed class DashboardRepositoryIntegrationTests : IAsyncLifetime
     public async Task GetSummaryAsync_PartialReturns_ReflectsNetSalesProfitAndTopProducts()
     {
         var completeSale = _services.GetRequiredService<CompleteSaleHandler>();
-        var cancelSale = _services.GetRequiredService<CancelSaleHandler>();
-        var salesReport = _services.GetRequiredService<GetSalesReportHandler>();
+        var getSaleDetail = _services.GetRequiredService<GetSaleDetailHandler>();
+        var returnSaleItem = _services.GetRequiredService<ReturnSaleItemHandler>();
         var dashboard = _services.GetRequiredService<GetDashboardSummaryHandler>();
 
         var cheeseId = await CreateProductAsync("Queso", stock: 10m, minStock: 1m, purchasePrice: 10m, salePrice: 25m);
@@ -175,9 +176,9 @@ public sealed class DashboardRepositoryIntegrationTests : IAsyncLifetime
             TransferAmount: 0m));
         Assert.True(saleRes.IsSuccess);
 
-        var detail = await salesReport.GetDetailAsync(saleRes.Value.SaleId);
+        var detail = await getSaleDetail.HandleAsync(saleRes.Value.SaleId);
         Assert.NotNull(detail);
-        Assert.True((await cancelSale.ReturnItemAsync(saleRes.Value.SaleId, detail!.Items[0].Id, 1m)).IsSuccess);
+        Assert.True((await returnSaleItem.HandleAsync(saleRes.Value.SaleId, detail!.Items[0].Id, 1m)).IsSuccess);
 
         var summary = await dashboard.HandleAsync(DashboardPeriod.Today);
 

@@ -1,19 +1,25 @@
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Abstractions.Security;
 using DinaryPOS.Application.Abstractions.Storage;
+using DinaryPOS.Application.Common.Pagination;
+using DinaryPOS.Application.Features.Expenses.ConfirmRecurringPayment;
 using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
 using DinaryPOS.Application.Features.Expenses.GetExpenses;
-using DinaryPOS.Application.Features.Expenses.Recurring;
+using DinaryPOS.Application.Features.Expenses.GetRecurringExpenses;
+using DinaryPOS.Application.Features.Expenses.ProcessDueRecurringExpenses;
 using DinaryPOS.Application.Features.Expenses.SaveExpense;
 using DinaryPOS.Application.Features.Expenses.SaveExpenseCategory;
+using DinaryPOS.Application.Features.Expenses.SaveRecurringExpense;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
 using DinaryPOS.Application.Features.InventoryCounts.CompleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.DeleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountCatalog;
+using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountDetail;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
 using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
 using DinaryPOS.Application.Features.Purchases.DeletePurchaseDraft;
 using DinaryPOS.Application.Features.Purchases.GetPurchaseCatalog;
+using DinaryPOS.Application.Features.Purchases.GetPurchaseDetail;
 using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
 using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
@@ -151,8 +157,11 @@ public sealed class UsersViewModelTests
         public Task<Result> DeleteCategoryAsync(Guid categoryId, CancellationToken cancellationToken = default)
             => Task.FromResult(Result.Success());
 
-        public Task<ExpensesQueryResult> GetExpensesAsync(ExpensesFilter filter, CancellationToken cancellationToken = default)
-            => Task.FromResult(new ExpensesQueryResult([], 0, 0m));
+        public Task<ExpensesQueryResult> GetExpensesAsync(
+            ExpensesFilter filter,
+            PageRequest? pageRequest = null,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(new ExpensesQueryResult([], 0, 0m, 1, pageRequest?.NormalizedPageSize));
 
         public Task<Result<Guid>> SaveExpenseAsync(SaveExpenseRequest request, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
             => Task.FromResult(Result.Success(Guid.CreateVersion7()));
@@ -216,20 +225,22 @@ public sealed class UsersViewModelTests
         var getPurchaseCatalog = new GetPurchaseCatalogHandler(purchaseRepo);
         var getSuppliers = new GetSuppliersHandler(supplierRepo);
         var getPurchases = new GetPurchasesHandler(purchaseRepo);
+        var getPurchaseDetail = new GetPurchaseDetailHandler(purchaseRepo);
         var savePurchase = new SavePurchaseHandler(purchaseRepo, TimeProvider.System, currentUser);
         var purchasesHub = new PurchasesHubViewModel(
-            new PurchaseDraftsViewModel(getPurchases, new DeletePurchaseDraftHandler(purchaseRepo), toast),
-            new PurchaseCreateViewModel(getPurchaseCatalog, getSuppliers, getPurchases, savePurchase, toast),
-            new CompletedPurchasesViewModel(getPurchases));
+            new PurchaseDraftsViewModel(getPurchases, getPurchaseDetail, new DeletePurchaseDraftHandler(purchaseRepo), toast),
+            new PurchaseCreateViewModel(getPurchaseCatalog, getSuppliers, getPurchaseDetail, savePurchase, toast),
+            new CompletedPurchasesViewModel(getPurchases, getPurchaseDetail));
 
         var getInventoryCountCatalog = new GetInventoryCountCatalogHandler(inventoryCountRepo);
         var getInventoryCounts = new GetInventoryCountsHandler(inventoryCountRepo);
+        var getInventoryCountDetail = new GetInventoryCountDetailHandler(inventoryCountRepo);
         var saveInventoryCount = new SaveInventoryCountHandler(inventoryCountRepo, TimeProvider.System, currentUser);
         var completeInventoryCountDraft = new CompleteInventoryCountDraftHandler(inventoryCountRepo, TimeProvider.System, currentUser);
         var inventoryCountsHub = new InventoryCountsHubViewModel(
-            new InventoryCountDraftsViewModel(getInventoryCounts, completeInventoryCountDraft, new DeleteInventoryCountDraftHandler(inventoryCountRepo), toast),
-            new InventoryCountCreateViewModel(getInventoryCountCatalog, getSuppliers, getInventoryCounts, saveInventoryCount, toast),
-            new CompletedInventoryCountsViewModel(getInventoryCounts));
+            new InventoryCountDraftsViewModel(getInventoryCounts, getInventoryCountDetail, completeInventoryCountDraft, new DeleteInventoryCountDraftHandler(inventoryCountRepo), toast),
+            new InventoryCountCreateViewModel(getInventoryCountCatalog, getSuppliers, getInventoryCountDetail, saveInventoryCount, toast),
+            new CompletedInventoryCountsViewModel(getInventoryCounts, getInventoryCountDetail));
 
         var processRecurring = new ProcessDueRecurringExpensesHandler(new StubExpenseRepository(), TimeProvider.System);
 

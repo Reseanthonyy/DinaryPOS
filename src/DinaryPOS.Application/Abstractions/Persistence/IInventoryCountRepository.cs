@@ -1,5 +1,6 @@
 using DinaryPOS.Application.Common.Pagination;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountCatalog;
+using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountDetail;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
 using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
 using DinaryPOS.Domain.Common;
@@ -24,6 +25,12 @@ public interface IInventoryCountRepository
 
     Task<IReadOnlyList<InventoryCountSummaryDto>> GetInventoryCountsAsync(
         InventoryCountStatus status,
+        string? searchText = null,
+        CancellationToken cancellationToken = default);
+
+    Task<PagedResult<InventoryCountSummaryDto>> GetInventoryCountsPageAsync(
+        InventoryCountStatus status,
+        PageRequest pageRequest,
         string? searchText = null,
         CancellationToken cancellationToken = default);
 

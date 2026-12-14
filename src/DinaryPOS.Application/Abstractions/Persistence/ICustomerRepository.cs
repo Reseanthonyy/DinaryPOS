@@ -7,6 +7,7 @@ public interface ICustomerRepository
 {
     Task<IReadOnlyList<CustomerLookupDto>> SearchActiveAsync(
         string? searchText = null,
+        int limit = 50,
         CancellationToken cancellationToken = default);
 
     Task<Customer?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);

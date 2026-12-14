@@ -6,6 +6,7 @@ using DinaryPOS.Application.Features.Inventory.SaveProduct;
 using DinaryPOS.Application.Features.Inventory.SetProductActive;
 using DinaryPOS.Application.Features.Purchases.DeletePurchaseDraft;
 using DinaryPOS.Application.Features.Purchases.GetPurchaseCatalog;
+using DinaryPOS.Application.Features.Purchases.GetPurchaseDetail;
 using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
@@ -100,6 +101,7 @@ public sealed class PurchasesIntegrationTests : IAsyncLifetime
 
         var savePurchase = _services.GetRequiredService<SavePurchaseHandler>();
         var getPurchases = _services.GetRequiredService<GetPurchasesHandler>();
+        var getPurchaseDetail = _services.GetRequiredService<GetPurchaseDetailHandler>();
         var getProductById = _services.GetRequiredService<GetProductByIdHandler>();
 
         // 1. Save as draft -> catalog stock & prices must stay untouched
@@ -174,7 +176,7 @@ public sealed class PurchasesIntegrationTests : IAsyncLifetime
         Assert.Equal(12.00m, updatedC.PurchasePrice);
         Assert.Equal(24.00m, updatedC.SalePrice);
 
-        var detail = await getPurchases.GetDetailAsync(completeResult.Value.PurchaseId);
+        var detail = await getPurchaseDetail.HandleAsync(completeResult.Value.PurchaseId);
         Assert.NotNull(detail);
         Assert.Equal(12.00m, detail.Items.Single(i => i.ProductId == prodC).EffectiveUnitCost);
         Assert.Equal(12.00m, detail.Items.Single(i => i.ProductId == prodA).AppliedPurchasePrice);
@@ -374,5 +376,54 @@ public sealed class PurchasesIntegrationTests : IAsyncLifetime
         Assert.True(byIds.ContainsKey(cafe));
         Assert.True(byIds.ContainsKey(leche));
         Assert.False(byIds.ContainsKey(inactivo));
+    }
+
+    [Fact]
+    public async Task GetCompletedPage_SqlAggregatesPaginationAndAccentInsensitiveSearch_ShouldQuerySqliteCleanly()
+    {
+        var saveSupplier = _services.GetRequiredService<SaveSupplierHandler>();
+        var supplier = await saveSupplier.CreateAsync(new SaveSupplierRequest("Distribuidora León", null, null, null, null));
+        Assert.True(supplier.IsSuccess);
+
+        var prodA = await CreateProductAsync("Producto A", 0m, 10m, 15m);
+        var prodB = await CreateProductAsync("Producto B", 0m, 20m, 30m);
+
+        var savePurchase = _services.GetRequiredService<SavePurchaseHandler>();
+        var getPurchases = _services.GetRequiredService<GetPurchasesHandler>();
+
+        for (var i = 1; i <= 3; i++)
+        {
+            var res = await savePurchase.HandleAsync(new SavePurchaseRequest(
+                PurchaseId: null,
+                SupplierId: i <= 2 ? supplier.Value : null,
+                Notes: i == 1 ? "Entrega rápida" : $"Pedido {i}",
+                AveragePurchasePrice: true,
+                CompleteNow: true,
+                Items:
+                [
+                    new SavePurchaseItemRequest(prodA, Quantity: i, BonusQuantity: 1m, ProrateBonusIntoCost: true, UnitCost: 10m, SalePrice: 15m),
+                    new SavePurchaseItemRequest(prodB, Quantity: 2m, BonusQuantity: 0m, ProrateBonusIntoCost: true, UnitCost: 20m, SalePrice: 30m),
+                ]));
+            Assert.True(res.IsSuccess);
+        }
+
+        var page1 = await getPurchases.GetCompletedPageAsync(new PageRequest(1, 2));
+        Assert.Equal(3, page1.TotalCount);
+        Assert.Equal(2, page1.Items.Count);
+        Assert.Equal(["#C00003", "#C00002"], page1.Items.Select(x => x.FolioDisplay).ToArray());
+        Assert.Equal(2, page1.Items[0].ItemsCount);
+        Assert.Equal(6m, page1.Items[0].TotalUnitsReceived); // (3 + 1) + 2
+
+        var page2 = await getPurchases.GetCompletedPageAsync(new PageRequest(2, 2));
+        var lastRow = Assert.Single(page2.Items);
+        Assert.Equal("#C00001", lastRow.FolioDisplay);
+        Assert.Equal(4m, lastRow.TotalUnitsReceived); // (1 + 1) + 2
+
+        var searchLeon = await getPurchases.GetCompletedPageAsync(new PageRequest(1, 10), searchText: "leon");
+        Assert.Equal(2, searchLeon.TotalCount);
+        Assert.Equal(["#C00002", "#C00001"], searchLeon.Items.Select(x => x.FolioDisplay).ToArray());
+
+        var searchNote = await getPurchases.GetCompletedPageAsync(new PageRequest(1, 10), searchText: "rapida");
+        Assert.Equal("#C00001", Assert.Single(searchNote.Items).FolioDisplay);
     }
 }

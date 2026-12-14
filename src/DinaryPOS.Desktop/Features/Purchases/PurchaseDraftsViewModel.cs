@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DinaryPOS.Application.Features.Purchases.DeletePurchaseDraft;
+using DinaryPOS.Application.Features.Purchases.GetPurchaseDetail;
 using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Desktop.Common;
 using DinaryPOS.Desktop.Services;
@@ -12,6 +13,7 @@ namespace DinaryPOS.Desktop.Features.Purchases;
 public sealed partial class PurchaseDraftsViewModel : PageViewModelBase
 {
     private readonly GetPurchasesHandler _getPurchases;
+    private readonly GetPurchaseDetailHandler _getPurchaseDetail;
     private readonly DeletePurchaseDraftHandler _deleteDraft;
     private readonly IToastService _toast;
     private int _loadVersion;
@@ -35,10 +37,12 @@ public sealed partial class PurchaseDraftsViewModel : PageViewModelBase
 
     public PurchaseDraftsViewModel(
         GetPurchasesHandler getPurchases,
+        GetPurchaseDetailHandler getPurchaseDetail,
         DeletePurchaseDraftHandler deleteDraft,
         IToastService toast)
     {
         _getPurchases = getPurchases;
+        _getPurchaseDetail = getPurchaseDetail;
         _deleteDraft = deleteDraft;
         _toast = toast;
     }
@@ -125,7 +129,7 @@ public sealed partial class PurchaseDraftsViewModel : PageViewModelBase
 
     private async Task OpenDetailAsync(Guid purchaseId)
     {
-        var detail = await _getPurchases.GetDetailAsync(purchaseId);
+        var detail = await _getPurchaseDetail.HandleAsync(purchaseId);
         if (detail is not null)
         {
             SelectedDetail = new PurchaseDetailModalViewModel(detail);

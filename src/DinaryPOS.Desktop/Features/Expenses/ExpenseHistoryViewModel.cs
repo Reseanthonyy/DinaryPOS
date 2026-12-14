@@ -2,12 +2,15 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DinaryPOS.Application.Features.Expenses.ConfirmRecurringPayment;
 using DinaryPOS.Application.Features.Expenses.DeleteExpense;
 using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
 using DinaryPOS.Application.Features.Expenses.GetExpenses;
-using DinaryPOS.Application.Features.Expenses.Recurring;
+using DinaryPOS.Application.Features.Expenses.ProcessDueRecurringExpenses;
 using DinaryPOS.Application.Features.Expenses.SaveExpense;
+using DinaryPOS.Application.Features.Expenses.SkipRecurringPeriod;
 using DinaryPOS.Desktop.Common;
+using DinaryPOS.Desktop.Controls;
 using DinaryPOS.Desktop.Services;
 using DinaryPOS.Domain.Expenses;
 
@@ -154,6 +157,8 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
     private readonly IToastService _toast;
 
     private int _loadVersion;
+    private CancellationTokenSource? _searchDebounceCts;
+    private CancellationTokenSource? _loadCts;
     private bool _suppressFilterReload;
     private Guid? _editingExpenseId;
     private Guid? _confirmingRecurringId;
@@ -254,7 +259,10 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
             new(ExpenseFrequency.VariableMonthly, "Mensual variable"),
         ];
         _selectedEditorFrequency = FrequencyOptions[0];
+        Pagination = new PaginationStateViewModel(() => _ = LoadExpensesAsync(), defaultPageSize: 25);
     }
+
+    public PaginationStateViewModel Pagination { get; }
 
     public override string ModuleKey => "expenses-history";
 
@@ -304,7 +312,8 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
     {
         if (!_suppressFilterReload)
         {
-            _ = LoadExpensesAsync();
+            Pagination.ResetToFirstPage();
+            _ = DebouncedLoadExpensesAsync();
         }
     }
 
@@ -312,6 +321,7 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
     {
         if (!_suppressFilterReload)
         {
+            Pagination.ResetToFirstPage();
             _ = LoadExpensesAsync();
         }
     }
@@ -320,6 +330,7 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
     {
         if (!_suppressFilterReload && DatePreset == "custom")
         {
+            Pagination.ResetToFirstPage();
             _ = LoadExpensesAsync();
         }
     }
@@ -328,6 +339,7 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
     {
         if (!_suppressFilterReload && DatePreset == "custom")
         {
+            Pagination.ResetToFirstPage();
             _ = LoadExpensesAsync();
         }
     }
@@ -336,6 +348,7 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
     private void SetDatePreset(string preset)
     {
         DatePreset = preset;
+        Pagination.ResetToFirstPage();
         _ = LoadExpensesAsync();
     }
 
@@ -527,8 +540,34 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
         OnPropertyChanged(nameof(HasDueReminders));
     }
 
+    private async Task DebouncedLoadExpensesAsync()
+    {
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _searchDebounceCts = cts;
+
+        try
+        {
+            await Task.Delay(180, cts.Token);
+            if (!cts.IsCancellationRequested)
+            {
+                await LoadExpensesAsync();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
     private async Task LoadExpensesAsync()
     {
+        _searchDebounceCts?.Cancel();
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _loadCts = cts;
+
         var version = ++_loadVersion;
         IsLoading = true;
         OnPropertyChanged(nameof(IsEmpty));
@@ -536,13 +575,16 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
         try
         {
             var (fromDate, toDate) = ResolveDateRange();
-            var result = await _getExpenses.HandleAsync(new ExpensesFilter(
-                FromDate: fromDate,
-                ToDate: toDate,
-                CategoryId: SelectedFilterCategory?.Id,
-                SearchText: SearchText));
+            var result = await _getExpenses.HandleAsync(
+                new ExpensesFilter(
+                    FromDate: fromDate,
+                    ToDate: toDate,
+                    CategoryId: SelectedFilterCategory?.Id,
+                    SearchText: SearchText),
+                Pagination.ToPageRequest(),
+                cts.Token);
 
-            if (version != _loadVersion)
+            if (version != _loadVersion || cts.IsCancellationRequested)
             {
                 return;
             }
@@ -559,7 +601,11 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
 
             ExpensesCount = result.Count;
             TotalAmountText = $"${result.TotalAmount:N2}";
+            Pagination.UpdateTotals(result.Count, result.PageNumber);
             OnPropertyChanged(nameof(HasExpenses));
+        }
+        catch (OperationCanceledException)
+        {
         }
         finally
         {

@@ -1,11 +1,18 @@
 using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Common.Pagination;
+using DinaryPOS.Application.Features.Expenses.ConfirmRecurringPayment;
 using DinaryPOS.Application.Features.Expenses.DeleteExpense;
 using DinaryPOS.Application.Features.Expenses.DeleteExpenseCategory;
+using DinaryPOS.Application.Features.Expenses.DeleteRecurringExpense;
 using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
 using DinaryPOS.Application.Features.Expenses.GetExpenses;
-using DinaryPOS.Application.Features.Expenses.Recurring;
+using DinaryPOS.Application.Features.Expenses.GetRecurringExpenses;
+using DinaryPOS.Application.Features.Expenses.ProcessDueRecurringExpenses;
 using DinaryPOS.Application.Features.Expenses.SaveExpense;
 using DinaryPOS.Application.Features.Expenses.SaveExpenseCategory;
+using DinaryPOS.Application.Features.Expenses.SaveRecurringExpense;
+using DinaryPOS.Application.Features.Expenses.SkipRecurringPeriod;
+using DinaryPOS.Application.Features.Expenses.ToggleRecurringExpense;
 using DinaryPOS.Desktop.Features.Expenses;
 using DinaryPOS.Domain.Common;
 using DinaryPOS.Domain.Expenses;
@@ -60,12 +67,17 @@ public sealed class ExpensesHubViewModelTests
             return Task.FromResult(Result.Success());
         }
 
-        public Task<ExpensesQueryResult> GetExpensesAsync(ExpensesFilter filter, CancellationToken cancellationToken = default)
+        public Task<ExpensesQueryResult> GetExpensesAsync(
+            ExpensesFilter filter,
+            PageRequest? pageRequest = null,
+            CancellationToken cancellationToken = default)
         {
             var rows = Expenses
                 .Where(e => (!filter.FromDate.HasValue || e.ExpenseDate >= filter.FromDate.Value) &&
                             (!filter.ToDate.HasValue || e.ExpenseDate <= filter.ToDate.Value) &&
                             (!filter.CategoryId.HasValue || e.ExpenseCategoryId == filter.CategoryId.Value))
+                .OrderByDescending(e => e.ExpenseDate)
+                .ThenByDescending(e => e.CreatedAtUtc)
                 .Select(e => new ExpenseDto(
                     e.Id,
                     e.Concept,
@@ -75,10 +87,35 @@ public sealed class ExpensesHubViewModelTests
                     e.ExpenseDate,
                     e.Frequency,
                     e.Notes,
-                    e.RecurringExpenseId))
+                    e.RecurringExpenseId,
+                    e.UserNameSnapshot))
                 .ToList();
 
-            return Task.FromResult(new ExpensesQueryResult(rows, rows.Count, rows.Sum(r => r.Amount)));
+            if (!string.IsNullOrWhiteSpace(filter.SearchText))
+            {
+                var term = filter.SearchText.Trim();
+                rows = rows.Where(r =>
+                    r.Concept.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                    r.CategoryName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                    (r.UserName?.Contains(term, StringComparison.OrdinalIgnoreCase) == true) ||
+                    (r.Notes?.Contains(term, StringComparison.OrdinalIgnoreCase) == true))
+                    .ToList();
+            }
+
+            var totalCount = rows.Count;
+            var totalAmount = Math.Round(rows.Sum(r => r.Amount), 2, MidpointRounding.AwayFromZero);
+            var pageSize = pageRequest?.NormalizedPageSize;
+            var requestedPage = pageRequest?.NormalizedPageNumber ?? 1;
+            var totalPages = pageSize is > 0 && totalCount > 0
+                ? (int)Math.Ceiling(totalCount / (double)pageSize.Value)
+                : 1;
+            var clampedPage = Math.Clamp(requestedPage, 1, totalPages);
+
+            var pagedRows = pageSize is > 0
+                ? rows.Skip((clampedPage - 1) * pageSize.Value).Take(pageSize.Value).ToList()
+                : rows;
+
+            return Task.FromResult(new ExpensesQueryResult(pagedRows, totalCount, totalAmount, clampedPage, pageSize));
         }
 
         public Task<Result<Guid>> SaveExpenseAsync(SaveExpenseRequest request, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
@@ -337,5 +374,46 @@ public sealed class ExpensesHubViewModelTests
         Assert.False(ruleRow.IsActive);
         await ruleRow.ToggleActiveCommand.ExecuteAsync(null);
         Assert.True(luz.IsActive);
+    }
+
+    [Fact]
+    public async Task HistoryPaginationAndCategoryAccentInsensitiveSearch_ShouldWorkCorrectly()
+    {
+        var (hub, history, repo, _) = CreateHarness();
+        repo.Categories.Add(ExpenseCategory.Create("Telefonía e Internet", FixedUtcNow, false).Value);
+        repo.Categories.Add(ExpenseCategory.Create("Renta", FixedUtcNow, true).Value);
+
+        // Add 30 expenses in Dec 2026 ($10 each -> total $300 across all pages)
+        for (var i = 1; i <= 30; i++)
+        {
+            var day = Math.Min(28, i);
+            repo.Expenses.Add(Expense.Create($"Gasto {i:00}", null, 10m, new DateOnly(2026, 12, day), ExpenseFrequency.OneTime, null, FixedUtcNow).Value);
+        }
+
+        await history.LoadAllAsync();
+
+        Assert.Equal(30, history.ExpensesCount);
+        Assert.Equal("$300.00", history.TotalAmountText);
+        Assert.Equal(25, history.Expenses.Count);
+        Assert.Equal(30, history.Pagination.TotalCount);
+        Assert.Equal(2, history.Pagination.TotalPages);
+        Assert.Equal(1, history.Pagination.CurrentPage);
+
+        history.Pagination.NextPageCommand.Execute(null);
+        await Task.Delay(50);
+        Assert.Equal(2, history.Pagination.CurrentPage);
+        Assert.Equal(5, history.Expenses.Count);
+        Assert.Equal(30, history.ExpensesCount);
+        Assert.Equal("$300.00", history.TotalAmountText);
+
+        // Categories tab accent-insensitive filter
+        hub.SelectTabCommand.Execute("categories");
+        var categoriesVm = (ExpenseCategoriesViewModel)hub.ActiveTabViewModel;
+        await categoriesVm.LoadAsync();
+        Assert.Equal(2, categoriesVm.Categories.Count);
+
+        categoriesVm.SearchText = "telefonia";
+        var matchedCat = Assert.Single(categoriesVm.Categories);
+        Assert.Equal("Telefonía e Internet", matchedCat.Name);
     }
 }

@@ -29,15 +29,6 @@ public sealed record MonthlyProfitResultDto(
     IReadOnlyList<MonthlyProfitRowDto> Rows,
     MonthlyProfitSummaryDto Summary);
 
-public sealed record MonthlyExpenseDetailDto(
-    Guid Id,
-    DateOnly ExpenseDate,
-    string CategoryName,
-    string Concept,
-    string? Notes,
-    string? UserName,
-    decimal Amount);
-
 public sealed class GetMonthlyProfitHandler
 {
     private readonly IMonthlyProfitRepository _repository;
@@ -53,10 +44,4 @@ public sealed class GetMonthlyProfitHandler
 
     public Task<MonthlyProfitResultDto> HandleAsync(CancellationToken cancellationToken = default)
         => _repository.GetMonthlyProfitAsync(_timeProvider.GetLocalNow().Offset, cancellationToken);
-
-    public Task<IReadOnlyList<MonthlyExpenseDetailDto>> GetExpenseDetailsAsync(
-        int year,
-        int month,
-        CancellationToken cancellationToken = default)
-        => _repository.GetMonthlyExpenseDetailsAsync(year, month, cancellationToken);
 }

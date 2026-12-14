@@ -1,5 +1,6 @@
 using DinaryPOS.Application.Features.Purchases.DeletePurchaseDraft;
 using DinaryPOS.Application.Features.Purchases.GetPurchaseCatalog;
+using DinaryPOS.Application.Features.Purchases.GetPurchaseDetail;
 using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
 using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
@@ -57,12 +58,13 @@ public sealed class PurchasesHubViewModelTests
         var getPurchaseCatalog = new GetPurchaseCatalogHandler(purchaseRepo);
         var getSuppliers = new GetSuppliersHandler(supplierRepo);
         var getPurchases = new GetPurchasesHandler(purchaseRepo);
+        var getPurchaseDetail = new GetPurchaseDetailHandler(purchaseRepo);
         var savePurchase = new SavePurchaseHandler(purchaseRepo, TimeProvider.System);
         var deleteDraft = new DeletePurchaseDraftHandler(purchaseRepo);
 
-        var drafts = new PurchaseDraftsViewModel(getPurchases, deleteDraft, toast);
-        var create = new PurchaseCreateViewModel(getPurchaseCatalog, getSuppliers, getPurchases, savePurchase, toast);
-        var completed = new CompletedPurchasesViewModel(getPurchases);
+        var drafts = new PurchaseDraftsViewModel(getPurchases, getPurchaseDetail, deleteDraft, toast);
+        var create = new PurchaseCreateViewModel(getPurchaseCatalog, getSuppliers, getPurchaseDetail, savePurchase, toast);
+        var completed = new CompletedPurchasesViewModel(getPurchases, getPurchaseDetail);
         var hub = new PurchasesHubViewModel(drafts, create, completed);
 
         return (hub, drafts, create, completed, inventoryRepo, supplierRepo, purchaseRepo);
@@ -248,17 +250,23 @@ public sealed class PurchasesHubViewModelTests
         var purchaseRepo = new FakePurchaseRepository(inventoryRepo);
         var toast = new FakeToastService();
 
-        var drafts = new PurchaseDraftsViewModel(new GetPurchasesHandler(purchaseRepo), new DeletePurchaseDraftHandler(purchaseRepo), toast);
+        var drafts = new PurchaseDraftsViewModel(
+            new GetPurchasesHandler(purchaseRepo),
+            new GetPurchaseDetailHandler(purchaseRepo),
+            new DeletePurchaseDraftHandler(purchaseRepo),
+            toast);
         var create = new PurchaseCreateViewModel(
             new GetPurchaseCatalogHandler(purchaseRepo),
             new GetSuppliersHandler(supplierRepo),
-            new GetPurchasesHandler(purchaseRepo),
+            new GetPurchaseDetailHandler(purchaseRepo),
             new SavePurchaseHandler(purchaseRepo, TimeProvider.System),
             toast);
         var hub = new PurchasesHubViewModel(
             drafts,
             create,
-            new CompletedPurchasesViewModel(new GetPurchasesHandler(purchaseRepo)));
+            new CompletedPurchasesViewModel(
+                new GetPurchasesHandler(purchaseRepo),
+                new GetPurchaseDetailHandler(purchaseRepo)));
 
         var bimboId = Guid.CreateVersion7();
         supplierRepo.Suppliers.Add(new SupplierListItemDto(bimboId, "Bimbo", null, null, null, null, 1));
@@ -490,5 +498,66 @@ public sealed class PurchasesHubViewModelTests
         var saved = Assert.Single(purchaseRepo.Stored);
         Assert.Equal(PurchaseStatus.Draft, saved.Status);
         Assert.Equal(4m, Assert.Single(saved.Items).Quantity);
+    }
+
+    [Fact]
+    public async Task CompletedPurchases_PaginationAndDetailModal_ShouldPageResultsAndLoadDetail()
+    {
+        var (_, _, _, completed, _, _, purchaseRepo) = CreateHarness();
+
+        for (var i = 1; i <= 28; i++)
+        {
+            var id = Guid.CreateVersion7();
+            purchaseRepo.Stored.Add(new PurchaseDetailDto(
+                Id: id,
+                Folio: i,
+                FolioDisplay: $"#C{i:D5}",
+                Status: PurchaseStatus.Completed,
+                CreatedAtUtc: Now.AddMinutes(i),
+                UpdatedAtUtc: Now.AddMinutes(i),
+                CompletedAtUtc: Now.AddMinutes(i),
+                SupplierId: null,
+                SupplierName: $"Proveedor {i:00}",
+                Notes: null,
+                AveragePurchasePrice: true,
+                Total: i * 10m,
+                Items:
+                [
+                    new PurchaseDetailItemDto(
+                        Guid.CreateVersion7(),
+                        Guid.CreateVersion7(),
+                        $"Producto {i:00}",
+                        null,
+                        "pz",
+                        2m,
+                        0m,
+                        2m,
+                        true,
+                        5m,
+                        5m,
+                        8m,
+                        10m,
+                        0m,
+                        5m,
+                        5m,
+                        true),
+                ],
+                UserName: "Admin"));
+        }
+
+        await completed.LoadAsync();
+        Assert.Equal(28, completed.Pagination.TotalCount);
+        Assert.Equal(25, completed.Purchases.Count);
+        Assert.Equal("#C00028", completed.Purchases[0].FolioDisplay);
+
+        completed.Pagination.NextPageCommand.Execute(null);
+        await Task.Delay(50);
+        Assert.Equal(2, completed.Pagination.CurrentPage);
+        Assert.Equal(3, completed.Purchases.Count);
+        Assert.Equal("#C00001", completed.Purchases[^1].FolioDisplay);
+
+        await ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)completed.Purchases[0].ViewDetailCommand).ExecuteAsync(null);
+        Assert.True(completed.IsDetailOpen);
+        Assert.Equal("Compra #C00003", completed.SelectedDetail!.Title);
     }
 }

@@ -1,9 +1,13 @@
 using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Common.Pagination;
+using DinaryPOS.Application.Features.Expenses.ConfirmRecurringPayment;
 using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
 using DinaryPOS.Application.Features.Expenses.GetExpenses;
-using DinaryPOS.Application.Features.Expenses.Recurring;
+using DinaryPOS.Application.Features.Expenses.GetRecurringExpenses;
+using DinaryPOS.Application.Features.Expenses.ProcessDueRecurringExpenses;
 using DinaryPOS.Application.Features.Expenses.SaveExpense;
 using DinaryPOS.Application.Features.Expenses.SaveExpenseCategory;
+using DinaryPOS.Application.Features.Expenses.SaveRecurringExpense;
 using DinaryPOS.Domain.Common;
 using DinaryPOS.Domain.Expenses;
 using Microsoft.EntityFrameworkCore;
@@ -13,12 +17,21 @@ namespace DinaryPOS.Infrastructure.Persistence.Repositories;
 internal sealed class ExpenseRepository : IExpenseRepository
 {
     private const int MaxAutoCatchUpPeriods = 12;
+    private const int SqlChunkSize = 500;
     private readonly IDbContextFactory<DinaryPosDbContext> _dbContextFactory;
 
     public ExpenseRepository(IDbContextFactory<DinaryPosDbContext> dbContextFactory)
     {
         _dbContextFactory = dbContextFactory;
     }
+
+    private sealed record ExpenseSearchCandidate(
+        Guid Id,
+        string Concept,
+        string CategoryName,
+        string? UserName,
+        string? Notes,
+        decimal Amount);
 
     public async Task<IReadOnlyList<ExpenseCategoryDto>> GetCategoriesAsync(
         CancellationToken cancellationToken = default)
@@ -125,73 +138,179 @@ internal sealed class ExpenseRepository : IExpenseRepository
 
     public async Task<ExpensesQueryResult> GetExpensesAsync(
         ExpensesFilter filter,
+        PageRequest? pageRequest = null,
         CancellationToken cancellationToken = default)
     {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        if (filter.FromDate.HasValue && filter.ToDate.HasValue && filter.FromDate.Value > filter.ToDate.Value)
+        return await Task.Run(async () =>
         {
-            return new ExpensesQueryResult([], 0, 0m);
-        }
+            var pageSize = pageRequest?.NormalizedPageSize;
+            var requestedPage = pageRequest?.NormalizedPageNumber ?? 1;
 
-        var query = db.Expenses.AsNoTracking();
+            if (filter.FromDate.HasValue && filter.ToDate.HasValue && filter.FromDate.Value > filter.ToDate.Value)
+            {
+                return new ExpensesQueryResult([], 0, 0m, 1, pageSize);
+            }
 
-        if (filter.FromDate.HasValue)
-        {
-            var fromDate = filter.FromDate.Value;
-            query = query.Where(e => e.ExpenseDate >= fromDate);
-        }
+            await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
-        if (filter.ToDate.HasValue)
-        {
-            var toDate = filter.ToDate.Value;
-            query = query.Where(e => e.ExpenseDate <= toDate);
-        }
+            var baseQuery = db.Expenses.AsNoTracking();
 
-        if (filter.CategoryId.HasValue)
-        {
-            var categoryId = filter.CategoryId.Value;
-            query = query.Where(e => e.ExpenseCategoryId == categoryId);
-        }
+            if (filter.FromDate.HasValue)
+            {
+                var fromDate = filter.FromDate.Value;
+                baseQuery = baseQuery.Where(e => e.ExpenseDate >= fromDate);
+            }
 
-        var categories = await db.ExpenseCategories
-            .AsNoTracking()
-            .ToDictionaryAsync(c => c.Id, c => c.Name, cancellationToken);
+            if (filter.ToDate.HasValue)
+            {
+                var toDate = filter.ToDate.Value;
+                baseQuery = baseQuery.Where(e => e.ExpenseDate <= toDate);
+            }
 
-        var raw = await query
-            .OrderByDescending(e => e.ExpenseDate)
-            .ThenByDescending(e => e.CreatedAtUtc)
-            .ToListAsync(cancellationToken);
+            if (filter.CategoryId.HasValue)
+            {
+                var categoryId = filter.CategoryId.Value;
+                baseQuery = baseQuery.Where(e => e.ExpenseCategoryId == categoryId);
+            }
 
-        var rows = raw.Select(e => new ExpenseDto(
-            Id: e.Id,
-            Concept: e.Concept,
-            CategoryId: e.ExpenseCategoryId,
-            CategoryName: e.ExpenseCategoryId.HasValue && categories.TryGetValue(e.ExpenseCategoryId.Value, out var catName)
-                ? catName
-                : "Sin categoría",
-            Amount: e.Amount,
-            ExpenseDate: e.ExpenseDate,
-            Frequency: e.Frequency,
-            Notes: e.Notes,
-            RecurringExpenseId: e.RecurringExpenseId,
-            UserName: e.UserNameSnapshot))
-            .ToList();
+            if (!string.IsNullOrWhiteSpace(filter.SearchText))
+            {
+                var term = SearchTextHelper.Normalize(filter.SearchText);
 
-        if (!string.IsNullOrWhiteSpace(filter.SearchText))
-        {
-            var term = SearchTextHelper.Normalize(filter.SearchText);
-            rows = rows.Where(r =>
-                SearchTextHelper.Matches(r.Concept, term) ||
-                SearchTextHelper.Matches(r.CategoryName, term) ||
-                SearchTextHelper.Matches(r.UserName, term) ||
-                SearchTextHelper.Matches(r.Notes, term))
-                .ToList();
-        }
+                var candidates = await baseQuery
+                    .OrderByDescending(e => e.ExpenseDate)
+                    .ThenByDescending(e => e.CreatedAtUtc)
+                    .ThenByDescending(e => e.Id)
+                    .LeftJoin(
+                        db.ExpenseCategories.AsNoTracking(),
+                        e => e.ExpenseCategoryId,
+                        c => (Guid?)c.Id,
+                        (e, c) => new ExpenseSearchCandidate(
+                            e.Id,
+                            e.Concept,
+                            c != null ? c.Name : "Sin categoría",
+                            e.UserNameSnapshot,
+                            e.Notes,
+                            e.Amount))
+                    .ToListAsync(cancellationToken);
 
-        var totalAmount = Math.Round(rows.Sum(r => r.Amount), 2, MidpointRounding.AwayFromZero);
-        return new ExpensesQueryResult(rows, rows.Count, totalAmount);
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var matched = candidates
+                    .Where(c => MatchesCandidate(c, term))
+                    .ToList();
+
+                var totalMatched = matched.Count;
+                var totalMatchedAmount = Math.Round(matched.Sum(c => c.Amount), 2, MidpointRounding.AwayFromZero);
+                var totalMatchedPages = pageSize is > 0
+                    ? Math.Max(1, (int)Math.Ceiling(totalMatched / (double)pageSize.Value))
+                    : 1;
+                var clampedMatchedPage = Math.Clamp(requestedPage, 1, totalMatchedPages);
+
+                IEnumerable<ExpenseSearchCandidate> pagedCandidates = matched;
+                if (pageSize is > 0)
+                {
+                    pagedCandidates = matched
+                        .Skip((clampedMatchedPage - 1) * pageSize.Value)
+                        .Take(pageSize.Value);
+                }
+
+                var pageIds = pagedCandidates.Select(c => c.Id).ToList();
+                if (pageIds.Count == 0)
+                {
+                    return new ExpensesQueryResult([], totalMatched, totalMatchedAmount, clampedMatchedPage, pageSize);
+                }
+
+                var hydratedMap = new Dictionary<Guid, ExpenseDto>(pageIds.Count);
+                for (var offset = 0; offset < pageIds.Count; offset += SqlChunkSize)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var chunkIds = pageIds.GetRange(offset, Math.Min(SqlChunkSize, pageIds.Count - offset));
+                    var chunkDtos = await ProjectExpenses(
+                        db,
+                        db.Expenses.AsNoTracking().Where(e => chunkIds.Contains(e.Id)))
+                        .ToListAsync(cancellationToken);
+
+                    foreach (var dto in chunkDtos)
+                    {
+                        hydratedMap[dto.Id] = dto;
+                    }
+                }
+
+                var orderedRows = new List<ExpenseDto>(pageIds.Count);
+                foreach (var id in pageIds)
+                {
+                    if (hydratedMap.TryGetValue(id, out var dto))
+                    {
+                        orderedRows.Add(dto);
+                    }
+                }
+
+                return new ExpensesQueryResult(
+                    orderedRows,
+                    totalMatched,
+                    totalMatchedAmount,
+                    clampedMatchedPage,
+                    pageSize);
+            }
+
+            var totalCount = await baseQuery.CountAsync(cancellationToken);
+            var totalPages = pageSize is > 0
+                ? Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize.Value))
+                : 1;
+            var clampedPage = Math.Clamp(requestedPage, 1, totalPages);
+
+            if (totalCount == 0)
+            {
+                return new ExpensesQueryResult([], 0, 0m, clampedPage, pageSize);
+            }
+
+            var totalAmount = Math.Round(
+                await baseQuery.SumAsync(e => e.Amount, cancellationToken),
+                2,
+                MidpointRounding.AwayFromZero);
+
+            IQueryable<Expense> pagedQuery = baseQuery
+                .OrderByDescending(e => e.ExpenseDate)
+                .ThenByDescending(e => e.CreatedAtUtc)
+                .ThenByDescending(e => e.Id);
+
+            if (pageSize is > 0)
+            {
+                pagedQuery = pagedQuery
+                    .Skip((clampedPage - 1) * pageSize.Value)
+                    .Take(pageSize.Value);
+            }
+
+            var rows = await ProjectExpenses(db, pagedQuery).ToListAsync(cancellationToken);
+            return new ExpensesQueryResult(rows, totalCount, totalAmount, clampedPage, pageSize);
+        }, cancellationToken);
     }
+
+    private static IQueryable<ExpenseDto> ProjectExpenses(
+        DinaryPosDbContext db,
+        IQueryable<Expense> query)
+        => query.LeftJoin(
+            db.ExpenseCategories.AsNoTracking(),
+            e => e.ExpenseCategoryId,
+            c => (Guid?)c.Id,
+            (e, c) => new ExpenseDto(
+                e.Id,
+                e.Concept,
+                e.ExpenseCategoryId,
+                c != null ? c.Name : "Sin categoría",
+                e.Amount,
+                e.ExpenseDate,
+                e.Frequency,
+                e.Notes,
+                e.RecurringExpenseId,
+                e.UserNameSnapshot));
+
+    private static bool MatchesCandidate(ExpenseSearchCandidate c, string term) =>
+        SearchTextHelper.Matches(c.Concept, term) ||
+        SearchTextHelper.Matches(c.CategoryName, term) ||
+        SearchTextHelper.Matches(c.UserName, term) ||
+        SearchTextHelper.Matches(c.Notes, term);
 
     public async Task<Result<Guid>> SaveExpenseAsync(
         SaveExpenseRequest request,
@@ -277,33 +396,29 @@ internal sealed class ExpenseRepository : IExpenseRepository
     {
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
-        var categories = await db.ExpenseCategories
-            .AsNoTracking()
-            .ToDictionaryAsync(c => c.Id, c => c.Name, cancellationToken);
-
-        var rules = await db.RecurringExpenses
+        return await db.RecurringExpenses
             .AsNoTracking()
             .OrderByDescending(r => r.IsActive)
             .ThenBy(r => r.NextDueDate)
             .ThenBy(r => r.Concept)
+            .LeftJoin(
+                db.ExpenseCategories.AsNoTracking(),
+                r => r.ExpenseCategoryId,
+                c => (Guid?)c.Id,
+                (r, c) => new RecurringExpenseDto(
+                    r.Id,
+                    r.Concept,
+                    r.ExpenseCategoryId,
+                    c != null ? c.Name : "Sin categoría",
+                    r.IsFixedAmount,
+                    r.DefaultAmount,
+                    r.Period,
+                    r.NextDueDate,
+                    r.AutoRegister,
+                    r.IsActive,
+                    r.Notes,
+                    r.LastProcessedDueDate))
             .ToListAsync(cancellationToken);
-
-        return rules.Select(r => new RecurringExpenseDto(
-            Id: r.Id,
-            Concept: r.Concept,
-            CategoryId: r.ExpenseCategoryId,
-            CategoryName: r.ExpenseCategoryId.HasValue && categories.TryGetValue(r.ExpenseCategoryId.Value, out var catName)
-                ? catName
-                : "Sin categoría",
-            IsFixedAmount: r.IsFixedAmount,
-            DefaultAmount: r.DefaultAmount,
-            Period: r.Period,
-            NextDueDate: r.NextDueDate,
-            AutoRegister: r.AutoRegister,
-            IsActive: r.IsActive,
-            Notes: r.Notes,
-            LastProcessedDueDate: r.LastProcessedDueDate))
-            .ToList();
     }
 
     public async Task<Result<Guid>> SaveRecurringExpenseAsync(

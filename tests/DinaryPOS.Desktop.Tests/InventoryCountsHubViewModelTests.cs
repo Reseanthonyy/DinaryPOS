@@ -2,6 +2,7 @@ using DinaryPOS.Application.Features.Inventory.GetProducts;
 using DinaryPOS.Application.Features.InventoryCounts.CompleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.DeleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountCatalog;
+using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountDetail;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
 using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
 using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
@@ -59,13 +60,14 @@ public sealed class InventoryCountsHubViewModelTests
         var getCatalog = new GetInventoryCountCatalogHandler(countRepo);
         var getSuppliers = new GetSuppliersHandler(supplierRepo);
         var getCounts = new GetInventoryCountsHandler(countRepo);
+        var getCountDetail = new GetInventoryCountDetailHandler(countRepo);
         var saveCount = new SaveInventoryCountHandler(countRepo, TimeProvider.System);
         var completeDraft = new CompleteInventoryCountDraftHandler(countRepo, TimeProvider.System);
         var deleteDraft = new DeleteInventoryCountDraftHandler(countRepo);
 
-        var drafts = new InventoryCountDraftsViewModel(getCounts, completeDraft, deleteDraft, toast);
-        var create = new InventoryCountCreateViewModel(getCatalog, getSuppliers, getCounts, saveCount, toast);
-        var completed = new CompletedInventoryCountsViewModel(getCounts);
+        var drafts = new InventoryCountDraftsViewModel(getCounts, getCountDetail, completeDraft, deleteDraft, toast);
+        var create = new InventoryCountCreateViewModel(getCatalog, getSuppliers, getCountDetail, saveCount, toast);
+        var completed = new CompletedInventoryCountsViewModel(getCounts, getCountDetail);
         var hub = new InventoryCountsHubViewModel(drafts, create, completed);
 
         return (hub, drafts, create, completed, inventoryRepo, supplierRepo, countRepo, toast);
@@ -294,5 +296,60 @@ public sealed class InventoryCountsHubViewModelTests
         await create.RefreshCatalogPreservingEditsAsync();
         Assert.True(create.IsManualSearchMode);
         Assert.False(create.IsScannerFocusedView);
+    }
+
+    [Fact]
+    public async Task CompletedInventoryCounts_PaginationAndDetailModal_ShouldPageResultsAndLoadDetail()
+    {
+        var (_, _, _, completed, _, _, countRepo, _) = CreateHarness();
+
+        for (var i = 1; i <= 27; i++)
+        {
+            countRepo.Stored.Add(new DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountDetail.InventoryCountDetailDto(
+                Id: Guid.CreateVersion7(),
+                Folio: i,
+                FolioDisplay: $"#I{i:D5}",
+                Status: DinaryPOS.Domain.InventoryCounts.InventoryCountStatus.Completed,
+                CreatedAtUtc: Now.AddMinutes(i),
+                UpdatedAtUtc: Now.AddMinutes(i),
+                CompletedAtUtc: Now.AddMinutes(i),
+                Notes: $"Conteo {i:00}",
+                TotalOverageUnits: 1m,
+                TotalShortageUnits: 0m,
+                NetUnitDifference: 1m,
+                TotalCostDifference: 10m,
+                Items:
+                [
+                    new DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountDetail.InventoryCountDetailItemDto(
+                        Guid.CreateVersion7(),
+                        Guid.CreateVersion7(),
+                        $"Prod {i:00}",
+                        null,
+                        null,
+                        "pz",
+                        5m,
+                        6m,
+                        1m,
+                        10m,
+                        10m,
+                        true),
+                ],
+                UserName: "Admin"));
+        }
+
+        await completed.LoadAsync();
+        Assert.Equal(27, completed.Pagination.TotalCount);
+        Assert.Equal(25, completed.Counts.Count);
+        Assert.Equal("#I00027", completed.Counts[0].FolioDisplay);
+
+        completed.Pagination.NextPageCommand.Execute(null);
+        await Task.Delay(50);
+        Assert.Equal(2, completed.Pagination.CurrentPage);
+        Assert.Equal(2, completed.Counts.Count);
+        Assert.Equal("#I00001", completed.Counts[^1].FolioDisplay);
+
+        await completed.Counts[0].ViewDetailCommand.ExecuteAsync(null);
+        Assert.True(completed.IsDetailOpen);
+        Assert.Equal("Inventario #I00002", completed.SelectedDetail!.Title);
     }
 }

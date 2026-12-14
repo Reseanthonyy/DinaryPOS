@@ -1,3 +1,4 @@
+using DinaryPOS.Application.Features.Reports.GetMonthlyExpenseDetails;
 using DinaryPOS.Application.Features.Reports.GetMonthlyProfit;
 
 namespace DinaryPOS.Application.Abstractions.Persistence;

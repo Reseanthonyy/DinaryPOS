@@ -1,4 +1,5 @@
 using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Features.Reports.GetMonthlyExpenseDetails;
 using DinaryPOS.Application.Features.Reports.GetMonthlyProfit;
 using DinaryPOS.Desktop.Controls;
 using DinaryPOS.Desktop.Features.Reports;
@@ -61,7 +62,7 @@ public sealed class MonthlyProfitReportViewModelTests
             rows,
             new MonthlyProfitSummaryDto(30, 60000m, 30000m, 15500m, 4800m, 14500m, 2));
 
-        var vm = new MonthlyProfitReportViewModel(new GetMonthlyProfitHandler(repo));
+        var vm = new MonthlyProfitReportViewModel(new GetMonthlyProfitHandler(repo), new GetMonthlyExpenseDetailsHandler(repo));
         await vm.LoadAsync();
 
         // Default page size 25
@@ -121,7 +122,7 @@ public sealed class MonthlyProfitReportViewModelTests
                 150m),
         ];
 
-        var vm = new MonthlyProfitReportViewModel(new GetMonthlyProfitHandler(repo));
+        var vm = new MonthlyProfitReportViewModel(new GetMonthlyProfitHandler(repo), new GetMonthlyExpenseDetailsHandler(repo));
         await vm.LoadAsync();
 
         await vm.OpenExpenseDetailAsync(vm.VisibleRows[0]);

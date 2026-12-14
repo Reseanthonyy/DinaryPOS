@@ -21,8 +21,12 @@ public sealed partial class PosViewModel : PageViewModelBase
 
     private Guid? _selectedGroupId;
     private bool _suppressSearchReload;
+    private int _catalogLoadVersion;
     private int _searchVersion;
     private int _customerSearchVersion;
+    private CancellationTokenSource? _catalogLoadCts;
+    private CancellationTokenSource? _searchCts;
+    private CancellationTokenSource? _customerSearchCts;
     private PosProductDto? _bulkTargetProduct;
     private PosCartLine? _bulkEditingLine;
     private PosCartLine? _priceEditingLine;
@@ -700,20 +704,39 @@ public sealed partial class PosViewModel : PageViewModelBase
     private async Task DebouncedLoadCustomerOptionsAsync()
     {
         var version = ++_customerSearchVersion;
-        await Task.Delay(180);
-        if (version != _customerSearchVersion || !IsAssignModalOpen)
+        var token = ReplaceCts(ref _customerSearchCts);
+        try
         {
-            return;
-        }
+            await Task.Delay(180, token);
+            if (version != _customerSearchVersion || !IsAssignModalOpen || token.IsCancellationRequested)
+            {
+                return;
+            }
 
-        await LoadCustomerOptionsAsync();
+            await LoadCustomerOptionsCoreAsync(version, token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     private async Task LoadCustomerOptionsAsync()
     {
         var version = ++_customerSearchVersion;
-        var items = await _customersHandler.SearchAsync(CustomerSearchText);
-        if (version != _customerSearchVersion)
+        var token = ReplaceCts(ref _customerSearchCts);
+        try
+        {
+            await LoadCustomerOptionsCoreAsync(version, token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task LoadCustomerOptionsCoreAsync(int version, CancellationToken cancellationToken)
+    {
+        var items = await _customersHandler.SearchAsync(CustomerSearchText, cancellationToken: cancellationToken);
+        if (version != _customerSearchVersion || cancellationToken.IsCancellationRequested)
         {
             return;
         }
@@ -1054,6 +1077,7 @@ public sealed partial class PosViewModel : PageViewModelBase
         var trimmed = query?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(trimmed))
         {
+            CancelAndDisposeCts(ref _searchCts);
             SearchResults.Clear();
             _hasUserMovedSearchSelection = false;
             SetHighlightedSearchIndex(-1, userInitiated: false);
@@ -1064,61 +1088,74 @@ public sealed partial class PosViewModel : PageViewModelBase
             return;
         }
 
-        await Task.Delay(180);
-        if (version != _searchVersion || IsBarcodeScannerMode)
+        var token = ReplaceCts(ref _searchCts);
+        try
         {
-            return;
-        }
+            await Task.Delay(180, token);
+            if (version != _searchVersion || IsBarcodeScannerMode || token.IsCancellationRequested)
+            {
+                return;
+            }
 
-        var matches = await _getCatalog.SearchAsync(trimmed, limit: 12);
-        if (version != _searchVersion || IsBarcodeScannerMode)
+            var matches = await _getCatalog.SearchAsync(trimmed, limit: 12, cancellationToken: token);
+            if (version != _searchVersion || IsBarcodeScannerMode || token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            SearchResults.Clear();
+            foreach (var product in matches)
+            {
+                SearchResults.Add(new PosProductCardViewModel(product, HandleSearchResultTap));
+            }
+
+            _hasUserMovedSearchSelection = false;
+            SetHighlightedSearchIndex(SearchResults.Count > 0 ? 0 : -1, userInitiated: false);
+            OnPropertyChanged(nameof(HasSearchResults));
+
+            if (SearchResults.Count > 0)
+            {
+                IsSearchEmptyResult = false;
+                SearchEmptyResultMessage = string.Empty;
+            }
+            else
+            {
+                IsSearchEmptyResult = true;
+                SearchEmptyResultMessage = $"Sin resultados para \"{trimmed}\"";
+            }
+
+            IsSearchDropdownOpen = true;
+        }
+        catch (OperationCanceledException)
         {
-            return;
         }
-
-        SearchResults.Clear();
-        foreach (var product in matches)
-        {
-            SearchResults.Add(new PosProductCardViewModel(product, HandleSearchResultTap));
-        }
-
-        _hasUserMovedSearchSelection = false;
-        SetHighlightedSearchIndex(SearchResults.Count > 0 ? 0 : -1, userInitiated: false);
-        OnPropertyChanged(nameof(HasSearchResults));
-
-        if (SearchResults.Count > 0)
-        {
-            IsSearchEmptyResult = false;
-            SearchEmptyResultMessage = string.Empty;
-        }
-        else
-        {
-            IsSearchEmptyResult = true;
-            SearchEmptyResultMessage = $"Sin resultados para \"{trimmed}\"";
-        }
-
-        IsSearchDropdownOpen = true;
     }
 
     private async Task LoadGroupCatalogAsync()
     {
+        var version = ++_catalogLoadVersion;
+        var token = ReplaceCts(ref _catalogLoadCts);
         IsLoadingCatalog = true;
         try
         {
-            // Fetch groups first (if no group is selected yet, default to the first active group e.g. Favoritos)
-            var initial = await _getCatalog.HandleAsync(searchText: null, salesGroupId: _selectedGroupId);
-            if (_selectedGroupId is null && initial.SalesGroups.Count > 0)
+            var catalog = await _getCatalog.HandleAsync(
+                searchText: null,
+                salesGroupId: _selectedGroupId,
+                defaultToFirstGroup: true,
+                cancellationToken: token);
+
+            if (version != _catalogLoadVersion || token.IsCancellationRequested)
             {
-                _selectedGroupId = initial.SalesGroups[0].Id;
-                initial = await _getCatalog.HandleAsync(searchText: null, salesGroupId: _selectedGroupId);
+                return;
             }
 
-            RebuildGroupChips(initial.SalesGroups);
+            _selectedGroupId = catalog.SelectedSalesGroupId;
+            RebuildGroupChips(catalog.SalesGroups);
 
             GroupProducts.Clear();
             if (_selectedGroupId.HasValue)
             {
-                foreach (var product in initial.Products)
+                foreach (var product in catalog.Products)
                 {
                     GroupProducts.Add(new PosProductCardViewModel(product, HandleProductTap));
                 }
@@ -1127,9 +1164,15 @@ public sealed partial class PosViewModel : PageViewModelBase
             OnPropertyChanged(nameof(HasGroupProducts));
             OnPropertyChanged(nameof(IsGroupProductsEmpty));
         }
+        catch (OperationCanceledException)
+        {
+        }
         finally
         {
-            IsLoadingCatalog = false;
+            if (version == _catalogLoadVersion)
+            {
+                IsLoadingCatalog = false;
+            }
         }
     }
 
@@ -1217,6 +1260,7 @@ public sealed partial class PosViewModel : PageViewModelBase
     private void ClearSearchSilent()
     {
         _searchVersion++;
+        CancelAndDisposeCts(ref _searchCts);
         _suppressSearchReload = true;
         SearchText = string.Empty;
         _suppressSearchReload = false;
@@ -1227,6 +1271,22 @@ public sealed partial class PosViewModel : PageViewModelBase
         SearchEmptyResultMessage = string.Empty;
         IsSearchDropdownOpen = false;
         OnPropertyChanged(nameof(HasSearchResults));
+    }
+
+    private static CancellationToken ReplaceCts(ref CancellationTokenSource? slot)
+    {
+        slot?.Cancel();
+        slot?.Dispose();
+        var next = new CancellationTokenSource();
+        slot = next;
+        return next.Token;
+    }
+
+    private static void CancelAndDisposeCts(ref CancellationTokenSource? slot)
+    {
+        slot?.Cancel();
+        slot?.Dispose();
+        slot = null;
     }
 
     private void ShowSearchNotFoundNotice(string message)
