@@ -20,7 +20,8 @@ public sealed record CompleteSaleRequest(
     string? Notes = null,
     bool IsQuickPayExact = false,
     Guid? UserId = null,
-    string? UserNameSnapshot = null);
+    string? UserNameSnapshot = null,
+    Guid? CashRegisterShiftId = null);
 
 public sealed record CompletedSaleDto(
     Guid SaleId,

@@ -2,6 +2,7 @@ using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
+using DinaryPOS.Domain.CashRegister;
 using DinaryPOS.Domain.Common;
 using DinaryPOS.Domain.Inventory;
 using DinaryPOS.Domain.Sales;
@@ -286,6 +287,17 @@ internal sealed class SaleRepository : ISaleRepository
             .MaxAsync(cancellationToken);
         var nextFolio = (maxFolio ?? 0L) + 1L;
 
+        Guid? effectiveShiftId = request.CashRegisterShiftId;
+        if (!effectiveShiftId.HasValue && request.UserId.HasValue)
+        {
+            effectiveShiftId = await db.CashRegisterShifts
+                .AsNoTracking()
+                .Where(s => s.Status == CashRegisterShiftStatus.Open && s.UserId == request.UserId.Value)
+                .OrderByDescending(s => s.OpenedAtUtc)
+                .Select(s => (Guid?)s.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
         var saleResult = Sale.Create(
             folio: nextFolio,
             soldAtUtc: utcNow,
@@ -298,7 +310,8 @@ internal sealed class SaleRepository : ISaleRepository
             notes: request.Notes,
             isExactCashPayment: request.IsQuickPayExact,
             userId: request.UserId,
-            userNameSnapshot: request.UserNameSnapshot);
+            userNameSnapshot: request.UserNameSnapshot,
+            cashRegisterShiftId: effectiveShiftId);
 
         if (saleResult.IsFailure)
         {

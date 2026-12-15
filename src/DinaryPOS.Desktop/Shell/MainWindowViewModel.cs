@@ -110,14 +110,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             },
             new NavigationItem
             {
-                ModuleKey = "cash-register",
-                Label = "Cortes de Caja",
-                IconData = AppIcons.CashRegister,
-                TargetViewModelType = typeof(CashRegisterViewModel),
-                OnSelected = HandleNavigationItemClick,
-            },
-            new NavigationItem
-            {
                 ModuleKey = "directories",
                 Label = "Directorios",
                 IconData = AppIcons.Directories,
@@ -243,6 +235,22 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                                 ModuleKey = "reports-profit-monthly",
                                 Label = "Utilidad mensual",
                                 TargetViewModelType = typeof(MonthlyProfitReportViewModel),
+                                OnSelected = HandleNavigationItemClick,
+                            },
+                        ],
+                    },
+                    new NavigationItem
+                    {
+                        ModuleKey = "reports-other-group",
+                        Label = "Otros",
+                        OnSelected = HandleNavigationItemClick,
+                        Children =
+                        [
+                            new NavigationItem
+                            {
+                                ModuleKey = "cash-register",
+                                Label = "Cortes",
+                                TargetViewModelType = typeof(CashRegisterViewModel),
                                 OnSelected = HandleNavigationItemClick,
                             },
                         ],

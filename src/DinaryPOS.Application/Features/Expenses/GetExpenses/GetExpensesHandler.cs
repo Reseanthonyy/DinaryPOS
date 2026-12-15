@@ -20,7 +20,12 @@ public sealed record ExpenseDto(
     ExpenseFrequency Frequency,
     string? Notes,
     Guid? RecurringExpenseId,
-    string? UserName = null);
+    string? UserName = null,
+    Guid? CashRegisterMovementId = null,
+    string? CashRegisterFolioSnapshot = null)
+{
+    public bool IsFromCashRegister => CashRegisterMovementId.HasValue;
+}
 
 public sealed record ExpensesQueryResult(
     IReadOnlyList<ExpenseDto> Rows,

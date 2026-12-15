@@ -131,6 +131,14 @@ public sealed partial class ExpenseRowViewModel : ObservableObject
 
     public bool IsOneTime => Dto.Frequency == ExpenseFrequency.OneTime;
 
+    public bool IsFromCashRegister => Dto.IsFromCashRegister;
+
+    public bool CanDelete => !Dto.IsFromCashRegister;
+
+    public string OriginBadgeText => string.IsNullOrWhiteSpace(Dto.CashRegisterFolioSnapshot)
+        ? "Retiro de caja"
+        : $"Retiro de caja {Dto.CashRegisterFolioSnapshot}";
+
     [RelayCommand]
     private void Repeat() => _onRepeat(this);
 
@@ -223,6 +231,15 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasEditorError))]
     private string? _editorError;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEditorAmountEditable))]
+    private bool _isEditingCashRegisterExpense;
+
+    [ObservableProperty]
+    private string _editorCashRegisterOriginHint = string.Empty;
+
+    public bool IsEditorAmountEditable => !IsEditingCashRegisterExpense;
 
     // Delete confirmation
     [ObservableProperty]
@@ -357,6 +374,8 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
     {
         _editingExpenseId = null;
         _confirmingRecurringId = null;
+        IsEditingCashRegisterExpense = false;
+        EditorCashRegisterOriginHint = string.Empty;
         EditorTitle = "Nuevo gasto";
         EditorConcept = string.Empty;
         SelectedEditorCategory = NoCategoryOption;
@@ -638,6 +657,10 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
     {
         _editingExpenseId = row.Id;
         _confirmingRecurringId = null;
+        IsEditingCashRegisterExpense = row.IsFromCashRegister;
+        EditorCashRegisterOriginHint = row.IsFromCashRegister
+            ? $"Origen: {row.OriginBadgeText}. Puedes editar categoría, concepto o nota; el monto permanece bloqueado para conservar cuadrado el corte."
+            : string.Empty;
         EditorTitle = "Editar gasto";
         EditorConcept = row.Concept;
         SelectedEditorCategory = row.Dto.CategoryId.HasValue
@@ -655,6 +678,8 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
     {
         _editingExpenseId = null;
         _confirmingRecurringId = null;
+        IsEditingCashRegisterExpense = false;
+        EditorCashRegisterOriginHint = string.Empty;
         EditorTitle = "Repetir gasto";
         EditorConcept = row.Concept;
         SelectedEditorCategory = row.Dto.CategoryId.HasValue
@@ -672,6 +697,8 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
     {
         _editingExpenseId = null;
         _confirmingRecurringId = reminder.Id;
+        IsEditingCashRegisterExpense = false;
+        EditorCashRegisterOriginHint = string.Empty;
         EditorTitle = $"Confirmar pago: {reminder.Concept}";
         EditorConcept = reminder.Concept;
         SelectedEditorCategory = reminder.Dto.CategoryId.HasValue

@@ -1,3 +1,4 @@
+using DinaryPOS.Domain.CashRegister;
 using DinaryPOS.Domain.Expenses;
 using DinaryPOS.Domain.Inventory;
 using DinaryPOS.Domain.InventoryCounts;
@@ -32,6 +33,10 @@ public sealed class DinaryPosDbContext : DbContext
     public DbSet<SaleItem> SaleItems => Set<SaleItem>();
 
     public DbSet<Customer> Customers => Set<Customer>();
+
+    public DbSet<CashRegisterShift> CashRegisterShifts => Set<CashRegisterShift>();
+
+    public DbSet<CashRegisterMovement> CashRegisterMovements => Set<CashRegisterMovement>();
 
     public DbSet<Purchase> Purchases => Set<Purchase>();
 

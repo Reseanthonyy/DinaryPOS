@@ -4,6 +4,7 @@ using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Common.Pagination;
 using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
+using DinaryPOS.Domain.CashRegister;
 using DinaryPOS.Domain.Common;
 using DinaryPOS.Domain.Sales;
 using Microsoft.EntityFrameworkCore;
@@ -309,6 +310,8 @@ internal sealed class SalesReportRepository : ISalesReportRepository
     public async Task<Result> CancelSaleAsync(
         Guid saleId,
         DateTimeOffset utcNow,
+        Guid? userId = null,
+        string? userNameSnapshot = null,
         CancellationToken cancellationToken = default)
     {
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
@@ -323,6 +326,7 @@ internal sealed class SalesReportRepository : ISalesReportRepository
             return Result.Failure(DomainError.NotFound("Sale.NotFound", "No se encontró el ticket seleccionado."));
         }
 
+        var previousRefunded = sale.RefundedAmount;
         var cancelResult = sale.Cancel(utcNow);
         if (cancelResult.IsFailure)
         {
@@ -346,6 +350,18 @@ internal sealed class SalesReportRepository : ISalesReportRepository
             }
         }
 
+        var refundDelta = SalePricingCalculator.RoundCurrency(sale.RefundedAmount - previousRefunded);
+        await RecordSaleRefundMovementsAsync(
+            db,
+            sale,
+            previousRefunded,
+            refundDelta,
+            concept: $"Cancelación ticket {sale.FolioDisplay}",
+            utcNow: utcNow,
+            userId: userId,
+            userNameSnapshot: userNameSnapshot,
+            cancellationToken: cancellationToken);
+
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Result.Success();
@@ -356,6 +372,8 @@ internal sealed class SalesReportRepository : ISalesReportRepository
         Guid saleItemId,
         decimal? quantityToReturn,
         DateTimeOffset utcNow,
+        Guid? userId = null,
+        string? userNameSnapshot = null,
         CancellationToken cancellationToken = default)
     {
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
@@ -370,6 +388,7 @@ internal sealed class SalesReportRepository : ISalesReportRepository
             return Result.Failure<bool>(DomainError.NotFound("Sale.NotFound", "No se encontró el ticket seleccionado."));
         }
 
+        var previousRefunded = sale.RefundedAmount;
         var returnResult = sale.ReturnItem(saleItemId, utcNow, quantityToReturn);
         if (returnResult.IsFailure)
         {
@@ -380,9 +399,108 @@ internal sealed class SalesReportRepository : ISalesReportRepository
         var product = await db.Products.FirstOrDefaultAsync(p => p.Id == productId, cancellationToken);
         product?.AdjustStockBy(qtyRestored, utcNow);
 
+        var refundDelta = SalePricingCalculator.RoundCurrency(sale.RefundedAmount - previousRefunded);
+        await RecordSaleRefundMovementsAsync(
+            db,
+            sale,
+            previousRefunded,
+            refundDelta,
+            concept: $"Devolución ticket {sale.FolioDisplay}",
+            utcNow: utcNow,
+            userId: userId,
+            userNameSnapshot: userNameSnapshot,
+            cancellationToken: cancellationToken);
+
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Result.Success(ticketCancelled);
+    }
+
+    private static async Task RecordSaleRefundMovementsAsync(
+        DinaryPosDbContext db,
+        Sale sale,
+        decimal previousRefunded,
+        decimal refundDelta,
+        string concept,
+        DateTimeOffset utcNow,
+        Guid? userId,
+        string? userNameSnapshot,
+        CancellationToken cancellationToken)
+    {
+        if (refundDelta <= 0m || !userId.HasValue)
+        {
+            return;
+        }
+
+        var activeShiftId = await db.CashRegisterShifts
+            .AsNoTracking()
+            .Where(s => s.Status == CashRegisterShiftStatus.Open && s.UserId == userId.Value)
+            .OrderByDescending(s => s.OpenedAtUtc)
+            .Select(s => (Guid?)s.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (!activeShiftId.HasValue)
+        {
+            return;
+        }
+
+        var netCash = SalePricingCalculator.RoundCurrency(Math.Max(0m, sale.CashAmount - sale.ChangeAmount));
+        var remainingPrevious = Math.Max(0m, previousRefunded);
+
+        var prevCash = Math.Min(netCash, remainingPrevious);
+        remainingPrevious -= prevCash;
+        var availCash = SalePricingCalculator.RoundCurrency(netCash - prevCash);
+
+        var prevCard = Math.Min(sale.CardAmount, remainingPrevious);
+        remainingPrevious -= prevCard;
+        var availCard = SalePricingCalculator.RoundCurrency(sale.CardAmount - prevCard);
+
+        var prevTransfer = Math.Min(sale.TransferAmount, remainingPrevious);
+        var availTransfer = SalePricingCalculator.RoundCurrency(sale.TransferAmount - prevTransfer);
+
+        var remainingToAllocate = refundDelta;
+
+        var refundCash = Math.Min(availCash, remainingToAllocate);
+        remainingToAllocate = SalePricingCalculator.RoundCurrency(remainingToAllocate - refundCash);
+
+        var refundCard = Math.Min(availCard, remainingToAllocate);
+        remainingToAllocate = SalePricingCalculator.RoundCurrency(remainingToAllocate - refundCard);
+
+        var refundTransfer = Math.Min(availTransfer, remainingToAllocate);
+        remainingToAllocate = SalePricingCalculator.RoundCurrency(remainingToAllocate - refundTransfer);
+
+        if (remainingToAllocate > 0m)
+        {
+            refundCash = SalePricingCalculator.RoundCurrency(refundCash + remainingToAllocate);
+        }
+
+        void AddChannelMovement(CashPaymentChannel channel, decimal amount)
+        {
+            if (amount <= 0m)
+            {
+                return;
+            }
+
+            var created = CashRegisterMovement.CreateSaleRefund(
+                shiftId: activeShiftId.Value,
+                channel: channel,
+                amount: amount,
+                saleId: sale.Id,
+                saleFolioSnapshot: sale.FolioDisplay,
+                concept: concept,
+                utcNow: utcNow,
+                userId: userId,
+                userNameSnapshot: userNameSnapshot);
+
+            if (created.IsSuccess)
+            {
+                db.CashRegisterMovements.Add(created.Value);
+            }
+        }
+
+        AddChannelMovement(CashPaymentChannel.Cash, refundCash);
+        AddChannelMovement(CashPaymentChannel.Card, refundCard);
+        AddChannelMovement(CashPaymentChannel.Transfer, refundTransfer);
     }
 
     private static IQueryable<Sale> ApplySort(IQueryable<Sale> query, string? sortBy, bool descending)

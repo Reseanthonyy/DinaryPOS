@@ -2,21 +2,46 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DinaryPOS.Application.Features.CashRegister;
+using DinaryPOS.Application.Features.CashRegister.CloseCashRegister;
+using DinaryPOS.Application.Features.CashRegister.DepositCash;
+using DinaryPOS.Application.Features.CashRegister.GetActiveCashRegister;
+using DinaryPOS.Application.Features.CashRegister.GetCashRegisterCutDetail;
+using DinaryPOS.Application.Features.CashRegister.GetUnpaidPurchasesForCash;
+using DinaryPOS.Application.Features.CashRegister.OpenCashRegister;
+using DinaryPOS.Application.Features.CashRegister.WithdrawCash;
+using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
 using DinaryPOS.Application.Features.Sales.PosCustomers;
 using DinaryPOS.Desktop.Common;
+using DinaryPOS.Desktop.Features.CashRegister;
 using DinaryPOS.Desktop.Services;
+using DinaryPOS.Domain.CashRegister;
 
 namespace DinaryPOS.Desktop.Features.Pos;
 
+public sealed record PosExpenseCategoryOption(Guid? Id, string Name)
+{
+    public override string ToString() => Name;
+}
+
 public sealed partial class PosViewModel : PageViewModelBase
 {
+    private static readonly PosExpenseCategoryOption NoExpenseCategoryOption = new(null, "Sin categoría");
+
     private readonly PosSessionState _session;
     private readonly GetPosCatalogHandler _getCatalog;
     private readonly CompleteSaleHandler _completeSale;
     private readonly PosCustomersHandler _customersHandler;
+    private readonly GetActiveCashRegisterHandler _getActiveCashRegister;
+    private readonly OpenCashRegisterHandler _openCashRegister;
+    private readonly DepositCashHandler _depositCash;
+    private readonly WithdrawCashHandler _withdrawCash;
+    private readonly GetCashRegisterCutDetailHandler _getCutDetail;
+    private readonly GetUnpaidPurchasesForCashHandler _getUnpaidPurchases;
+    private readonly GetExpenseCategoriesHandler _getExpenseCategories;
     private readonly IToastService _toast;
 
     private Guid? _selectedGroupId;
@@ -175,22 +200,151 @@ public sealed partial class PosViewModel : PageViewModelBase
     [ObservableProperty]
     private string _paymentRemainingText = string.Empty;
 
+    // 7. Cash Register (Active shift, Open, Deposit, Withdraw, Cut modal)
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActiveShift))]
+    [NotifyPropertyChangedFor(nameof(HasNoActiveShift))]
+    [NotifyPropertyChangedFor(nameof(ActiveShiftPillText))]
+    [NotifyPropertyChangedFor(nameof(WithdrawAvailableCashText))]
+    private ActiveCashRegisterDto? _activeShift;
+
+    [ObservableProperty]
+    private bool _isCashBusy;
+
+    [ObservableProperty]
+    private bool _isOpenShiftModalOpen;
+
+    [ObservableProperty]
+    private string _openingFundInputText = "0.00";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOpenShiftError))]
+    private string? _openShiftError;
+
+    [ObservableProperty]
+    private bool _isDepositModalOpen;
+
+    [ObservableProperty]
+    private string _depositAmountText = string.Empty;
+
+    [ObservableProperty]
+    private string _depositConceptText = string.Empty;
+
+    [ObservableProperty]
+    private string _depositNotesText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDepositError))]
+    private string? _depositError;
+
+    [ObservableProperty]
+    private bool _isWithdrawModalOpen;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsWithdrawPurchaseMode))]
+    [NotifyPropertyChangedFor(nameof(IsWithdrawExpenseMode))]
+    [NotifyPropertyChangedFor(nameof(IsWithdrawGeneralMode))]
+    [NotifyPropertyChangedFor(nameof(IsWithdrawAmountEditable))]
+    [NotifyPropertyChangedFor(nameof(ShowWithdrawConceptField))]
+    private CashWithdrawalReason _withdrawReason = CashWithdrawalReason.PurchasePayment;
+
+    [ObservableProperty]
+    private UnpaidPurchaseOptionDto? _selectedUnpaidPurchase;
+
+    [ObservableProperty]
+    private PosExpenseCategoryOption? _selectedWithdrawExpenseCategory = NoExpenseCategoryOption;
+
+    [ObservableProperty]
+    private string _withdrawConceptText = string.Empty;
+
+    [ObservableProperty]
+    private string _withdrawAmountText = string.Empty;
+
+    [ObservableProperty]
+    private string _withdrawNotesText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWithdrawError))]
+    private string? _withdrawError;
+
     public PosViewModel(
         PosSessionState session,
         GetPosCatalogHandler getCatalog,
         CompleteSaleHandler completeSale,
         PosCustomersHandler customersHandler,
+        GetActiveCashRegisterHandler getActiveCashRegister,
+        OpenCashRegisterHandler openCashRegister,
+        DepositCashHandler depositCash,
+        WithdrawCashHandler withdrawCash,
+        CloseCashRegisterHandler closeCashRegister,
+        GetCashRegisterCutDetailHandler getCutDetail,
+        GetUnpaidPurchasesForCashHandler getUnpaidPurchases,
+        GetExpenseCategoriesHandler getExpenseCategories,
         IToastService toast)
     {
         _session = session;
         _getCatalog = getCatalog;
         _completeSale = completeSale;
         _customersHandler = customersHandler;
+        _getActiveCashRegister = getActiveCashRegister;
+        _openCashRegister = openCashRegister;
+        _depositCash = depositCash;
+        _withdrawCash = withdrawCash;
+        _getCutDetail = getCutDetail;
+        _getUnpaidPurchases = getUnpaidPurchases;
+        _getExpenseCategories = getExpenseCategories;
         _toast = toast;
+
+        CutModal = new CashRegisterCutModalViewModel(
+            closeCashRegister,
+            toast,
+            onClosedAsync: async _ =>
+            {
+                ActiveShift = null;
+                await RefreshActiveShiftAsync();
+            });
 
         EnsureAtLeastOneTicket();
         SelectTicket(_session.ActiveTicket ?? _session.Tickets[0]);
     }
+
+    public CashRegisterCutModalViewModel CutModal { get; }
+
+    public ObservableCollection<UnpaidPurchaseOptionDto> UnpaidPurchases { get; } = [];
+
+    public ObservableCollection<PosExpenseCategoryOption> WithdrawExpenseCategories { get; } = [NoExpenseCategoryOption];
+
+    public bool HasActiveShift => ActiveShift is not null;
+
+    public bool HasNoActiveShift => ActiveShift is null;
+
+    public string ActiveShiftPillText => ActiveShift is null
+        ? "Sin caja abierta"
+        : $"Caja {ActiveShift.FolioDisplay}";
+
+    public string WithdrawAvailableCashText => ActiveShift is null
+        ? "$0.00"
+        : $"${ActiveShift.CurrentAvailableCash.ToString("N2", CultureInfo.InvariantCulture)}";
+
+    public bool HasOpenShiftError => !string.IsNullOrWhiteSpace(OpenShiftError);
+
+    public bool HasDepositError => !string.IsNullOrWhiteSpace(DepositError);
+
+    public bool HasWithdrawError => !string.IsNullOrWhiteSpace(WithdrawError);
+
+    public bool IsWithdrawPurchaseMode => WithdrawReason == CashWithdrawalReason.PurchasePayment;
+
+    public bool IsWithdrawExpenseMode => WithdrawReason == CashWithdrawalReason.OperatingExpense;
+
+    public bool IsWithdrawGeneralMode => WithdrawReason == CashWithdrawalReason.GeneralWithdrawal;
+
+    public bool IsWithdrawAmountEditable => !IsWithdrawPurchaseMode;
+
+    public bool ShowWithdrawConceptField => !IsWithdrawPurchaseMode;
+
+    public bool HasUnpaidPurchases => UnpaidPurchases.Count > 0;
+
+    public bool HasNoUnpaidPurchases => UnpaidPurchases.Count == 0;
 
     public override string ModuleKey => "pos";
 
@@ -269,8 +423,19 @@ public sealed partial class PosViewModel : PageViewModelBase
         IsBarcodeScannerMode = false;
         ClearSearchNotFoundNotice();
         ClearSearchSilent();
+        _ = EnsureActiveShiftOnEntryAsync();
         _ = LoadGroupCatalogAsync();
         RequestSearchFocusIfManual();
+    }
+
+    partial void OnSelectedUnpaidPurchaseChanged(UnpaidPurchaseOptionDto? value)
+    {
+        if (IsWithdrawPurchaseMode)
+        {
+            WithdrawAmountText = value is not null
+                ? value.Total.ToString("0.00", CultureInfo.InvariantCulture)
+                : string.Empty;
+        }
     }
 
     partial void OnSearchTextChanged(string value)
@@ -776,6 +941,12 @@ public sealed partial class PosViewModel : PageViewModelBase
             return;
         }
 
+        if (ActiveShift is null)
+        {
+            BeginOpenShiftPrompt("Abre una caja registradora antes de cobrar.");
+            return;
+        }
+
         PaymentError = null;
         CashInputText = ActiveTicket.Total.ToString("0.00", CultureInfo.InvariantCulture);
         CardInputText = string.Empty;
@@ -845,8 +1016,355 @@ public sealed partial class PosViewModel : PageViewModelBase
             isQuickPayExact: true);
     }
 
+    // --- Cash Register Modals ---
+
+    [RelayCommand]
+    private void OpenShiftPrompt() => BeginOpenShiftPrompt(errorMessage: null);
+
+    [RelayCommand]
+    private void CancelOpenShiftModal()
+    {
+        if (IsCashBusy)
+        {
+            return;
+        }
+
+        IsOpenShiftModalOpen = false;
+        OpenShiftError = null;
+        RequestSearchFocusIfManual();
+    }
+
+    [RelayCommand]
+    private async Task ConfirmOpenShiftAsync()
+    {
+        if (IsCashBusy)
+        {
+            return;
+        }
+
+        OpenShiftError = null;
+        if (!TryParseNonNegativeDecimal(OpeningFundInputText, out var openingFund))
+        {
+            OpenShiftError = "Ingresa un fondo inicial válido mayor o igual a cero.";
+            return;
+        }
+
+        IsCashBusy = true;
+        try
+        {
+            var result = await _openCashRegister.HandleAsync(new OpenCashRegisterRequest(openingFund));
+            if (result.IsFailure)
+            {
+                OpenShiftError = result.Error.Message;
+                await RefreshActiveShiftAsync();
+                return;
+            }
+
+            ActiveShift = result.Value;
+            IsOpenShiftModalOpen = false;
+            SetFeedback($"Caja {ActiveShift.FolioDisplay} abierta con ${ActiveShift.OpeningFund.ToString("N2", CultureInfo.InvariantCulture)}.", isError: false);
+            RequestSearchFocusIfManual();
+        }
+        finally
+        {
+            IsCashBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenDepositModalAsync()
+    {
+        await RefreshActiveShiftAsync();
+        if (ActiveShift is null)
+        {
+            BeginOpenShiftPrompt("Abre una caja registradora antes de agregar efectivo.");
+            return;
+        }
+
+        DepositAmountText = string.Empty;
+        DepositConceptText = string.Empty;
+        DepositNotesText = string.Empty;
+        DepositError = null;
+        IsDepositModalOpen = true;
+    }
+
+    [RelayCommand]
+    private void CancelDepositModal()
+    {
+        if (IsCashBusy)
+        {
+            return;
+        }
+
+        IsDepositModalOpen = false;
+        DepositError = null;
+        RequestSearchFocusIfManual();
+    }
+
+    [RelayCommand]
+    private async Task ConfirmDepositAsync()
+    {
+        if (ActiveShift is null || IsCashBusy)
+        {
+            return;
+        }
+
+        DepositError = null;
+        if (!TryParsePositiveDecimal(DepositAmountText, out var amount))
+        {
+            DepositError = "Ingresa un importe válido mayor a cero.";
+            return;
+        }
+
+        IsCashBusy = true;
+        try
+        {
+            var concept = string.IsNullOrWhiteSpace(DepositConceptText)
+                ? "Depósito de efectivo en caja"
+                : DepositConceptText.Trim();
+
+            var result = await _depositCash.HandleAsync(new DepositCashRequest(
+                ShiftId: ActiveShift.ShiftId,
+                Amount: amount,
+                Concept: concept,
+                Notes: DepositNotesText));
+
+            if (result.IsFailure)
+            {
+                DepositError = result.Error.Message;
+                return;
+            }
+
+            IsDepositModalOpen = false;
+            await RefreshActiveShiftAsync();
+            SetFeedback($"Depósito de ${amount.ToString("N2", CultureInfo.InvariantCulture)} registrado en caja {ActiveShift.FolioDisplay}.", isError: false);
+            RequestSearchFocusIfManual();
+        }
+        finally
+        {
+            IsCashBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenWithdrawModalAsync()
+    {
+        await RefreshActiveShiftAsync();
+        if (ActiveShift is null)
+        {
+            BeginOpenShiftPrompt("Abre una caja registradora antes de retirar efectivo.");
+            return;
+        }
+
+        WithdrawError = null;
+        WithdrawNotesText = string.Empty;
+        WithdrawConceptText = string.Empty;
+
+        var purchases = await _getUnpaidPurchases.HandleAsync();
+        UnpaidPurchases.Clear();
+        foreach (var p in purchases)
+        {
+            UnpaidPurchases.Add(p);
+        }
+
+        var categories = await _getExpenseCategories.HandleAsync();
+        WithdrawExpenseCategories.Clear();
+        WithdrawExpenseCategories.Add(NoExpenseCategoryOption);
+        foreach (var cat in categories)
+        {
+            WithdrawExpenseCategories.Add(new PosExpenseCategoryOption(cat.Id, cat.Name));
+        }
+
+        SelectedWithdrawExpenseCategory = WithdrawExpenseCategories.FirstOrDefault() ?? NoExpenseCategoryOption;
+        SelectedUnpaidPurchase = UnpaidPurchases.FirstOrDefault();
+
+        OnPropertyChanged(nameof(HasUnpaidPurchases));
+        OnPropertyChanged(nameof(HasNoUnpaidPurchases));
+
+        SetWithdrawReason(UnpaidPurchases.Count > 0 ? "purchase" : "expense");
+        IsWithdrawModalOpen = true;
+    }
+
+    [RelayCommand]
+    private void SetWithdrawReason(string reasonKey)
+    {
+        WithdrawError = null;
+        WithdrawReason = reasonKey switch
+        {
+            "purchase" => CashWithdrawalReason.PurchasePayment,
+            "expense" => CashWithdrawalReason.OperatingExpense,
+            _ => CashWithdrawalReason.GeneralWithdrawal,
+        };
+
+        if (IsWithdrawPurchaseMode)
+        {
+            WithdrawAmountText = SelectedUnpaidPurchase is not null
+                ? SelectedUnpaidPurchase.Total.ToString("0.00", CultureInfo.InvariantCulture)
+                : string.Empty;
+        }
+        else
+        {
+            WithdrawAmountText = string.Empty;
+        }
+    }
+
+    [RelayCommand]
+    private void CancelWithdrawModal()
+    {
+        if (IsCashBusy)
+        {
+            return;
+        }
+
+        IsWithdrawModalOpen = false;
+        WithdrawError = null;
+        RequestSearchFocusIfManual();
+    }
+
+    [RelayCommand]
+    private async Task ConfirmWithdrawAsync()
+    {
+        if (ActiveShift is null || IsCashBusy)
+        {
+            return;
+        }
+
+        WithdrawError = null;
+        decimal amount;
+        Guid? purchaseId = null;
+        Guid? expenseCategoryId = null;
+        string concept;
+
+        if (IsWithdrawPurchaseMode)
+        {
+            if (SelectedUnpaidPurchase is null)
+            {
+                WithdrawError = "Selecciona una compra concluida pendiente de pago.";
+                return;
+            }
+
+            purchaseId = SelectedUnpaidPurchase.Id;
+            amount = SelectedUnpaidPurchase.Total;
+            concept = $"Pago de compra {SelectedUnpaidPurchase.FolioDisplay}";
+        }
+        else
+        {
+            if (!TryParsePositiveDecimal(WithdrawAmountText, out amount))
+            {
+                WithdrawError = "Ingresa un importe válido mayor a cero.";
+                return;
+            }
+
+            concept = WithdrawConceptText.Trim();
+            if (string.IsNullOrWhiteSpace(concept))
+            {
+                WithdrawError = IsWithdrawExpenseMode
+                    ? "Ingresa el concepto del gasto operativo."
+                    : "Ingresa el concepto o motivo del retiro.";
+                return;
+            }
+
+            if (IsWithdrawExpenseMode)
+            {
+                expenseCategoryId = SelectedWithdrawExpenseCategory?.Id;
+            }
+        }
+
+        IsCashBusy = true;
+        try
+        {
+            var result = await _withdrawCash.HandleAsync(new WithdrawCashRequest(
+                ShiftId: ActiveShift.ShiftId,
+                Reason: WithdrawReason,
+                Amount: amount,
+                Concept: concept,
+                Notes: WithdrawNotesText,
+                PurchaseId: purchaseId,
+                ExpenseCategoryId: expenseCategoryId));
+
+            if (result.IsFailure)
+            {
+                WithdrawError = result.Error.Message;
+                return;
+            }
+
+            IsWithdrawModalOpen = false;
+            await RefreshActiveShiftAsync();
+            var suffix = IsWithdrawExpenseMode ? " y registrado en Gastos" : string.Empty;
+            SetFeedback($"Retiro de ${result.Value.Amount.ToString("N2", CultureInfo.InvariantCulture)} aplicado en caja{suffix}.", isError: false);
+            RequestSearchFocusIfManual();
+        }
+        finally
+        {
+            IsCashBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenCloseShiftModalAsync()
+    {
+        await RefreshActiveShiftAsync();
+        if (ActiveShift is null)
+        {
+            BeginOpenShiftPrompt("No tienes una caja abierta para cerrar.");
+            return;
+        }
+
+        var detail = await _getCutDetail.HandleAsync(ActiveShift.ShiftId);
+        if (detail is null)
+        {
+            SetFeedback("No se pudo cargar el detalle de la caja abierta.", isError: true);
+            return;
+        }
+
+        CutModal.OpenDetail(detail, startInClosingMode: true);
+    }
+
+    public async Task RefreshActiveShiftAsync()
+        => ActiveShift = await _getActiveCashRegister.HandleAsync();
+
+    private async Task EnsureActiveShiftOnEntryAsync()
+    {
+        await RefreshActiveShiftAsync();
+        if (ActiveShift is null && !HasOpenModal)
+        {
+            BeginOpenShiftPrompt(errorMessage: null);
+        }
+    }
+
+    private void BeginOpenShiftPrompt(string? errorMessage)
+    {
+        OpeningFundInputText = "0.00";
+        OpenShiftError = errorMessage;
+        IsOpenShiftModalOpen = true;
+    }
+
     public bool CloseActiveOverlayIfAny()
     {
+        if (CutModal.IsOpen)
+        {
+            CutModal.Close();
+            return true;
+        }
+
+        if (IsWithdrawModalOpen)
+        {
+            CancelWithdrawModal();
+            return true;
+        }
+
+        if (IsDepositModalOpen)
+        {
+            CancelDepositModal();
+            return true;
+        }
+
+        if (IsOpenShiftModalOpen)
+        {
+            CancelOpenShiftModal();
+            return true;
+        }
+
         if (IsPaymentModalOpen)
         {
             CancelPaymentModal();
@@ -893,6 +1411,10 @@ public sealed partial class PosViewModel : PageViewModelBase
     }
 
     public bool HasOpenModal =>
+        CutModal.IsOpen ||
+        IsOpenShiftModalOpen ||
+        IsDepositModalOpen ||
+        IsWithdrawModalOpen ||
         IsPaymentModalOpen ||
         IsBulkModalOpen ||
         IsLinePriceModalOpen ||
@@ -909,6 +1431,16 @@ public sealed partial class PosViewModel : PageViewModelBase
         if (ActiveTicket is null || ActiveTicket.IsEmpty)
         {
             return;
+        }
+
+        if (ActiveShift is null)
+        {
+            await RefreshActiveShiftAsync();
+            if (ActiveShift is null)
+            {
+                BeginOpenShiftPrompt("Abre una caja registradora antes de cobrar.");
+                return;
+            }
         }
 
         IsProcessingSale = true;
@@ -929,7 +1461,8 @@ public sealed partial class PosViewModel : PageViewModelBase
                 TransferAmount: transferAmount,
                 CustomerId: ActiveTicket.AssignedCustomer?.Id,
                 Notes: ActiveTicket.Notes,
-                IsQuickPayExact: isQuickPayExact));
+                IsQuickPayExact: isQuickPayExact,
+                CashRegisterShiftId: ActiveShift.ShiftId));
 
             if (result.IsFailure)
             {
@@ -970,6 +1503,7 @@ public sealed partial class PosViewModel : PageViewModelBase
                 $"Venta {completed.FolioDisplay} registrada · Total: ${completed.Total.ToString("N2", CultureInfo.InvariantCulture)}{changeNote}",
                 isError: false);
 
+            await RefreshActiveShiftAsync();
             await LoadGroupCatalogAsync();
             RequestSearchFocusIfManual();
         }

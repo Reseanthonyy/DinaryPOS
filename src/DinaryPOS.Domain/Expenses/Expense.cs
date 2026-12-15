@@ -31,6 +31,12 @@ public sealed class Expense : AuditableEntity
 
     public string? UserNameSnapshot { get; private set; }
 
+    public Guid? CashRegisterMovementId { get; private set; }
+
+    public string? CashRegisterFolioSnapshot { get; private set; }
+
+    public bool IsFromCashRegister => CashRegisterMovementId.HasValue;
+
     public static Result<Expense> Create(
         string concept,
         Guid? expenseCategoryId,
@@ -42,7 +48,9 @@ public sealed class Expense : AuditableEntity
         Guid? recurringExpenseId = null,
         DateOnly? recurringPeriodDate = null,
         Guid? userId = null,
-        string? userNameSnapshot = null)
+        string? userNameSnapshot = null,
+        Guid? cashRegisterMovementId = null,
+        string? cashRegisterFolioSnapshot = null)
     {
         var validation = ValidateInputs(concept, amount, notes);
         if (validation.IsFailure)
@@ -64,6 +72,8 @@ public sealed class Expense : AuditableEntity
             RecurringPeriodDate = recurringPeriodDate,
             UserId = userId,
             UserNameSnapshot = string.IsNullOrWhiteSpace(userNameSnapshot) ? null : userNameSnapshot.Trim(),
+            CashRegisterMovementId = cashRegisterMovementId,
+            CashRegisterFolioSnapshot = string.IsNullOrWhiteSpace(cashRegisterFolioSnapshot) ? null : cashRegisterFolioSnapshot.Trim(),
             CreatedAtUtc = utcNow,
             UpdatedAtUtc = utcNow,
         };
@@ -87,6 +97,14 @@ public sealed class Expense : AuditableEntity
         }
 
         var (cleanConcept, normalizedAmount, cleanNotes) = validation.Value;
+
+        if (IsFromCashRegister && normalizedAmount != Amount)
+        {
+            return Result.Failure(
+                DomainError.Conflict(
+                    "Expense.CashRegisterAmountLocked",
+                    "El monto de un gasto originado en un retiro de caja no se puede modificar para mantener cuadrado el corte de caja."));
+        }
 
         Concept = cleanConcept;
         ExpenseCategoryId = expenseCategoryId;

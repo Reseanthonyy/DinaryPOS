@@ -304,7 +304,9 @@ internal sealed class ExpenseRepository : IExpenseRepository
                 e.Frequency,
                 e.Notes,
                 e.RecurringExpenseId,
-                e.UserNameSnapshot));
+                e.UserNameSnapshot,
+                e.CashRegisterMovementId,
+                e.CashRegisterFolioSnapshot));
 
     private static bool MatchesCandidate(ExpenseSearchCandidate c, string term) =>
         SearchTextHelper.Matches(c.Concept, term) ||
@@ -382,13 +384,29 @@ internal sealed class ExpenseRepository : IExpenseRepository
     {
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
-        var deleted = await db.Expenses
+        var target = await db.Expenses
+            .AsNoTracking()
+            .Where(e => e.Id == expenseId)
+            .Select(e => new { e.Id, e.CashRegisterMovementId })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (target is null)
+        {
+            return Result.Failure(DomainError.NotFound("Expense.NotFound", "No se encontró el gasto seleccionado."));
+        }
+
+        if (target.CashRegisterMovementId.HasValue)
+        {
+            return Result.Failure(DomainError.Conflict(
+                "Expense.CashRegisterDeleteBlocked",
+                "No se puede eliminar un gasto registrado desde un retiro de caja porque forma parte de un corte de caja."));
+        }
+
+        await db.Expenses
             .Where(e => e.Id == expenseId)
             .ExecuteDeleteAsync(cancellationToken);
 
-        return deleted > 0
-            ? Result.Success()
-            : Result.Failure(DomainError.NotFound("Expense.NotFound", "No se encontró el gasto seleccionado."));
+        return Result.Success();
     }
 
     public async Task<IReadOnlyList<RecurringExpenseDto>> GetRecurringExpensesAsync(

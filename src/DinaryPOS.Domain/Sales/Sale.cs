@@ -51,6 +51,8 @@ public sealed class Sale : Entity
 
     public string? UserNameSnapshot { get; private set; }
 
+    public Guid? CashRegisterShiftId { get; private set; }
+
     public string? Notes { get; private set; }
 
     public IReadOnlyCollection<SaleItem> Items => _items.AsReadOnly();
@@ -69,7 +71,8 @@ public sealed class Sale : Entity
         string? notes = null,
         bool isExactCashPayment = false,
         Guid? userId = null,
-        string? userNameSnapshot = null)
+        string? userNameSnapshot = null,
+        Guid? cashRegisterShiftId = null)
     {
         if (folio <= 0)
         {
@@ -105,6 +108,7 @@ public sealed class Sale : Entity
             CustomerNameSnapshot = string.IsNullOrWhiteSpace(customerNameSnapshot) ? null : customerNameSnapshot.Trim(),
             UserId = userId,
             UserNameSnapshot = string.IsNullOrWhiteSpace(userNameSnapshot) ? null : userNameSnapshot.Trim(),
+            CashRegisterShiftId = cashRegisterShiftId,
             Notes = cleanNotes,
         };
 

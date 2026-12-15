@@ -1,0 +1,344 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:DinaryPOS.Desktop.Common"
+             xmlns:vm="using:DinaryPOS.Desktop.Features.CashRegister"
+             x:Class="DinaryPOS.Desktop.Features.CashRegister.CashRegisterCutModal"
+             x:DataType="vm:CashRegisterCutModalViewModel">
+
+  <Grid IsVisible="{Binding IsOpen}"
+        Background="{DynamicResource OverlayBackdropBrush}">
+    <Border Classes="card"
+            Width="760"
+            MaxHeight="680"
+            Padding="24"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center">
+      <DockPanel LastChildFill="True">
+        <!-- Header -->
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+          <StackPanel Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Text="{Binding ModalTitle}"
+                         FontSize="17"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextPrimaryBrush}" />
+              <Border CornerRadius="4"
+                      Padding="7,2"
+                      VerticalAlignment="Center"
+                      Background="{DynamicResource AccentSoftBrush}"
+                      IsVisible="{Binding IsOpenShift}">
+                <TextBlock Text="{Binding StatusText}"
+                           FontSize="11"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource AccentForegroundBrush}" />
+              </Border>
+              <Border CornerRadius="4"
+                      Padding="7,2"
+                      VerticalAlignment="Center"
+                      Background="{DynamicResource SurfaceMutedBrush}"
+                      IsVisible="{Binding !IsOpenShift}">
+                <TextBlock Text="{Binding StatusText}"
+                           FontSize="11"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextSecondaryBrush}" />
+              </Border>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="14">
+              <TextBlock Text="{Binding UserDisplay, StringFormat='Usuario: {0}'}"
+                         FontSize="12"
+                         Foreground="{DynamicResource TextSecondaryBrush}" />
+              <TextBlock Classes="numeric"
+                         Text="{Binding OpenedAtDisplay, StringFormat='Apertura: {0}'}"
+                         FontSize="12"
+                         Foreground="{DynamicResource TextMutedBrush}" />
+              <TextBlock Classes="numeric"
+                         Text="{Binding ClosedAtDisplay, StringFormat='Cierre: {0}'}"
+                         FontSize="12"
+                         Foreground="{DynamicResource TextMutedBrush}" />
+            </StackPanel>
+          </StackPanel>
+
+          <Button Grid.Column="1"
+                  Classes="icon-btn"
+                  Command="{Binding CloseCommand}">
+            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                      Width="12"
+                      Height="12" />
+          </Button>
+        </Grid>
+
+        <!-- Footer Buttons -->
+        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" Margin="0,14,0,0">
+          <Button Grid.Column="0"
+                  Classes="primary"
+                  HorizontalAlignment="Left"
+                  IsVisible="{Binding CanSwitchToClose}"
+                  Content="Realizar corte ahora"
+                  Command="{Binding SwitchToCloseModeCommand}" />
+          <Button Grid.Column="1"
+                  Classes="secondary"
+                  Margin="0,0,8,0"
+                  Content="Cerrar"
+                  Command="{Binding CloseCommand}"
+                  IsVisible="{Binding IsReadOnlyView}" />
+          <Button Grid.Column="1"
+                  Classes="secondary"
+                  Margin="0,0,8,0"
+                  Content="Cancelar"
+                  Command="{Binding CloseCommand}"
+                  IsVisible="{Binding IsClosingMode}" />
+          <Button Grid.Column="2"
+                  Classes="primary"
+                  Content="Confirmar corte"
+                  IsVisible="{Binding IsClosingMode}"
+                  IsEnabled="{Binding !IsSubmitting}"
+                  Command="{Binding ConfirmCloseShiftCommand}" />
+        </Grid>
+
+        <!-- Scrollable Body -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="14">
+            <!-- Reconciliation Table -->
+            <Border CornerRadius="6"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                    BorderThickness="1"
+                    ClipToBounds="True">
+              <StackPanel>
+                <Border Background="{DynamicResource SurfaceMutedBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        BorderThickness="0,0,0,1"
+                        Padding="12,8">
+                  <Grid ColumnDefinitions="*,110,110,110,115">
+                    <TextBlock Grid.Column="0" Classes="table-header" Text="Concepto" />
+                    <TextBlock Grid.Column="1" Classes="table-header" Text="Efectivo" TextAlignment="Right" />
+                    <TextBlock Grid.Column="2" Classes="table-header" Text="Tarjeta" TextAlignment="Right" />
+                    <TextBlock Grid.Column="3" Classes="table-header" Text="Transferencia" TextAlignment="Right" />
+                    <TextBlock Grid.Column="4" Classes="table-header" Text="Total" TextAlignment="Right" />
+                  </Grid>
+                </Border>
+
+                <ItemsControl ItemsSource="{Binding SummaryRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CashRegisterReconciliationRow">
+                      <Border Classes="table-row" Padding="12,8">
+                        <Grid ColumnDefinitions="*,110,110,110,115">
+                          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <TextBlock Text="+" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource StatusOkForegroundBrush}" IsVisible="{Binding IsPositive}" />
+                            <TextBlock Text="−" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource DangerTextBrush}" IsVisible="{Binding IsNegative}" />
+                            <TextBlock Text="{Binding Label}"
+                                       FontSize="12.5"
+                                       FontWeight="Normal"
+                                       IsVisible="{Binding !IsSummary}"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Text="{Binding Label}"
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold"
+                                       IsVisible="{Binding IsSummary}"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                          </StackPanel>
+                          <TextBlock Grid.Column="1" Classes="numeric" Text="{Binding CashText}" FontSize="12.5" TextAlignment="Right" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="2" Classes="numeric" Text="{Binding CardText}" FontSize="12.5" TextAlignment="Right" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="3" Classes="numeric" Text="{Binding TransferText}" FontSize="12.5" TextAlignment="Right" VerticalAlignment="Center" />
+                          <Panel Grid.Column="4" VerticalAlignment="Center">
+                            <TextBlock Classes="numeric"
+                                       Text="{Binding TotalText}"
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold"
+                                       TextAlignment="Right"
+                                       IsVisible="{Binding !IsDifferenceNegative}"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Classes="numeric"
+                                       Text="{Binding TotalText}"
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold"
+                                       TextAlignment="Right"
+                                       IsVisible="{Binding IsDifferenceNegative}"
+                                       Foreground="{DynamicResource DangerTextBrush}" />
+                          </Panel>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Interactive Counted + Difference rows while closing -->
+                <StackPanel IsVisible="{Binding IsClosingMode}">
+                  <Border Classes="table-row" Padding="12,8" Background="{DynamicResource SurfaceMutedBrush}">
+                    <Grid ColumnDefinitions="*,110,110,110,115">
+                      <TextBlock Grid.Column="0"
+                                 Text="Contado por usuario"
+                                 FontSize="12.5"
+                                 FontWeight="SemiBold"
+                                 Foreground="{DynamicResource TextPrimaryBrush}"
+                                 VerticalAlignment="Center" />
+                      <TextBox Grid.Column="1"
+                               Classes="fluent-input"
+                               Text="{Binding CountedCashInputText}"
+                               HorizontalContentAlignment="Right"
+                               Height="32"
+                               Margin="4,0,0,0"
+                               FontSize="12.5" />
+                      <TextBox Grid.Column="2"
+                               Classes="fluent-input"
+                               Text="{Binding CountedCardInputText}"
+                               HorizontalContentAlignment="Right"
+                               Height="32"
+                               Margin="4,0,0,0"
+                               FontSize="12.5" />
+                      <TextBox Grid.Column="3"
+                               Classes="fluent-input"
+                               Text="{Binding CountedTransferInputText}"
+                               HorizontalContentAlignment="Right"
+                               Height="32"
+                               Margin="4,0,0,0"
+                               FontSize="12.5" />
+                      <TextBlock Grid.Column="4"
+                                 Classes="numeric"
+                                 Text="{Binding CountedTotalText}"
+                                 FontSize="12.5"
+                                 FontWeight="Bold"
+                                 Foreground="{DynamicResource AccentForegroundBrush}"
+                                 TextAlignment="Right"
+                                 VerticalAlignment="Center" />
+                    </Grid>
+                  </Border>
+
+                  <Border Classes="table-row" Padding="12,9">
+                    <Grid ColumnDefinitions="*,110,110,110,115">
+                      <TextBlock Grid.Column="0"
+                                 Text="Diferencia (Contado − Esperado)"
+                                 FontSize="12.5"
+                                 FontWeight="SemiBold"
+                                 Foreground="{DynamicResource TextPrimaryBrush}"
+                                 VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1" Classes="numeric" Text="{Binding LiveDifferenceCashText}" FontSize="12.5" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Classes="numeric" Text="{Binding LiveDifferenceCardText}" FontSize="12.5" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="3" Classes="numeric" Text="{Binding LiveDifferenceTransferText}" FontSize="12.5" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center" />
+                      <Panel Grid.Column="4" VerticalAlignment="Center">
+                        <TextBlock Classes="numeric"
+                                   Text="{Binding LiveDifferenceTotalText}"
+                                   FontSize="13"
+                                   FontWeight="Bold"
+                                   TextAlignment="Right"
+                                   IsVisible="{Binding IsLiveDifferenceNegative}"
+                                   Foreground="{DynamicResource DangerTextBrush}" />
+                        <TextBlock Classes="numeric"
+                                   Text="{Binding LiveDifferenceTotalText}"
+                                   FontSize="13"
+                                   FontWeight="Bold"
+                                   TextAlignment="Right"
+                                   IsVisible="{Binding !IsLiveDifferenceNegative}"
+                                   Foreground="{DynamicResource StatusOkForegroundBrush}" />
+                      </Panel>
+                    </Grid>
+                  </Border>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Closing Notes input when closing -->
+            <StackPanel IsVisible="{Binding IsClosingMode}" Spacing="5">
+              <TextBlock Classes="field-label" Text="Notas del corte (opcional)" Margin="0" />
+              <TextBox Classes="fluent-input"
+                       Text="{Binding ClosingNotesInput}"
+                       MaxLength="500"
+                       PlaceholderText="Observaciones del cierre o arqueo..." />
+            </StackPanel>
+
+            <!-- Saved Closing Notes when closed -->
+            <Border IsVisible="{Binding HasClosingNotes}"
+                    CornerRadius="6"
+                    Padding="10,8"
+                    Background="{DynamicResource SurfaceMutedBrush}">
+              <TextBlock Text="{Binding ClosingNotesDisplay, StringFormat='Notas del corte: {0}'}"
+                         FontSize="12.5"
+                         Foreground="{DynamicResource TextSecondaryBrush}"
+                         TextWrapping="Wrap" />
+            </Border>
+
+            <Border IsVisible="{Binding HasError}"
+                    CornerRadius="6"
+                    Padding="10,8"
+                    Background="{DynamicResource DangerSoftBrush}">
+              <TextBlock Text="{Binding ErrorMessage}"
+                         FontSize="12"
+                         Foreground="{DynamicResource DangerTextBrush}"
+                         TextWrapping="Wrap" />
+            </Border>
+
+            <!-- Itemized Deposits -->
+            <StackPanel IsVisible="{Binding HasDeposits}" Spacing="6">
+              <TextBlock Classes="section-title" Text="Depósitos en efectivo" Margin="0" />
+              <Border CornerRadius="6" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" ClipToBounds="True">
+                <ItemsControl ItemsSource="{Binding DepositsList}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CashRegisterMovementRowViewModel">
+                      <Border Classes="table-row" Padding="10,7">
+                        <Grid ColumnDefinitions="90,*,120,90">
+                          <TextBlock Grid.Column="0" Classes="numeric" Text="{Binding TimeText}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                            <TextBlock Text="{Binding Concept}" FontSize="12.5" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                            <TextBlock IsVisible="{Binding HasNotes}" Text="{Binding Notes}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+                          <TextBlock Grid.Column="2" Text="{Binding UserDisplay}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="3" Classes="numeric" Text="{Binding AmountText}" FontSize="12.5" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+            </StackPanel>
+
+            <!-- Itemized Cancellations & Refunds -->
+            <StackPanel IsVisible="{Binding HasRefunds}" Spacing="6">
+              <TextBlock Classes="section-title" Text="Cancelaciones y devoluciones" Margin="0" />
+              <Border CornerRadius="6" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" ClipToBounds="True">
+                <ItemsControl ItemsSource="{Binding RefundsList}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CashRegisterMovementRowViewModel">
+                      <Border Classes="table-row" Padding="10,7">
+                        <Grid ColumnDefinitions="90,*,125,115,90">
+                          <TextBlock Grid.Column="0" Classes="numeric" Text="{Binding TimeText}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Text="{Binding Concept}" FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="2" Text="{Binding TagDisplay}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="3" Text="{Binding UserDisplay}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="4" Classes="numeric" Text="{Binding AmountText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource DangerTextBrush}" TextAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+            </StackPanel>
+
+            <!-- Itemized Partial Withdrawals -->
+            <StackPanel IsVisible="{Binding HasWithdrawals}" Spacing="6">
+              <TextBlock Classes="section-title" Text="Retiros parciales" Margin="0" />
+              <Border CornerRadius="6" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" ClipToBounds="True">
+                <ItemsControl ItemsSource="{Binding WithdrawalsList}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CashRegisterMovementRowViewModel">
+                      <Border Classes="table-row" Padding="10,7">
+                        <Grid ColumnDefinitions="90,*,140,115,90">
+                          <TextBlock Grid.Column="0" Classes="numeric" Text="{Binding TimeText}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                            <TextBlock Text="{Binding Concept}" FontSize="12.5" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                            <TextBlock IsVisible="{Binding HasNotes}" Text="{Binding Notes}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+                          <TextBlock Grid.Column="2" Text="{Binding TagDisplay}" FontSize="11.5" Foreground="{DynamicResource AccentForegroundBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="3" Text="{Binding UserDisplay}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="4" Classes="numeric" Text="{Binding AmountText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource DangerTextBrush}" TextAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

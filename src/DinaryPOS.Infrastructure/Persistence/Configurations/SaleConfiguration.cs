@@ -1,3 +1,4 @@
+using DinaryPOS.Domain.CashRegister;
 using DinaryPOS.Domain.Sales;
 using DinaryPOS.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -39,10 +40,16 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
 
         builder.HasIndex(s => s.CustomerId);
         builder.HasIndex(s => s.UserId);
+        builder.HasIndex(s => s.CashRegisterShiftId);
 
         builder.HasOne<User>()
             .WithMany()
             .HasForeignKey(s => s.UserId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasOne<CashRegisterShift>()
+            .WithMany()
+            .HasForeignKey(s => s.CashRegisterShiftId)
             .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasMany(s => s.Items)

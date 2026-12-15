@@ -1,7 +1,16 @@
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Abstractions.Storage;
 using DinaryPOS.Application.Common.Pagination;
+using DinaryPOS.Application.Features.CashRegister;
 using DinaryPOS.Application.Features.Categories.GetCategories;
+using DinaryPOS.Application.Features.Expenses.ConfirmRecurringPayment;
+using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
+using DinaryPOS.Application.Features.Expenses.GetExpenses;
+using DinaryPOS.Application.Features.Expenses.GetRecurringExpenses;
+using DinaryPOS.Application.Features.Expenses.ProcessDueRecurringExpenses;
+using DinaryPOS.Application.Features.Expenses.SaveExpense;
+using DinaryPOS.Application.Features.Expenses.SaveExpenseCategory;
+using DinaryPOS.Application.Features.Expenses.SaveRecurringExpense;
 using DinaryPOS.Application.Features.Inventory.BulkUpdateProducts;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
@@ -21,6 +30,7 @@ using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
 using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
 using DinaryPOS.Desktop.Services;
+using DinaryPOS.Domain.CashRegister;
 using DinaryPOS.Domain.Common;
 using DinaryPOS.Domain.Inventory;
 using DinaryPOS.Domain.InventoryCounts;
@@ -323,7 +333,12 @@ internal sealed class FakeSalesReportRepository : ISalesReportRepository
     public Task<SaleDetailDto?> GetSaleDetailAsync(Guid saleId, CancellationToken cancellationToken = default)
         => Task.FromResult(Sales.FirstOrDefault(s => s.Id == saleId));
 
-    public Task<Result> CancelSaleAsync(Guid saleId, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
+    public Task<Result> CancelSaleAsync(
+        Guid saleId,
+        DateTimeOffset utcNow,
+        Guid? userId = null,
+        string? userNameSnapshot = null,
+        CancellationToken cancellationToken = default)
     {
         CancelledIds.Add(saleId);
         var idx = Sales.FindIndex(s => s.Id == saleId);
@@ -340,6 +355,8 @@ internal sealed class FakeSalesReportRepository : ISalesReportRepository
         Guid saleItemId,
         decimal? quantityToReturn,
         DateTimeOffset utcNow,
+        Guid? userId = null,
+        string? userNameSnapshot = null,
         CancellationToken cancellationToken = default)
     {
         ReturnedItems.Add((saleId, saleItemId, quantityToReturn));
@@ -1178,4 +1195,335 @@ internal sealed class FakeInventoryCountRepository : IInventoryCountRepository
         Stored.RemoveAll(c => c.Id == inventoryCountId && c.Status == InventoryCountStatus.Draft);
         return Task.FromResult(Result.Success());
     }
+}
+
+internal sealed class FakeCashRegisterRepository : ICashRegisterRepository
+{
+    private long _nextFolio = 1;
+
+    public List<CashRegisterShift> Shifts { get; } = [];
+
+    public List<CashRegisterMovement> Movements { get; } = [];
+
+    public List<(Guid ShiftId, decimal Cash, decimal Card, decimal Transfer)> ShiftSales { get; } = [];
+
+    public List<UnpaidPurchaseOptionDto> UnpaidPurchases { get; } = [];
+
+    public ActiveCashRegisterDto SeedOpenShift(decimal openingFund = 500m, Guid? userId = null, string? userName = "Cajero")
+    {
+        var shift = CashRegisterShift.Open(_nextFolio++, openingFund, DateTimeOffset.UtcNow, userId, userName).Value;
+        Shifts.Add(shift);
+        return BuildActiveDto(shift);
+    }
+
+    public Task<ActiveCashRegisterDto?> GetActiveShiftForUserAsync(Guid? userId, CancellationToken cancellationToken = default)
+    {
+        var shift = Shifts.FirstOrDefault(s => s.Status == CashRegisterShiftStatus.Open && s.UserId == userId);
+        return Task.FromResult(shift is null ? null : BuildActiveDto(shift));
+    }
+
+    public Task<Result<ActiveCashRegisterDto>> OpenShiftAsync(
+        decimal openingFund,
+        DateTimeOffset utcNow,
+        Guid? userId,
+        string? userNameSnapshot,
+        CancellationToken cancellationToken = default)
+    {
+        if (Shifts.Any(s => s.Status == CashRegisterShiftStatus.Open && s.UserId == userId))
+        {
+            return Task.FromResult(Result.Failure<ActiveCashRegisterDto>(
+                DomainError.Conflict("CashRegister.AlreadyOpen", "El usuario ya tiene una caja abierta.")));
+        }
+
+        var res = CashRegisterShift.Open(_nextFolio++, openingFund, utcNow, userId, userNameSnapshot);
+        if (res.IsFailure)
+        {
+            return Task.FromResult(Result.Failure<ActiveCashRegisterDto>(res.Error));
+        }
+
+        Shifts.Add(res.Value);
+        return Task.FromResult(Result.Success(BuildActiveDto(res.Value)));
+    }
+
+    public Task<Result<CashRegisterMovementDto>> DepositCashAsync(
+        Guid shiftId,
+        decimal amount,
+        string concept,
+        string? notes,
+        DateTimeOffset utcNow,
+        Guid? userId,
+        string? userNameSnapshot,
+        CancellationToken cancellationToken = default)
+    {
+        var shift = Shifts.FirstOrDefault(s => s.Id == shiftId);
+        if (shift is null || shift.Status != CashRegisterShiftStatus.Open)
+        {
+            return Task.FromResult(Result.Failure<CashRegisterMovementDto>(
+                DomainError.NotFound("CashRegister.NotFound", "No hay caja abierta.")));
+        }
+
+        var mv = CashRegisterMovement.CreateDeposit(shiftId, amount, concept, notes, utcNow, userId, userNameSnapshot);
+        if (mv.IsFailure)
+        {
+            return Task.FromResult(Result.Failure<CashRegisterMovementDto>(mv.Error));
+        }
+
+        Movements.Add(mv.Value);
+        return Task.FromResult(Result.Success(MapMovement(mv.Value)));
+    }
+
+    public Task<Result<CashRegisterMovementDto>> WithdrawCashAsync(
+        WithdrawCashCommand command,
+        DateTimeOffset utcNow,
+        CancellationToken cancellationToken = default)
+    {
+        var shift = Shifts.FirstOrDefault(s => s.Id == command.ShiftId && s.Status == CashRegisterShiftStatus.Open);
+        if (shift is null)
+        {
+            return Task.FromResult(Result.Failure<CashRegisterMovementDto>(
+                DomainError.NotFound("CashRegister.NotFound", "No hay caja abierta.")));
+        }
+
+        var available = BuildActiveDto(shift).CurrentAvailableCash;
+        var amount = command.Amount;
+        string? purchaseFolio = null;
+        if (command.Reason == CashWithdrawalReason.PurchasePayment && command.PurchaseId.HasValue)
+        {
+            var purchase = UnpaidPurchases.FirstOrDefault(p => p.Id == command.PurchaseId.Value);
+            if (purchase is null)
+            {
+                return Task.FromResult(Result.Failure<CashRegisterMovementDto>(
+                    DomainError.NotFound("CashRegister.PurchaseNotFound", "Compra no encontrada.")));
+            }
+
+            amount = purchase.Total;
+            purchaseFolio = purchase.FolioDisplay;
+        }
+
+        if (amount > available)
+        {
+            return Task.FromResult(Result.Failure<CashRegisterMovementDto>(
+                DomainError.Validation("CashRegister.InsufficientCash", $"Efectivo insuficiente (${available:N2} disponibles).")));
+        }
+
+        var mv = CashRegisterMovement.CreateWithdrawal(
+            shift.Id,
+            command.Reason,
+            amount,
+            command.Concept,
+            command.Notes,
+            utcNow,
+            command.UserId,
+            command.UserNameSnapshot,
+            command.PurchaseId,
+            purchaseFolio,
+            command.Reason == CashWithdrawalReason.OperatingExpense ? Guid.CreateVersion7() : null);
+
+        if (mv.IsFailure)
+        {
+            return Task.FromResult(Result.Failure<CashRegisterMovementDto>(mv.Error));
+        }
+
+        Movements.Add(mv.Value);
+        if (command.PurchaseId.HasValue)
+        {
+            UnpaidPurchases.RemoveAll(p => p.Id == command.PurchaseId.Value);
+        }
+
+        return Task.FromResult(Result.Success(MapMovement(mv.Value)));
+    }
+
+    public Task<Result<CashRegisterCutDetailDto>> CloseShiftAsync(
+        CloseCashRegisterCommand command,
+        DateTimeOffset utcNow,
+        CancellationToken cancellationToken = default)
+    {
+        var shift = Shifts.FirstOrDefault(s => s.Id == command.ShiftId);
+        if (shift is null)
+        {
+            return Task.FromResult(Result.Failure<CashRegisterCutDetailDto>(
+                DomainError.NotFound("CashRegister.NotFound", "No se encontró la caja.")));
+        }
+
+        var active = BuildActiveDto(shift);
+        var closeRes = shift.Close(
+            active.CurrentAvailableCash,
+            active.ExpectedCard,
+            active.ExpectedTransfer,
+            command.CountedCash,
+            command.CountedCard,
+            command.CountedTransfer,
+            command.ClosingNotes,
+            utcNow);
+
+        return Task.FromResult(closeRes.IsFailure
+            ? Result.Failure<CashRegisterCutDetailDto>(closeRes.Error)
+            : Result.Success(BuildDetail(shift)));
+    }
+
+    public Task<IReadOnlyList<CashRegisterCutListItemDto>> GetOpenShiftsAsync(CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<CashRegisterCutListItemDto> result = Shifts
+            .Where(s => s.Status == CashRegisterShiftStatus.Open)
+            .OrderByDescending(s => s.OpenedAtUtc)
+            .Select(BuildListItem)
+            .ToList();
+        return Task.FromResult(result);
+    }
+
+    public Task<PagedResult<CashRegisterCutListItemDto>> GetClosedShiftsPageAsync(PageRequest pageRequest, CancellationToken cancellationToken = default)
+    {
+        var all = Shifts
+            .Where(s => s.Status == CashRegisterShiftStatus.Closed)
+            .OrderByDescending(s => s.ClosedAtUtc)
+            .Select(BuildListItem)
+            .ToList();
+        var size = pageRequest.NormalizedPageSize;
+        var items = size is > 0
+            ? all.Skip((pageRequest.NormalizedPageNumber - 1) * size.Value).Take(size.Value).ToList()
+            : all;
+        return Task.FromResult(new PagedResult<CashRegisterCutListItemDto>(items, all.Count, pageRequest.NormalizedPageNumber, size));
+    }
+
+    public Task<CashRegisterCutDetailDto?> GetCutDetailAsync(Guid shiftId, CancellationToken cancellationToken = default)
+    {
+        var shift = Shifts.FirstOrDefault(s => s.Id == shiftId);
+        return Task.FromResult(shift is null ? null : BuildDetail(shift));
+    }
+
+    public Task<IReadOnlyList<UnpaidPurchaseOptionDto>> GetUnpaidCompletedPurchasesAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<UnpaidPurchaseOptionDto>>(UnpaidPurchases.ToList());
+
+    private ActiveCashRegisterDto BuildActiveDto(CashRegisterShift shift)
+    {
+        var detail = BuildDetail(shift);
+        return new ActiveCashRegisterDto(
+            shift.Id,
+            shift.Folio,
+            shift.FolioDisplay,
+            shift.OpenedAtUtc,
+            shift.UserId,
+            shift.UserNameSnapshot,
+            shift.OpeningFund,
+            detail.ExpectedTotal.Cash,
+            detail.ExpectedTotal.Card,
+            detail.ExpectedTotal.Transfer);
+    }
+
+    private CashRegisterCutListItemDto BuildListItem(CashRegisterShift shift)
+    {
+        var d = BuildDetail(shift);
+        return new CashRegisterCutListItemDto(
+            shift.Id,
+            shift.Folio,
+            shift.FolioDisplay,
+            shift.OpenedAtUtc,
+            shift.ClosedAtUtc,
+            shift.Status,
+            shift.UserId,
+            shift.UserNameSnapshot,
+            shift.OpeningFund,
+            d.ExpectedTotal,
+            d.CountedTotal,
+            d.DifferenceTotal);
+    }
+
+    private CashRegisterCutDetailDto BuildDetail(CashRegisterShift shift)
+    {
+        var mvs = Movements.Where(m => m.CashRegisterShiftId == shift.Id).ToList();
+        var deposits = mvs.Where(m => m.Type == CashRegisterMovementType.CashDeposit).Select(MapMovement).ToList();
+        var withdrawals = mvs.Where(m => m.Type == CashRegisterMovementType.CashWithdrawal).Select(MapMovement).ToList();
+        var refunds = mvs.Where(m => m.Type == CashRegisterMovementType.SaleRefund).Select(MapMovement).ToList();
+
+        var salesCash = ShiftSales.Where(s => s.ShiftId == shift.Id).Sum(s => s.Cash);
+        var salesCard = ShiftSales.Where(s => s.ShiftId == shift.Id).Sum(s => s.Card);
+        var salesTransfer = ShiftSales.Where(s => s.ShiftId == shift.Id).Sum(s => s.Transfer);
+
+        var depCash = deposits.Sum(d => d.Amount);
+        var wdCash = withdrawals.Sum(w => w.Amount);
+        var refCash = refunds.Where(r => r.PaymentChannel == CashPaymentChannel.Cash).Sum(r => r.Amount);
+        var refCard = refunds.Where(r => r.PaymentChannel == CashPaymentChannel.Card).Sum(r => r.Amount);
+        var refTransfer = refunds.Where(r => r.PaymentChannel == CashPaymentChannel.Transfer).Sum(r => r.Amount);
+
+        var expected = shift.Status == CashRegisterShiftStatus.Closed && shift.ExpectedCash.HasValue
+            ? new CashRegisterChannelTotals(shift.ExpectedCash.Value, shift.ExpectedCard ?? 0m, shift.ExpectedTransfer ?? 0m)
+            : new CashRegisterChannelTotals(shift.OpeningFund + depCash + salesCash - refCash - wdCash, salesCard - refCard, salesTransfer - refTransfer);
+
+        var counted = shift.Status == CashRegisterShiftStatus.Closed && shift.CountedCash.HasValue
+            ? new CashRegisterChannelTotals(shift.CountedCash.Value, shift.CountedCard ?? 0m, shift.CountedTransfer ?? 0m)
+            : null;
+
+        var diff = shift.Status == CashRegisterShiftStatus.Closed && shift.CashDifference.HasValue
+            ? new CashRegisterChannelTotals(shift.CashDifference.Value, shift.CardDifference ?? 0m, shift.TransferDifference ?? 0m)
+            : null;
+
+        return new CashRegisterCutDetailDto(
+            shift.Id,
+            shift.Folio,
+            shift.FolioDisplay,
+            shift.OpenedAtUtc,
+            shift.ClosedAtUtc,
+            shift.Status,
+            shift.UserId,
+            shift.UserNameSnapshot,
+            shift.ClosingNotes,
+            new CashRegisterChannelTotals(shift.OpeningFund, 0m, 0m),
+            new CashRegisterChannelTotals(depCash, 0m, 0m),
+            new CashRegisterChannelTotals(salesCash, salesCard, salesTransfer),
+            new CashRegisterChannelTotals(refCash, refCard, refTransfer),
+            new CashRegisterChannelTotals(wdCash, 0m, 0m),
+            expected,
+            counted,
+            diff,
+            deposits,
+            refunds,
+            withdrawals);
+    }
+
+    private static CashRegisterMovementDto MapMovement(CashRegisterMovement m)
+        => new(m.Id, m.CashRegisterShiftId, m.Type, m.WithdrawalReason, m.PaymentChannel, m.Amount, m.Concept, m.Notes, m.PurchaseId, m.PurchaseFolioSnapshot, m.ExpenseId, m.ExpenseCategoryNameSnapshot, m.SaleId, m.SaleFolioSnapshot, m.UserNameSnapshot, m.OccurredAtUtc);
+}
+
+internal sealed class FakeCashExpenseCategoryRepository : IExpenseRepository
+{
+    public List<ExpenseCategoryDto> Categories { get; } = [new(Guid.CreateVersion7(), "Servicios", true, 0)];
+
+    public Task<IReadOnlyList<ExpenseCategoryDto>> GetCategoriesAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<ExpenseCategoryDto>>(Categories.ToList());
+
+    public Task<Result<Guid>> SaveCategoryAsync(SaveExpenseCategoryRequest request, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
+        => Task.FromResult(Result.Success(Guid.NewGuid()));
+
+    public Task<Result> DeleteCategoryAsync(Guid categoryId, CancellationToken cancellationToken = default)
+        => Task.FromResult(Result.Success());
+
+    public Task<ExpensesQueryResult> GetExpensesAsync(ExpensesFilter filter, PageRequest? pageRequest = null, CancellationToken cancellationToken = default)
+        => Task.FromResult(new ExpensesQueryResult([], 0, 0m));
+
+    public Task<Result<Guid>> SaveExpenseAsync(SaveExpenseRequest request, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
+        => Task.FromResult(Result.Success(Guid.NewGuid()));
+
+    public Task<Result> DeleteExpenseAsync(Guid expenseId, CancellationToken cancellationToken = default)
+        => Task.FromResult(Result.Success());
+
+    public Task<IReadOnlyList<RecurringExpenseDto>> GetRecurringExpensesAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<RecurringExpenseDto>>([]);
+
+    public Task<Result<Guid>> SaveRecurringExpenseAsync(SaveRecurringExpenseRequest request, DateOnly localToday, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
+        => Task.FromResult(Result.Success(Guid.NewGuid()));
+
+    public Task<Result> DeleteRecurringExpenseAsync(Guid recurringExpenseId, CancellationToken cancellationToken = default)
+        => Task.FromResult(Result.Success());
+
+    public Task<Result> SetRecurringActiveAsync(Guid recurringExpenseId, bool isActive, DateOnly localToday, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
+        => Task.FromResult(Result.Success());
+
+    public Task<RecurringProcessSummaryDto> ProcessDueRecurringExpensesAsync(DateOnly localToday, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
+        => Task.FromResult(new RecurringProcessSummaryDto(0, 0m, []));
+
+    public Task<Result<Guid>> ConfirmRecurringPaymentAsync(ConfirmRecurringPaymentRequest request, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
+        => Task.FromResult(Result.Success(Guid.NewGuid()));
+
+    public Task<Result> SkipRecurringPeriodAsync(Guid recurringExpenseId, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
+        => Task.FromResult(Result.Success());
 }

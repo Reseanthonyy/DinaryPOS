@@ -25,6 +25,9 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
         builder.Property(e => e.UserNameSnapshot)
             .HasMaxLength(150);
 
+        builder.Property(e => e.CashRegisterFolioSnapshot)
+            .HasMaxLength(32);
+
         builder.Property(e => e.CreatedAtUtc)
             .HasConversion(
                 v => v.UtcDateTime,
@@ -38,6 +41,7 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
         builder.HasIndex(e => e.ExpenseDate);
         builder.HasIndex(e => e.ExpenseCategoryId);
         builder.HasIndex(e => e.UserId);
+        builder.HasIndex(e => e.CashRegisterMovementId);
         builder.HasIndex(e => new { e.RecurringExpenseId, e.RecurringPeriodDate })
             .IsUnique();
 

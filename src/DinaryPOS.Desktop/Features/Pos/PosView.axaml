@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:appcash="using:DinaryPOS.Application.Features.CashRegister"
+             xmlns:cash="using:DinaryPOS.Desktop.Features.CashRegister"
              xmlns:common="using:DinaryPOS.Desktop.Common"
              xmlns:vm="using:DinaryPOS.Desktop.Features.Pos"
              x:Class="DinaryPOS.Desktop.Features.Pos.PosView"
@@ -8,9 +10,9 @@
   <Grid>
     <DockPanel Margin="20,14" LastChildFill="True">
 
-      <!-- Top Bar: Simultaneous Ticket Tabs + Actions Dropdown -->
+      <!-- Top Bar: Simultaneous Ticket Tabs + Cash Status + Actions Dropdown -->
       <Grid DockPanel.Dock="Top"
-            ColumnDefinitions="*,Auto"
+            ColumnDefinitions="*,Auto,Auto"
             Margin="0,0,0,12">
         <ScrollViewer Grid.Column="0"
                       HorizontalScrollBarVisibility="Auto"
@@ -72,11 +74,35 @@
           </StackPanel>
         </ScrollViewer>
 
+        <!-- Cash Register Status Pill -->
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="10,0,0,0">
+          <Border IsVisible="{Binding HasActiveShift}"
+                  CornerRadius="6"
+                  Padding="10,6"
+                  Background="{DynamicResource AccentSoftBrush}">
+            <TextBlock Classes="numeric"
+                       Text="{Binding ActiveShiftPillText}"
+                       FontSize="12"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource AccentForegroundBrush}" />
+          </Border>
+          <Button Classes="secondary"
+                  Height="32"
+                  Padding="10,4"
+                  IsVisible="{Binding HasNoActiveShift}"
+                  Command="{Binding OpenShiftPromptCommand}">
+            <TextBlock Text="Sin caja abierta · Abrir caja"
+                       FontSize="12"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource WarningTextBrush}" />
+          </Button>
+        </StackPanel>
+
         <!-- Actions Menu -->
-        <Button Grid.Column="1"
+        <Button Grid.Column="2"
                 Classes="secondary"
                 Height="32"
-                Margin="10,0,0,0"
+                Margin="8,0,0,0"
                 Content="Acciones ▾">
           <Button.Flyout>
             <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -85,10 +111,12 @@
               <MenuItem Header="Comentarios en ticket"
                         Command="{Binding OpenNotesModalCommand}" />
               <Separator />
-              <MenuItem Header="Agregar efectivo a caja (próximamente)"
-                        IsEnabled="False" />
-              <MenuItem Header="Retirar efectivo de caja (próximamente)"
-                        IsEnabled="False" />
+              <MenuItem Header="Agregar efectivo a caja"
+                        Command="{Binding OpenDepositModalCommand}" />
+              <MenuItem Header="Retirar efectivo de caja"
+                        Command="{Binding OpenWithdrawModalCommand}" />
+              <MenuItem Header="Corte de caja"
+                        Command="{Binding OpenCloseShiftModalCommand}" />
             </MenuFlyout>
           </Button.Flyout>
         </Button>
@@ -1130,5 +1158,271 @@
         </DockPanel>
       </Border>
     </Grid>
+
+    <!-- 7. OPEN CASH REGISTER MODAL ("Abrir caja") -->
+    <Grid IsVisible="{Binding IsOpenShiftModalOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Classes="card"
+              Width="420"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="3">
+              <TextBlock Text="Abrir caja"
+                         FontSize="17"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextPrimaryBrush}" />
+              <TextBlock Text="Captura cuánto efectivo hay actualmente en el cajón para iniciar tu turno."
+                         FontSize="12"
+                         Foreground="{DynamicResource TextSecondaryBrush}"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="1"
+                    Classes="icon-btn"
+                    VerticalAlignment="Top"
+                    Command="{Binding CancelOpenShiftModalCommand}">
+              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="12"
+                        Height="12" />
+            </Button>
+          </Grid>
+
+          <StackPanel Spacing="5">
+            <TextBlock Classes="field-label" Text="Fondo inicial en efectivo ($)" Margin="0" />
+            <TextBox Classes="fluent-input"
+                     Height="40"
+                     FontSize="16"
+                     FontWeight="SemiBold"
+                     Text="{Binding OpeningFundInputText}"
+                     PlaceholderText="0.00" />
+          </StackPanel>
+
+          <Border IsVisible="{Binding HasOpenShiftError}"
+                  CornerRadius="6"
+                  Padding="10,8"
+                  Background="{DynamicResource DangerSoftBrush}">
+            <TextBlock Text="{Binding OpenShiftError}"
+                       FontSize="12"
+                       Foreground="{DynamicResource DangerTextBrush}"
+                       TextWrapping="Wrap" />
+          </Border>
+
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+            <Button Classes="secondary" Content="Después" Command="{Binding CancelOpenShiftModalCommand}" />
+            <Button Classes="primary" Content="Abrir caja" IsEnabled="{Binding !IsCashBusy}" Command="{Binding ConfirmOpenShiftCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- 8. DEPOSIT CASH MODAL ("Agregar efectivo a caja") -->
+    <Grid IsVisible="{Binding IsDepositModalOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Classes="card"
+              Width="440"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Agregar efectivo a caja"
+                       FontSize="17"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
+            <Button Grid.Column="1"
+                    Classes="icon-btn"
+                    Command="{Binding CancelDepositModalCommand}">
+              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="12"
+                        Height="12" />
+            </Button>
+          </Grid>
+
+          <StackPanel Spacing="5">
+            <TextBlock Classes="field-label" Text="Importe ($) *" Margin="0" />
+            <TextBox Classes="fluent-input"
+                     Height="38"
+                     FontSize="15"
+                     FontWeight="SemiBold"
+                     Text="{Binding DepositAmountText}"
+                     PlaceholderText="0.00" />
+          </StackPanel>
+
+          <StackPanel Spacing="5">
+            <TextBlock Classes="field-label" Text="Concepto" Margin="0" />
+            <TextBox Classes="fluent-input"
+                     MaxLength="150"
+                     Text="{Binding DepositConceptText}"
+                     PlaceholderText="Ej. Cambio adicional, fondo extra..." />
+          </StackPanel>
+
+          <StackPanel Spacing="5">
+            <TextBlock Classes="field-label" Text="Notas (opcional)" Margin="0" />
+            <TextBox Classes="fluent-input"
+                     MaxLength="500"
+                     Text="{Binding DepositNotesText}"
+                     PlaceholderText="Detalle adicional..." />
+          </StackPanel>
+
+          <Border IsVisible="{Binding HasDepositError}"
+                  CornerRadius="6"
+                  Padding="10,8"
+                  Background="{DynamicResource DangerSoftBrush}">
+            <TextBlock Text="{Binding DepositError}"
+                       FontSize="12"
+                       Foreground="{DynamicResource DangerTextBrush}"
+                       TextWrapping="Wrap" />
+          </Border>
+
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+            <Button Classes="secondary" Content="Cancelar" Command="{Binding CancelDepositModalCommand}" />
+            <Button Classes="primary" Content="Registrar depósito" IsEnabled="{Binding !IsCashBusy}" Command="{Binding ConfirmDepositCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- 9. WITHDRAW CASH MODAL ("Retirar efectivo de caja") -->
+    <Grid IsVisible="{Binding IsWithdrawModalOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Classes="card"
+              Width="500"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Retirar efectivo de caja"
+                         FontSize="17"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextPrimaryBrush}" />
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="Disponible en caja:" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Classes="numeric" Text="{Binding WithdrawAvailableCashText}" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource AccentForegroundBrush}" />
+              </StackPanel>
+            </StackPanel>
+            <Button Grid.Column="1"
+                    Classes="icon-btn"
+                    VerticalAlignment="Top"
+                    Command="{Binding CancelWithdrawModalCommand}">
+              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="12"
+                        Height="12" />
+            </Button>
+          </Grid>
+
+          <!-- Reason chips -->
+          <StackPanel Spacing="5">
+            <TextBlock Classes="field-label" Text="Motivo del retiro" Margin="0" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Button Classes="filter-chip"
+                      Classes.active="{Binding IsWithdrawPurchaseMode}"
+                      Command="{Binding SetWithdrawReasonCommand}"
+                      CommandParameter="purchase"
+                      Content="Pago de compra" />
+              <Button Classes="filter-chip"
+                      Classes.active="{Binding IsWithdrawExpenseMode}"
+                      Command="{Binding SetWithdrawReasonCommand}"
+                      CommandParameter="expense"
+                      Content="Gasto operativo" />
+              <Button Classes="filter-chip"
+                      Classes.active="{Binding IsWithdrawGeneralMode}"
+                      Command="{Binding SetWithdrawReasonCommand}"
+                      CommandParameter="general"
+                      Content="Retiro general" />
+            </StackPanel>
+          </StackPanel>
+
+          <!-- Purchase Picker -->
+          <StackPanel IsVisible="{Binding IsWithdrawPurchaseMode}" Spacing="5">
+            <TextBlock Classes="field-label" Text="Compra concluida por liquidar *" Margin="0" />
+            <ComboBox Classes="fluent-input"
+                      IsVisible="{Binding HasUnpaidPurchases}"
+                      ItemsSource="{Binding UnpaidPurchases}"
+                      SelectedItem="{Binding SelectedUnpaidPurchase}"
+                      HorizontalAlignment="Stretch">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="appcash:UnpaidPurchaseOptionDto">
+                  <TextBlock Text="{Binding DisplayLabel}" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Border IsVisible="{Binding HasNoUnpaidPurchases}"
+                    CornerRadius="6"
+                    Padding="10,8"
+                    Background="{DynamicResource SurfaceMutedBrush}">
+              <TextBlock Text="No hay compras concluidas pendientes de liquidar en caja."
+                         FontSize="12"
+                         Foreground="{DynamicResource TextMutedBrush}"
+                         TextWrapping="Wrap" />
+            </Border>
+          </StackPanel>
+
+          <!-- Expense Category Picker -->
+          <StackPanel IsVisible="{Binding IsWithdrawExpenseMode}" Spacing="5">
+            <TextBlock Classes="field-label" Text="Categoría del gasto" Margin="0" />
+            <ComboBox Classes="fluent-input"
+                      ItemsSource="{Binding WithdrawExpenseCategories}"
+                      SelectedItem="{Binding SelectedWithdrawExpenseCategory}"
+                      HorizontalAlignment="Stretch">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:PosExpenseCategoryOption">
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+
+          <!-- Concept (for Expense / General) -->
+          <StackPanel IsVisible="{Binding ShowWithdrawConceptField}" Spacing="5">
+            <TextBlock Classes="field-label" Text="Concepto *" Margin="0" />
+            <TextBox Classes="fluent-input"
+                     MaxLength="150"
+                     Text="{Binding WithdrawConceptText}"
+                     PlaceholderText="Ej. Recibo de agua, retiro bancario..." />
+          </StackPanel>
+
+          <StackPanel Spacing="5">
+            <TextBlock Classes="field-label" Text="Importe ($) *" Margin="0" />
+            <TextBox Classes="fluent-input"
+                     Height="38"
+                     FontSize="15"
+                     FontWeight="SemiBold"
+                     IsEnabled="{Binding IsWithdrawAmountEditable}"
+                     Text="{Binding WithdrawAmountText}"
+                     PlaceholderText="0.00" />
+          </StackPanel>
+
+          <StackPanel Spacing="5">
+            <TextBlock Classes="field-label" Text="Notas (opcional)" Margin="0" />
+            <TextBox Classes="fluent-input"
+                     MaxLength="500"
+                     Text="{Binding WithdrawNotesText}"
+                     PlaceholderText="Referencia o comentario..." />
+          </StackPanel>
+
+          <Border IsVisible="{Binding HasWithdrawError}"
+                  CornerRadius="6"
+                  Padding="10,8"
+                  Background="{DynamicResource DangerSoftBrush}">
+            <TextBlock Text="{Binding WithdrawError}"
+                       FontSize="12"
+                       Foreground="{DynamicResource DangerTextBrush}"
+                       TextWrapping="Wrap" />
+          </Border>
+
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+            <Button Classes="secondary" Content="Cancelar" Command="{Binding CancelWithdrawModalCommand}" />
+            <Button Classes="primary" Content="Confirmar retiro" IsEnabled="{Binding !IsCashBusy}" Command="{Binding ConfirmWithdrawCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- 10. SHARED CASH CUT / CLOSE MODAL -->
+    <cash:CashRegisterCutModal DataContext="{Binding CutModal}" />
   </Grid>
 </UserControl>

@@ -1,4 +1,12 @@
 using DinaryPOS.Application.Abstractions.Security;
+using DinaryPOS.Application.Features.CashRegister.CloseCashRegister;
+using DinaryPOS.Application.Features.CashRegister.DepositCash;
+using DinaryPOS.Application.Features.CashRegister.GetActiveCashRegister;
+using DinaryPOS.Application.Features.CashRegister.GetCashRegisterCutDetail;
+using DinaryPOS.Application.Features.CashRegister.GetCashRegisterCuts;
+using DinaryPOS.Application.Features.CashRegister.GetUnpaidPurchasesForCash;
+using DinaryPOS.Application.Features.CashRegister.OpenCashRegister;
+using DinaryPOS.Application.Features.CashRegister.WithdrawCash;
 using DinaryPOS.Application.Features.Categories.DeleteCategory;
 using DinaryPOS.Application.Features.Categories.GetCategories;
 using DinaryPOS.Application.Features.Categories.SaveCategory;
@@ -108,6 +116,16 @@ public static class DependencyInjection
         services.AddTransient<GetPosCatalogHandler>();
         services.AddTransient<CompleteSaleHandler>();
         services.AddTransient<PosCustomersHandler>();
+
+        // Cash Register
+        services.AddTransient<GetActiveCashRegisterHandler>();
+        services.AddTransient<OpenCashRegisterHandler>();
+        services.AddTransient<DepositCashHandler>();
+        services.AddTransient<WithdrawCashHandler>();
+        services.AddTransient<CloseCashRegisterHandler>();
+        services.AddTransient<GetCashRegisterCutsHandler>();
+        services.AddTransient<GetCashRegisterCutDetailHandler>();
+        services.AddTransient<GetUnpaidPurchasesForCashHandler>();
 
         // Reports
         services.AddTransient<GetSalesReportHandler>();

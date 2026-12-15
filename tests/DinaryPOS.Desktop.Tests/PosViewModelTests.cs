@@ -1,8 +1,18 @@
+using DinaryPOS.Application.Features.CashRegister;
+using DinaryPOS.Application.Features.CashRegister.CloseCashRegister;
+using DinaryPOS.Application.Features.CashRegister.DepositCash;
+using DinaryPOS.Application.Features.CashRegister.GetActiveCashRegister;
+using DinaryPOS.Application.Features.CashRegister.GetCashRegisterCutDetail;
+using DinaryPOS.Application.Features.CashRegister.GetUnpaidPurchasesForCash;
+using DinaryPOS.Application.Features.CashRegister.OpenCashRegister;
+using DinaryPOS.Application.Features.CashRegister.WithdrawCash;
+using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
 using DinaryPOS.Application.Features.Sales.PosCustomers;
 using DinaryPOS.Desktop.Features.Pos;
+using DinaryPOS.Domain.CashRegister;
 using DinaryPOS.Domain.Common;
 using DinaryPOS.Domain.Sales;
 using Xunit;
@@ -16,13 +26,21 @@ public sealed class PosViewModelTests
         PosSessionState Session,
         FakeSaleRepository SaleRepo,
         FakeCustomerRepository CustomerRepo,
-        FakeToastService Toast) CreatePosHarness()
+        FakeCashRegisterRepository CashRepo,
+        FakeToastService Toast) CreatePosHarness(bool seedOpenShift = true)
     {
         var saleRepo = new FakeSaleRepository();
         var customerRepo = new FakeCustomerRepository();
+        var cashRepo = new FakeCashRegisterRepository();
+        var expenseCatRepo = new FakeCashExpenseCategoryRepository();
         var imageStorage = new FakeProductImageStorage();
         var toast = new FakeToastService();
         var session = new PosSessionState();
+
+        if (seedOpenShift)
+        {
+            cashRepo.SeedOpenShift(openingFund: 500m);
+        }
 
         var groupId = Guid.CreateVersion7();
         saleRepo.Groups.Add(new SalesGroupLookupDto(groupId, "Favoritos", "#F59E0B", true));
@@ -60,14 +78,33 @@ public sealed class PosViewModelTests
         var completeSale = new CompleteSaleHandler(saleRepo, TimeProvider.System);
         var customersHandler = new PosCustomersHandler(customerRepo, TimeProvider.System);
 
-        var vm = new PosViewModel(session, getCatalog, completeSale, customersHandler, toast);
-        return (vm, session, saleRepo, customerRepo, toast);
+        var vm = new PosViewModel(
+            session,
+            getCatalog,
+            completeSale,
+            customersHandler,
+            new GetActiveCashRegisterHandler(cashRepo),
+            new OpenCashRegisterHandler(cashRepo, TimeProvider.System),
+            new DepositCashHandler(cashRepo, TimeProvider.System),
+            new WithdrawCashHandler(cashRepo, TimeProvider.System),
+            new CloseCashRegisterHandler(cashRepo, TimeProvider.System),
+            new GetCashRegisterCutDetailHandler(cashRepo),
+            new GetUnpaidPurchasesForCashHandler(cashRepo),
+            new GetExpenseCategoriesHandler(expenseCatRepo),
+            toast);
+
+        if (seedOpenShift)
+        {
+            vm.RefreshActiveShiftAsync().GetAwaiter().GetResult();
+        }
+
+        return (vm, session, saleRepo, customerRepo, cashRepo, toast);
     }
 
     [Fact]
     public async Task MultiTicketFlow_ScanAndPaySecondTicket_ShouldPreserveFirstTicketAndShowToast()
     {
-        var (vm, session, saleRepo, _, toast) = CreatePosHarness();
+        var (vm, session, saleRepo, _, _, toast) = CreatePosHarness();
         await vm.LoadGroupCatalogAsyncForTest();
 
         // Customer 1 puts Coca on Ticket 1 via barcode Enter
@@ -105,7 +142,7 @@ public sealed class PosViewModelTests
     [Fact]
     public async Task BulkItemFlow_ScanKgProduct_ShouldCalculateQuantityFromAmountAndRejectInvalidInput()
     {
-        var (vm, _, _, _, _) = CreatePosHarness();
+        var (vm, _, _, _, _, _) = CreatePosHarness();
 
         // Scan bulk product "Huevo" ($48/kg) -> opens bulk modal in amount mode
         vm.SearchText = "75010002";
@@ -133,7 +170,7 @@ public sealed class PosViewModelTests
     [Fact]
     public async Task LinePriceModalAndPaymentModal_ShouldValidateAndKeepTicketIntactOnBackendFailure()
     {
-        var (vm, _, saleRepo, _, _) = CreatePosHarness();
+        var (vm, _, saleRepo, _, _, _) = CreatePosHarness();
         vm.SearchText = "75010001";
         await vm.SubmitSearchCommand.ExecuteAsync(null);
 
@@ -181,7 +218,7 @@ public sealed class PosViewModelTests
     [Fact]
     public async Task ActionsModalsAndEscape_ShouldAssignCustomerApplyAdjustmentsAndCloseOverlays()
     {
-        var (vm, _, _, customerRepo, _) = CreatePosHarness();
+        var (vm, _, _, customerRepo, _, _) = CreatePosHarness();
         vm.SearchText = "75010001";
         await vm.SubmitSearchCommand.ExecuteAsync(null);
 
@@ -209,7 +246,7 @@ public sealed class PosViewModelTests
     [Fact]
     public async Task SearchModeToggle_ShouldResetOnNavigationAndHandleScannedBarcodes()
     {
-        var (vm, _, _, _, toast) = CreatePosHarness();
+        var (vm, _, _, _, _, toast) = CreatePosHarness();
 
         Assert.True(vm.IsManualSearchMode);
         Assert.False(vm.IsBarcodeScannerMode);
@@ -243,7 +280,7 @@ public sealed class PosViewModelTests
     [Fact]
     public async Task SearchNotFound_ManualAndScannerModes_ShouldShowInlineNoticeClearSearchAndDismissOnNextAction()
     {
-        var (vm, _, _, _, _) = CreatePosHarness();
+        var (vm, _, _, _, _, _) = CreatePosHarness();
 
         // Manual Lupa mode: typing unmatched query opens empty-state dropdown
         vm.SearchText = "75099999";
@@ -273,7 +310,7 @@ public sealed class PosViewModelTests
     [Fact]
     public async Task SearchDropdownNavigation_ShouldDefaultToFirstItemMoveWithArrowsHoverAndSubmitHighlighted()
     {
-        var (vm, _, saleRepo, _, _) = CreatePosHarness();
+        var (vm, _, saleRepo, _, _, _) = CreatePosHarness();
         var extraGroupId = saleRepo.Groups[0].Id;
 
         var water = new PosProductDto(
@@ -338,7 +375,7 @@ public sealed class PosViewModelTests
     [Fact]
     public async Task PlusMinusCommands_ShouldAdjustOnlyActiveTicketLastAddedLine()
     {
-        var (vm, _, _, _, _) = CreatePosHarness();
+        var (vm, _, _, _, _, _) = CreatePosHarness();
 
         await vm.SubmitScannedBarcodeAsync("75010001");
         var ticket1 = vm.ActiveTicket!;
@@ -363,7 +400,7 @@ public sealed class PosViewModelTests
     [Fact]
     public async Task OnNavigatedTo_FirstLoad_ShouldLoadDefaultGroupInSingleCallWithoutUnfilteredFetch()
     {
-        var (vm, _, saleRepo, _, _) = CreatePosHarness();
+        var (vm, _, saleRepo, _, _, _) = CreatePosHarness();
         var secondGroupId = Guid.CreateVersion7();
         saleRepo.Groups.Add(new SalesGroupLookupDto(secondGroupId, "Bebidas", "#0EA5E9", false));
 
@@ -390,6 +427,74 @@ public sealed class PosViewModelTests
 
         Assert.Equal(2, vm.GroupProducts.Count);
         Assert.DoesNotContain(vm.GroupProducts, p => p.Product.Id == secondGroupProduct.Id);
+    }
+
+    [Fact]
+    public async Task CashRegisterWorkflow_PromptOnEntryDepositWithdrawPurchaseAndCloseCut_ShouldUpdateShiftAndGatePayments()
+    {
+        var (vm, _, _, _, cashRepo, _) = CreatePosHarness(seedOpenShift: false);
+        var purchaseId = Guid.CreateVersion7();
+        cashRepo.UnpaidPurchases.Add(new UnpaidPurchaseOptionDto(
+            purchaseId,
+            1,
+            "#C00001",
+            DateTimeOffset.UtcNow,
+            "Sabritas",
+            700m));
+
+        // 1. Entering POS with no active shift opens "Abrir caja" modal automatically
+        await vm.LoadGroupCatalogAsyncForTest();
+        Assert.False(vm.HasActiveShift);
+        Assert.True(vm.IsOpenShiftModalOpen);
+
+        // Closing modal leaves no shift; attempting payment re-prompts opening
+        vm.CancelOpenShiftModalCommand.Execute(null);
+        Assert.False(vm.IsOpenShiftModalOpen);
+
+        vm.SearchText = "75010001";
+        await vm.SubmitSearchCommand.ExecuteAsync(null);
+        vm.OpenPaymentModalCommand.Execute(null);
+        Assert.False(vm.IsPaymentModalOpen);
+        Assert.True(vm.IsOpenShiftModalOpen);
+
+        // Open shift with $500
+        vm.OpeningFundInputText = "500";
+        await vm.ConfirmOpenShiftCommand.ExecuteAsync(null);
+        Assert.True(vm.HasActiveShift);
+        Assert.False(vm.IsOpenShiftModalOpen);
+        Assert.Equal(500m, vm.ActiveShift!.CurrentAvailableCash);
+        Assert.Equal("Caja #CJ0001", vm.ActiveShiftPillText);
+        Assert.DoesNotContain("Efectivo", vm.ActiveShiftPillText);
+
+        // 2. Deposit $400
+        await vm.OpenDepositModalCommand.ExecuteAsync(null);
+        Assert.True(vm.IsDepositModalOpen);
+        vm.DepositAmountText = "400";
+        vm.DepositConceptText = "Fondo adicional";
+        await vm.ConfirmDepositCommand.ExecuteAsync(null);
+        Assert.False(vm.IsDepositModalOpen);
+        Assert.Equal(900m, vm.ActiveShift!.CurrentAvailableCash);
+
+        // 3. Withdraw exact purchase $700
+        await vm.OpenWithdrawModalCommand.ExecuteAsync(null);
+        Assert.True(vm.IsWithdrawModalOpen);
+        Assert.True(vm.IsWithdrawPurchaseMode);
+        Assert.False(vm.IsWithdrawAmountEditable);
+        Assert.Equal("700.00", vm.WithdrawAmountText);
+        await vm.ConfirmWithdrawCommand.ExecuteAsync(null);
+        Assert.False(vm.IsWithdrawModalOpen);
+        Assert.Equal(200m, vm.ActiveShift!.CurrentAvailableCash);
+
+        // 4. Close cut from POS -> calculates difference and clears active shift
+        await vm.OpenCloseShiftModalCommand.ExecuteAsync(null);
+        Assert.True(vm.CutModal.IsOpen);
+        Assert.True(vm.CutModal.IsClosingMode);
+        vm.CutModal.CountedCashInputText = "195";
+        Assert.Equal("-$5.00", vm.CutModal.LiveDifferenceTotalText);
+
+        await vm.CutModal.ConfirmCloseShiftCommand.ExecuteAsync(null);
+        Assert.False(vm.CutModal.IsOpen);
+        Assert.False(vm.HasActiveShift);
     }
 }
 

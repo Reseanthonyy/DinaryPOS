@@ -17,6 +17,170 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
+            modelBuilder.Entity("DinaryPOS.Domain.CashRegister.CashRegisterMovement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CashRegisterShiftId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Concept")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExpenseCategoryNameSnapshot")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ExpenseId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PaymentChannel")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("PurchaseFolioSnapshot")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("PurchaseId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SaleFolioSnapshot")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("SaleId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserNameSnapshot")
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("WithdrawalReason")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CashRegisterShiftId");
+
+                    b.HasIndex("ExpenseId");
+
+                    b.HasIndex("PurchaseId")
+                        .IsUnique()
+                        .HasFilter("\"PurchaseId\" IS NOT NULL");
+
+                    b.HasIndex("SaleId");
+
+                    b.HasIndex("Type");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("CashRegisterMovements", (string)null);
+                });
+
+            modelBuilder.Entity("DinaryPOS.Domain.CashRegister.CashRegisterShift", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("CardDifference")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("CashDifference")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ClosingNotes")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("CountedCard")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("CountedCash")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("CountedTransfer")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("ExpectedCard")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("ExpectedCash")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("ExpectedTransfer")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Folio")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("OpenedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("OpeningFund")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal?>("TransferDifference")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserNameSnapshot")
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Folio")
+                        .IsUnique();
+
+                    b.HasIndex("OpenedAtUtc");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("CashRegisterShifts", (string)null);
+                });
+
             modelBuilder.Entity("DinaryPOS.Domain.Expenses.Expense", b =>
                 {
                     b.Property<Guid>("Id")
@@ -25,6 +189,13 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
 
                     b.Property<decimal>("Amount")
                         .HasPrecision(18, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CashRegisterFolioSnapshot")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("CashRegisterMovementId")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Concept")
@@ -68,6 +239,8 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CashRegisterMovementId");
 
                     b.HasIndex("ExpenseCategoryId");
 
@@ -740,6 +913,9 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("CashRegisterShiftId")
+                        .HasColumnType("TEXT");
+
                     b.Property<decimal>("ChangeAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("TEXT");
@@ -803,6 +979,8 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CashRegisterShiftId");
 
                     b.HasIndex("CustomerId");
 
@@ -961,6 +1139,43 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("DinaryPOS.Domain.CashRegister.CashRegisterMovement", b =>
+                {
+                    b.HasOne("DinaryPOS.Domain.CashRegister.CashRegisterShift", null)
+                        .WithMany("Movements")
+                        .HasForeignKey("CashRegisterShiftId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DinaryPOS.Domain.Expenses.Expense", null)
+                        .WithMany()
+                        .HasForeignKey("ExpenseId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("DinaryPOS.Domain.Purchases.Purchase", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("DinaryPOS.Domain.Sales.Sale", null)
+                        .WithMany()
+                        .HasForeignKey("SaleId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("DinaryPOS.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("DinaryPOS.Domain.CashRegister.CashRegisterShift", b =>
+                {
+                    b.HasOne("DinaryPOS.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("DinaryPOS.Domain.Expenses.Expense", b =>
                 {
                     b.HasOne("DinaryPOS.Domain.Expenses.ExpenseCategory", null)
@@ -1067,6 +1282,11 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("DinaryPOS.Domain.Sales.Sale", b =>
                 {
+                    b.HasOne("DinaryPOS.Domain.CashRegister.CashRegisterShift", null)
+                        .WithMany()
+                        .HasForeignKey("CashRegisterShiftId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("DinaryPOS.Domain.Users.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
@@ -1080,6 +1300,11 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                         .HasForeignKey("SaleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("DinaryPOS.Domain.CashRegister.CashRegisterShift", b =>
+                {
+                    b.Navigation("Movements");
                 });
 
             modelBuilder.Entity("DinaryPOS.Domain.Inventory.Product", b =>

@@ -19,6 +19,8 @@ public interface ISalesReportRepository
     Task<Result> CancelSaleAsync(
         Guid saleId,
         DateTimeOffset utcNow,
+        Guid? userId = null,
+        string? userNameSnapshot = null,
         CancellationToken cancellationToken = default);
 
     Task<Result<bool>> ReturnSaleItemAsync(
@@ -26,5 +28,7 @@ public interface ISalesReportRepository
         Guid saleItemId,
         decimal? quantityToReturn,
         DateTimeOffset utcNow,
+        Guid? userId = null,
+        string? userNameSnapshot = null,
         CancellationToken cancellationToken = default);
 }

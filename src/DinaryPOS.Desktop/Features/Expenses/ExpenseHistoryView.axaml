@@ -232,11 +232,23 @@
                                      VerticalAlignment="Center" />
 
                           <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0" Spacing="2">
-                            <TextBlock Text="{Binding Concept}"
-                                       FontSize="13"
-                                       FontWeight="Medium"
-                                       Foreground="{DynamicResource TextPrimaryBrush}"
-                                       TextTrimming="CharacterEllipsis" />
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Concept}"
+                                         FontSize="13"
+                                         FontWeight="Medium"
+                                         Foreground="{DynamicResource TextPrimaryBrush}"
+                                         TextTrimming="CharacterEllipsis" />
+                              <Border IsVisible="{Binding IsFromCashRegister}"
+                                      CornerRadius="4"
+                                      Padding="6,1"
+                                      VerticalAlignment="Center"
+                                      Background="{DynamicResource AccentSoftBrush}">
+                                <TextBlock Text="{Binding OriginBadgeText}"
+                                           FontSize="10"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AccentForegroundBrush}" />
+                              </Border>
+                            </StackPanel>
                             <TextBlock IsVisible="{Binding HasNotes}"
                                        Text="{Binding Notes}"
                                        FontSize="11.5"
@@ -310,6 +322,7 @@
                             <Button Classes="icon-btn"
                                     Width="28"
                                     Height="28"
+                                    IsVisible="{Binding CanDelete}"
                                     ToolTip.Tip="Eliminar gasto"
                                     Command="{Binding RequestDeleteCommand}">
                               <PathIcon Data="{Binding Source={x:Static common:AppIcons.Delete}, Converter={x:Static common:PathGeometryConverter.Instance}}"
@@ -389,9 +402,20 @@
               <TextBlock Classes="field-label" Text="Monto ($) *" Margin="0" />
               <TextBox Classes="fluent-input"
                        Text="{Binding EditorAmountText}"
+                       IsEnabled="{Binding IsEditorAmountEditable}"
                        PlaceholderText="0.00" />
             </StackPanel>
           </Grid>
+
+          <Border IsVisible="{Binding IsEditingCashRegisterExpense}"
+                  CornerRadius="6"
+                  Padding="10,8"
+                  Background="{DynamicResource AccentSoftBrush}">
+            <TextBlock Text="{Binding EditorCashRegisterOriginHint}"
+                       FontSize="11.5"
+                       Foreground="{DynamicResource AccentForegroundBrush}"
+                       TextWrapping="Wrap" />
+          </Border>
 
           <Grid ColumnDefinitions="*,12,*">
             <StackPanel Grid.Column="0" Spacing="5">
