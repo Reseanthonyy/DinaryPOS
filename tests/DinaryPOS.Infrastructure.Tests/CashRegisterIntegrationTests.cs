@@ -20,7 +20,6 @@ using DinaryPOS.Application.Features.Reports.GetMonthlyProfit;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Users;
 using DinaryPOS.Domain.CashRegister;
-using DinaryPOS.Domain.Expenses;
 using DinaryPOS.Domain.Users;
 using DinaryPOS.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -255,7 +254,6 @@ public sealed class CashRegisterIntegrationTests : IAsyncLifetime
             CategoryId: createdExpense.CategoryId,
             Amount: 300m,
             ExpenseDate: createdExpense.ExpenseDate,
-            Frequency: ExpenseFrequency.OneTime,
             Notes: createdExpense.Notes));
         Assert.True(blockedAmountEdit.IsFailure);
         Assert.Equal("Expense.CashRegisterAmountLocked", blockedAmountEdit.Error.Code);
@@ -266,7 +264,6 @@ public sealed class CashRegisterIntegrationTests : IAsyncLifetime
             CategoryId: createdExpense.CategoryId,
             Amount: 250m,
             ExpenseDate: createdExpense.ExpenseDate,
-            Frequency: ExpenseFrequency.OneTime,
             Notes: "Editado"));
         Assert.True(allowedMetaEdit.IsSuccess);
 

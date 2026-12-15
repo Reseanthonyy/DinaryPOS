@@ -3,14 +3,11 @@ using DinaryPOS.Application.Abstractions.Storage;
 using DinaryPOS.Application.Common.Pagination;
 using DinaryPOS.Application.Features.CashRegister;
 using DinaryPOS.Application.Features.Categories.GetCategories;
-using DinaryPOS.Application.Features.Expenses.ConfirmRecurringPayment;
+using DinaryPOS.Application.Features.Customers.GetCustomers;
 using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
 using DinaryPOS.Application.Features.Expenses.GetExpenses;
-using DinaryPOS.Application.Features.Expenses.GetRecurringExpenses;
-using DinaryPOS.Application.Features.Expenses.ProcessDueRecurringExpenses;
 using DinaryPOS.Application.Features.Expenses.SaveExpense;
 using DinaryPOS.Application.Features.Expenses.SaveExpenseCategory;
-using DinaryPOS.Application.Features.Expenses.SaveRecurringExpense;
 using DinaryPOS.Application.Features.Inventory.BulkUpdateProducts;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
@@ -393,15 +390,71 @@ internal sealed class FakeCustomerRepository : ICustomerRepository
         return Task.FromResult(list);
     }
 
+    public Dictionary<Guid, int> SalesCountByCustomerId { get; } = [];
+
+    public Task<IReadOnlyList<CustomerListItemDto>> GetListAsync(
+        CustomerFilter filter,
+        CancellationToken cancellationToken = default)
+    {
+        IEnumerable<Customer> query = Customers
+            .Where(c => c.IsActive)
+            .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase);
+
+        if (!string.IsNullOrWhiteSpace(filter.SearchText))
+        {
+            var term = filter.SearchText.Trim();
+            query = query.Where(c =>
+                c.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                (c.Phone?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (c.Email?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (c.Notes?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false));
+        }
+
+        IReadOnlyList<CustomerListItemDto> list = query
+            .Select(c => new CustomerListItemDto(
+                c.Id,
+                c.Name,
+                c.Phone,
+                c.Email,
+                c.Notes,
+                SalesCountByCustomerId.GetValueOrDefault(c.Id)))
+            .ToList();
+        return Task.FromResult(list);
+    }
+
     public Task<Customer?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         => Task.FromResult(Customers.FirstOrDefault(c => c.Id == id));
 
-    public Task<bool> NameExistsAsync(string name, CancellationToken cancellationToken = default)
-        => Task.FromResult(Customers.Any(c => string.Equals(c.Name, name.Trim(), StringComparison.OrdinalIgnoreCase)));
+    public Task<bool> NameExistsAsync(
+        string name,
+        Guid? excludeCustomerId = null,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult(Customers.Any(c =>
+            c.IsActive &&
+            (!excludeCustomerId.HasValue || c.Id != excludeCustomerId.Value) &&
+            string.Equals(c.Name, name.Trim(), StringComparison.OrdinalIgnoreCase)));
 
     public Task AddAsync(Customer customer, CancellationToken cancellationToken = default)
     {
         Customers.Add(customer);
+        return Task.CompletedTask;
+    }
+
+    public Task UpdateAsync(Customer customer, CancellationToken cancellationToken = default)
+    {
+        var idx = Customers.FindIndex(c => c.Id == customer.Id);
+        if (idx >= 0)
+        {
+            Customers[idx] = customer;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task SoftDeleteAsync(Guid id, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
+    {
+        var existing = Customers.FirstOrDefault(c => c.Id == id && c.IsActive);
+        existing?.Deactivate(utcNow);
         return Task.CompletedTask;
     }
 }
@@ -1504,26 +1557,5 @@ internal sealed class FakeCashExpenseCategoryRepository : IExpenseRepository
         => Task.FromResult(Result.Success(Guid.NewGuid()));
 
     public Task<Result> DeleteExpenseAsync(Guid expenseId, CancellationToken cancellationToken = default)
-        => Task.FromResult(Result.Success());
-
-    public Task<IReadOnlyList<RecurringExpenseDto>> GetRecurringExpensesAsync(CancellationToken cancellationToken = default)
-        => Task.FromResult<IReadOnlyList<RecurringExpenseDto>>([]);
-
-    public Task<Result<Guid>> SaveRecurringExpenseAsync(SaveRecurringExpenseRequest request, DateOnly localToday, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
-        => Task.FromResult(Result.Success(Guid.NewGuid()));
-
-    public Task<Result> DeleteRecurringExpenseAsync(Guid recurringExpenseId, CancellationToken cancellationToken = default)
-        => Task.FromResult(Result.Success());
-
-    public Task<Result> SetRecurringActiveAsync(Guid recurringExpenseId, bool isActive, DateOnly localToday, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
-        => Task.FromResult(Result.Success());
-
-    public Task<RecurringProcessSummaryDto> ProcessDueRecurringExpensesAsync(DateOnly localToday, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
-        => Task.FromResult(new RecurringProcessSummaryDto(0, 0m, []));
-
-    public Task<Result<Guid>> ConfirmRecurringPaymentAsync(ConfirmRecurringPaymentRequest request, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
-        => Task.FromResult(Result.Success(Guid.NewGuid()));
-
-    public Task<Result> SkipRecurringPeriodAsync(Guid recurringExpenseId, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
         => Task.FromResult(Result.Success());
 }

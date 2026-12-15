@@ -1,13 +1,9 @@
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Common.Pagination;
-using DinaryPOS.Application.Features.Expenses.ConfirmRecurringPayment;
 using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
 using DinaryPOS.Application.Features.Expenses.GetExpenses;
-using DinaryPOS.Application.Features.Expenses.GetRecurringExpenses;
-using DinaryPOS.Application.Features.Expenses.ProcessDueRecurringExpenses;
 using DinaryPOS.Application.Features.Expenses.SaveExpense;
 using DinaryPOS.Application.Features.Expenses.SaveExpenseCategory;
-using DinaryPOS.Application.Features.Expenses.SaveRecurringExpense;
 using DinaryPOS.Domain.Common;
 using DinaryPOS.Domain.Expenses;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +12,6 @@ namespace DinaryPOS.Infrastructure.Persistence.Repositories;
 
 internal sealed class ExpenseRepository : IExpenseRepository
 {
-    private const int MaxAutoCatchUpPeriods = 12;
     private const int SqlChunkSize = 500;
     private readonly IDbContextFactory<DinaryPosDbContext> _dbContextFactory;
 
@@ -45,8 +40,7 @@ internal sealed class ExpenseRepository : IExpenseRepository
                 c.Id,
                 c.Name,
                 c.IsSystem,
-                db.Expenses.Count(e => e.ExpenseCategoryId == c.Id) +
-                db.RecurringExpenses.Count(r => r.ExpenseCategoryId == c.Id)))
+                db.Expenses.Count(e => e.ExpenseCategoryId == c.Id)))
             .ToListAsync(cancellationToken);
     }
 
@@ -123,10 +117,6 @@ internal sealed class ExpenseRepository : IExpenseRepository
         await db.Expenses
             .Where(e => e.ExpenseCategoryId == categoryId)
             .ExecuteUpdateAsync(s => s.SetProperty(e => e.ExpenseCategoryId, (Guid?)null), cancellationToken);
-
-        await db.RecurringExpenses
-            .Where(r => r.ExpenseCategoryId == categoryId)
-            .ExecuteUpdateAsync(s => s.SetProperty(r => r.ExpenseCategoryId, (Guid?)null), cancellationToken);
 
         await db.ExpenseCategories
             .Where(c => c.Id == categoryId)
@@ -301,9 +291,7 @@ internal sealed class ExpenseRepository : IExpenseRepository
                 c != null ? c.Name : "Sin categoría",
                 e.Amount,
                 e.ExpenseDate,
-                e.Frequency,
                 e.Notes,
-                e.RecurringExpenseId,
                 e.UserNameSnapshot,
                 e.CashRegisterMovementId,
                 e.CashRegisterFolioSnapshot));
@@ -344,7 +332,6 @@ internal sealed class ExpenseRepository : IExpenseRepository
                 validCategoryId,
                 request.Amount,
                 request.ExpenseDate,
-                request.Frequency,
                 request.Notes,
                 utcNow);
 
@@ -362,7 +349,6 @@ internal sealed class ExpenseRepository : IExpenseRepository
             validCategoryId,
             request.Amount,
             request.ExpenseDate,
-            request.Frequency,
             request.Notes,
             utcNow,
             userId: request.UserId,
@@ -406,355 +392,6 @@ internal sealed class ExpenseRepository : IExpenseRepository
             .Where(e => e.Id == expenseId)
             .ExecuteDeleteAsync(cancellationToken);
 
-        return Result.Success();
-    }
-
-    public async Task<IReadOnlyList<RecurringExpenseDto>> GetRecurringExpensesAsync(
-        CancellationToken cancellationToken = default)
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        return await db.RecurringExpenses
-            .AsNoTracking()
-            .OrderByDescending(r => r.IsActive)
-            .ThenBy(r => r.NextDueDate)
-            .ThenBy(r => r.Concept)
-            .LeftJoin(
-                db.ExpenseCategories.AsNoTracking(),
-                r => r.ExpenseCategoryId,
-                c => (Guid?)c.Id,
-                (r, c) => new RecurringExpenseDto(
-                    r.Id,
-                    r.Concept,
-                    r.ExpenseCategoryId,
-                    c != null ? c.Name : "Sin categoría",
-                    r.IsFixedAmount,
-                    r.DefaultAmount,
-                    r.Period,
-                    r.NextDueDate,
-                    r.AutoRegister,
-                    r.IsActive,
-                    r.Notes,
-                    r.LastProcessedDueDate))
-            .ToListAsync(cancellationToken);
-    }
-
-    public async Task<Result<Guid>> SaveRecurringExpenseAsync(
-        SaveRecurringExpenseRequest request,
-        DateOnly localToday,
-        DateTimeOffset utcNow,
-        CancellationToken cancellationToken = default)
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        var validCategoryId = await ResolveValidCategoryIdAsync(db, request.CategoryId, cancellationToken);
-        if (request.CategoryId.HasValue && !validCategoryId.HasValue)
-        {
-            return Result.Failure<Guid>(
-                DomainError.NotFound("ExpenseCategory.NotFound", "La categoría seleccionada ya no existe."));
-        }
-
-        if (request.Id.HasValue)
-        {
-            var existing = await db.RecurringExpenses
-                .FirstOrDefaultAsync(r => r.Id == request.Id.Value, cancellationToken);
-
-            if (existing is null)
-            {
-                return Result.Failure<Guid>(
-                    DomainError.NotFound("RecurringExpense.NotFound", "No se encontró el gasto programado."));
-            }
-
-            var updateResult = existing.Update(
-                request.Concept,
-                validCategoryId,
-                request.IsFixedAmount,
-                request.DefaultAmount,
-                request.Period,
-                request.NextDueDate,
-                request.AutoRegister,
-                request.Notes,
-                utcNow);
-
-            if (updateResult.IsFailure)
-            {
-                return Result.Failure<Guid>(updateResult.Error);
-            }
-
-            await db.SaveChangesAsync(cancellationToken);
-            return Result.Success(existing.Id);
-        }
-
-        if (request.NextDueDate < localToday)
-        {
-            return Result.Failure<Guid>(
-                DomainError.Validation(
-                    "RecurringExpense.PastDueDate",
-                    "La fecha del próximo vencimiento no puede ser anterior a hoy."));
-        }
-
-        var createResult = RecurringExpense.Create(
-            request.Concept,
-            validCategoryId,
-            request.IsFixedAmount,
-            request.DefaultAmount,
-            request.Period,
-            request.NextDueDate,
-            request.AutoRegister,
-            request.Notes,
-            utcNow);
-
-        if (createResult.IsFailure)
-        {
-            return Result.Failure<Guid>(createResult.Error);
-        }
-
-        db.RecurringExpenses.Add(createResult.Value);
-        await db.SaveChangesAsync(cancellationToken);
-        return Result.Success(createResult.Value.Id);
-    }
-
-    public async Task<Result> DeleteRecurringExpenseAsync(
-        Guid recurringExpenseId,
-        CancellationToken cancellationToken = default)
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-
-        var exists = await db.RecurringExpenses
-            .AsNoTracking()
-            .AnyAsync(r => r.Id == recurringExpenseId, cancellationToken);
-
-        if (!exists)
-        {
-            return Result.Failure(
-                DomainError.NotFound("RecurringExpense.NotFound", "No se encontró el gasto programado."));
-        }
-
-        await db.Expenses
-            .Where(e => e.RecurringExpenseId == recurringExpenseId)
-            .ExecuteUpdateAsync(s => s.SetProperty(e => e.RecurringExpenseId, (Guid?)null), cancellationToken);
-
-        await db.RecurringExpenses
-            .Where(r => r.Id == recurringExpenseId)
-            .ExecuteDeleteAsync(cancellationToken);
-
-        await transaction.CommitAsync(cancellationToken);
-        return Result.Success();
-    }
-
-    public async Task<Result> SetRecurringActiveAsync(
-        Guid recurringExpenseId,
-        bool isActive,
-        DateOnly localToday,
-        DateTimeOffset utcNow,
-        CancellationToken cancellationToken = default)
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        var existing = await db.RecurringExpenses
-            .FirstOrDefaultAsync(r => r.Id == recurringExpenseId, cancellationToken);
-
-        if (existing is null)
-        {
-            return Result.Failure(
-                DomainError.NotFound("RecurringExpense.NotFound", "No se encontró el gasto programado."));
-        }
-
-        if (isActive)
-        {
-            existing.Reactivate(localToday, utcNow);
-        }
-        else
-        {
-            existing.Deactivate(utcNow);
-        }
-
-        await db.SaveChangesAsync(cancellationToken);
-        return Result.Success();
-    }
-
-    public async Task<RecurringProcessSummaryDto> ProcessDueRecurringExpensesAsync(
-        DateOnly localToday,
-        DateTimeOffset utcNow,
-        CancellationToken cancellationToken = default)
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-
-        var activeRules = await db.RecurringExpenses
-            .Where(r => r.IsActive)
-            .OrderBy(r => r.NextDueDate)
-            .ThenBy(r => r.Concept)
-            .ToListAsync(cancellationToken);
-
-        var autoRegisteredCount = 0;
-        var autoRegisteredTotal = 0m;
-
-        var autoRuleIds = activeRules
-            .Where(r => r.IsFixedAmount && r.AutoRegister && r.DefaultAmount is > 0m && r.NextDueDate <= localToday)
-            .Select(r => r.Id)
-            .ToList();
-
-        var existingPeriods = autoRuleIds.Count > 0
-            ? await db.Expenses
-                .AsNoTracking()
-                .Where(e => e.RecurringExpenseId.HasValue && autoRuleIds.Contains(e.RecurringExpenseId.Value) && e.RecurringPeriodDate.HasValue)
-                .Select(e => new { Id = e.RecurringExpenseId!.Value, Period = e.RecurringPeriodDate!.Value })
-                .ToListAsync(cancellationToken)
-            : [];
-
-        var existingPeriodSet = existingPeriods
-            .Select(x => (x.Id, x.Period))
-            .ToHashSet();
-
-        foreach (var rule in activeRules)
-        {
-            if (!rule.IsFixedAmount || !rule.AutoRegister || rule.DefaultAmount is not > 0m)
-            {
-                continue;
-            }
-
-            var iterations = 0;
-            while (rule.NextDueDate <= localToday && iterations < MaxAutoCatchUpPeriods)
-            {
-                iterations++;
-                var dueDate = rule.NextDueDate;
-
-                if (!existingPeriodSet.Contains((rule.Id, dueDate)))
-                {
-                    var createResult = Expense.Create(
-                        concept: rule.Concept,
-                        expenseCategoryId: rule.ExpenseCategoryId,
-                        amount: rule.DefaultAmount.Value,
-                        expenseDate: dueDate,
-                        frequency: rule.DefaultExpenseFrequency,
-                        notes: rule.Notes,
-                        utcNow: utcNow,
-                        recurringExpenseId: rule.Id,
-                        recurringPeriodDate: dueDate,
-                        userId: null,
-                        userNameSnapshot: "Automático");
-
-                    if (createResult.IsSuccess)
-                    {
-                        db.Expenses.Add(createResult.Value);
-                        existingPeriodSet.Add((rule.Id, dueDate));
-                        autoRegisteredCount++;
-                        autoRegisteredTotal += createResult.Value.Amount;
-                    }
-                }
-
-                rule.AdvanceDueDate(dueDate, utcNow);
-            }
-        }
-
-        if (db.ChangeTracker.HasChanges())
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-
-        await transaction.CommitAsync(cancellationToken);
-
-        var categories = await db.ExpenseCategories
-            .AsNoTracking()
-            .ToDictionaryAsync(c => c.Id, c => c.Name, cancellationToken);
-
-        var reminders = activeRules
-            .Where(r => !(r.IsFixedAmount && r.AutoRegister) &&
-                        RecurrenceScheduleCalculator.IsWithinReminderWindow(r.NextDueDate, localToday))
-            .OrderBy(r => r.NextDueDate)
-            .ThenBy(r => r.Concept)
-            .Select(r => new DueRecurringExpenseDto(
-                Id: r.Id,
-                Concept: r.Concept,
-                CategoryId: r.ExpenseCategoryId,
-                CategoryName: r.ExpenseCategoryId.HasValue && categories.TryGetValue(r.ExpenseCategoryId.Value, out var catName)
-                    ? catName
-                    : "Sin categoría",
-                IsFixedAmount: r.IsFixedAmount,
-                DefaultAmount: r.DefaultAmount,
-                Period: r.Period,
-                DueDate: r.NextDueDate,
-                IsOverdue: r.NextDueDate < localToday,
-                Notes: r.Notes))
-            .ToList();
-
-        return new RecurringProcessSummaryDto(
-            AutoRegisteredCount: autoRegisteredCount,
-            AutoRegisteredTotal: Math.Round(autoRegisteredTotal, 2, MidpointRounding.AwayFromZero),
-            PendingReminders: reminders);
-    }
-
-    public async Task<Result<Guid>> ConfirmRecurringPaymentAsync(
-        ConfirmRecurringPaymentRequest request,
-        DateTimeOffset utcNow,
-        CancellationToken cancellationToken = default)
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-
-        var rule = await db.RecurringExpenses
-            .FirstOrDefaultAsync(r => r.Id == request.RecurringExpenseId, cancellationToken);
-
-        if (rule is null)
-        {
-            return Result.Failure<Guid>(
-                DomainError.NotFound("RecurringExpense.NotFound", "No se encontró el gasto programado."));
-        }
-
-        var periodDate = rule.NextDueDate;
-        var alreadyExists = await db.Expenses
-            .AsNoTracking()
-            .AnyAsync(
-                e => e.RecurringExpenseId == rule.Id && e.RecurringPeriodDate == periodDate,
-                cancellationToken);
-
-        var effectiveNotes = string.IsNullOrWhiteSpace(request.Notes) ? rule.Notes : request.Notes.Trim();
-        var expenseResult = Expense.Create(
-            concept: rule.Concept,
-            expenseCategoryId: rule.ExpenseCategoryId,
-            amount: request.Amount,
-            expenseDate: request.ExpenseDate,
-            frequency: rule.DefaultExpenseFrequency,
-            notes: effectiveNotes,
-            utcNow: utcNow,
-            recurringExpenseId: alreadyExists ? null : rule.Id,
-            recurringPeriodDate: alreadyExists ? null : periodDate,
-            userId: request.UserId,
-            userNameSnapshot: request.UserNameSnapshot);
-
-        if (expenseResult.IsFailure)
-        {
-            return Result.Failure<Guid>(expenseResult.Error);
-        }
-
-        db.Expenses.Add(expenseResult.Value);
-        rule.AdvanceDueDate(periodDate, utcNow);
-
-        await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return Result.Success(expenseResult.Value.Id);
-    }
-
-    public async Task<Result> SkipRecurringPeriodAsync(
-        Guid recurringExpenseId,
-        DateTimeOffset utcNow,
-        CancellationToken cancellationToken = default)
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        var rule = await db.RecurringExpenses
-            .FirstOrDefaultAsync(r => r.Id == recurringExpenseId, cancellationToken);
-
-        if (rule is null)
-        {
-            return Result.Failure(
-                DomainError.NotFound("RecurringExpense.NotFound", "No se encontró el gasto programado."));
-        }
-
-        rule.AdvanceDueDate(rule.NextDueDate, utcNow);
-        await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }
 

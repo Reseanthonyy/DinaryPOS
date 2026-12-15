@@ -1,4 +1,5 @@
 using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Features.Customers.GetCustomers;
 using DinaryPOS.Application.Features.Sales.PosCustomers;
 using DinaryPOS.Domain.Sales;
 using Microsoft.EntityFrameworkCore;
@@ -85,6 +86,40 @@ internal sealed class CustomerRepository : ICustomerRepository
         }, cancellationToken);
     }
 
+    public Task<IReadOnlyList<CustomerListItemDto>> GetListAsync(
+        CustomerFilter filter,
+        CancellationToken cancellationToken = default)
+        => Task.Run<IReadOnlyList<CustomerListItemDto>>(async () =>
+        {
+            await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+            var list = await db.Customers
+                .AsNoTracking()
+                .Where(c => c.IsActive)
+                .OrderBy(c => EF.Functions.Collate(c.Name, "NOCASE"))
+                .Select(c => new CustomerListItemDto(
+                    c.Id,
+                    c.Name,
+                    c.Phone,
+                    c.Email,
+                    c.Notes,
+                    db.Sales.Count(s => s.CustomerId == c.Id && s.Status == SaleStatus.Completed)))
+                .ToListAsync(cancellationToken);
+
+            if (!string.IsNullOrWhiteSpace(filter.SearchText))
+            {
+                var term = SearchTextHelper.Normalize(filter.SearchText);
+                list = list.Where(c =>
+                    SearchTextHelper.Matches(c.Name, term) ||
+                    SearchTextHelper.Matches(c.Phone, term) ||
+                    SearchTextHelper.Matches(c.Email, term) ||
+                    SearchTextHelper.Matches(c.Notes, term))
+                    .ToList();
+            }
+
+            return list;
+        }, cancellationToken);
+
     public async Task<Customer?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
@@ -93,11 +128,20 @@ internal sealed class CustomerRepository : ICustomerRepository
             .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
     }
 
-    public async Task<bool> NameExistsAsync(string name, CancellationToken cancellationToken = default)
+    public async Task<bool> NameExistsAsync(
+        string name,
+        Guid? excludeCustomerId = null,
+        CancellationToken cancellationToken = default)
     {
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         var normalized = SearchTextHelper.Normalize(name);
-        var names = await db.Customers.AsNoTracking().Select(c => c.Name).ToListAsync(cancellationToken);
+        var query = db.Customers.AsNoTracking().Where(c => c.IsActive);
+        if (excludeCustomerId.HasValue)
+        {
+            query = query.Where(c => c.Id != excludeCustomerId.Value);
+        }
+
+        var names = await query.Select(c => c.Name).ToListAsync(cancellationToken);
         return names.Any(n => SearchTextHelper.Normalize(n) == normalized);
     }
 
@@ -106,5 +150,28 @@ internal sealed class CustomerRepository : ICustomerRepository
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         db.Customers.Add(customer);
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task UpdateAsync(Customer customer, CancellationToken cancellationToken = default)
+    {
+        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var existing = await db.Customers.FirstOrDefaultAsync(c => c.Id == customer.Id, cancellationToken);
+        if (existing is null)
+        {
+            return;
+        }
+
+        db.Entry(existing).CurrentValues.SetValues(customer);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task SoftDeleteAsync(Guid id, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
+    {
+        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await db.Customers
+            .Where(c => c.Id == id && c.IsActive)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(c => c.IsActive, false)
+                .SetProperty(c => c.UpdatedAtUtc, utcNow), cancellationToken);
     }
 }

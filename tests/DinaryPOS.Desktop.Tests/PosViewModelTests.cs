@@ -550,6 +550,41 @@ public sealed class PosViewModelTests
         Assert.True(req2.IsQuickPayExact);
         Assert.Equal(string.Empty, ticket2.ReceivedCashText);
     }
+
+    [Fact]
+    public async Task CustomersModal_ShouldHideListByDefaultAndPopulateOnlyOnSearch()
+    {
+        var (vm, _, _, customerRepo, _, _) = CreatePosHarness();
+        customerRepo.Customers.Add(DinaryPOS.Domain.Sales.Customer.Create("Carlos Méndez", "555-1000", null, DateTimeOffset.UtcNow).Value);
+        customerRepo.Customers.Add(DinaryPOS.Domain.Sales.Customer.Create("Elena Torres", "555-2000", null, DateTimeOffset.UtcNow).Value);
+
+        // Opening Customers modal must NOT list existing customers until user types
+        vm.OpenAssignModalCommand.Execute(null);
+        Assert.True(vm.IsAssignModalOpen);
+        Assert.Empty(vm.CustomerOptions);
+        Assert.False(vm.HasCustomerOptions);
+        Assert.False(vm.ShowNoCustomerMatches);
+
+        // Typing a query searches and displays matching customers
+        vm.CustomerSearchText = "Carlos";
+        await Task.Delay(250);
+        var match = Assert.Single(vm.CustomerOptions);
+        Assert.Equal("Carlos Méndez", match.Name);
+        Assert.True(vm.HasCustomerOptions);
+        Assert.False(vm.ShowNoCustomerMatches);
+
+        // Non-matching query displays empty-search notice
+        vm.CustomerSearchText = "Zulema";
+        await Task.Delay(250);
+        Assert.Empty(vm.CustomerOptions);
+        Assert.True(vm.ShowNoCustomerMatches);
+
+        // Clearing search clears results and hides both list and no-match notice
+        vm.CustomerSearchText = string.Empty;
+        Assert.Empty(vm.CustomerOptions);
+        Assert.False(vm.HasCustomerOptions);
+        Assert.False(vm.ShowNoCustomerMatches);
+    }
 }
 
 internal static class PosViewModelTestExtensions

@@ -10,20 +10,16 @@ using DinaryPOS.Application.Features.CashRegister.WithdrawCash;
 using DinaryPOS.Application.Features.Categories.DeleteCategory;
 using DinaryPOS.Application.Features.Categories.GetCategories;
 using DinaryPOS.Application.Features.Categories.SaveCategory;
+using DinaryPOS.Application.Features.Customers.DeleteCustomer;
+using DinaryPOS.Application.Features.Customers.GetCustomers;
+using DinaryPOS.Application.Features.Customers.SaveCustomer;
 using DinaryPOS.Application.Features.Dashboard.GetDashboardSummary;
-using DinaryPOS.Application.Features.Expenses.ConfirmRecurringPayment;
 using DinaryPOS.Application.Features.Expenses.DeleteExpense;
 using DinaryPOS.Application.Features.Expenses.DeleteExpenseCategory;
-using DinaryPOS.Application.Features.Expenses.DeleteRecurringExpense;
 using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
 using DinaryPOS.Application.Features.Expenses.GetExpenses;
-using DinaryPOS.Application.Features.Expenses.GetRecurringExpenses;
-using DinaryPOS.Application.Features.Expenses.ProcessDueRecurringExpenses;
 using DinaryPOS.Application.Features.Expenses.SaveExpense;
 using DinaryPOS.Application.Features.Expenses.SaveExpenseCategory;
-using DinaryPOS.Application.Features.Expenses.SaveRecurringExpense;
-using DinaryPOS.Application.Features.Expenses.SkipRecurringPeriod;
-using DinaryPOS.Application.Features.Expenses.ToggleRecurringExpense;
 using DinaryPOS.Application.Features.Inventory.BulkUpdateProducts;
 using DinaryPOS.Application.Features.Inventory.ExportProducts;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
@@ -107,6 +103,11 @@ public static class DependencyInjection
         services.AddTransient<SaveSupplierHandler>();
         services.AddTransient<DeleteSupplierHandler>();
 
+        // Customers
+        services.AddTransient<GetCustomersHandler>();
+        services.AddTransient<SaveCustomerHandler>();
+        services.AddTransient<DeleteCustomerHandler>();
+
         // Sales Groups
         services.AddTransient<GetSalesGroupsHandler>();
         services.AddTransient<SaveSalesGroupHandler>();
@@ -149,13 +150,6 @@ public static class DependencyInjection
         services.AddTransient<GetExpensesHandler>();
         services.AddTransient<SaveExpenseHandler>();
         services.AddTransient<DeleteExpenseHandler>();
-        services.AddTransient<GetRecurringExpensesHandler>();
-        services.AddTransient<SaveRecurringExpenseHandler>();
-        services.AddTransient<DeleteRecurringExpenseHandler>();
-        services.AddTransient<ToggleRecurringExpenseHandler>();
-        services.AddTransient<ProcessDueRecurringExpensesHandler>();
-        services.AddTransient<ConfirmRecurringPaymentHandler>();
-        services.AddTransient<SkipRecurringPeriodHandler>();
 
         // Dashboard
         services.AddTransient<GetDashboardSummaryHandler>();

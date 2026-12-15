@@ -7,23 +7,19 @@ namespace DinaryPOS.Desktop.Features.Expenses;
 public sealed partial class ExpensesHubViewModel : PageViewModelBase
 {
     private readonly ExpenseHistoryViewModel _historyViewModel;
-    private readonly RecurringExpensesViewModel _recurringViewModel;
     private readonly ExpenseCategoriesViewModel _categoriesViewModel;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsHistoryTab))]
-    [NotifyPropertyChangedFor(nameof(IsRecurringTab))]
     [NotifyPropertyChangedFor(nameof(IsCategoriesTab))]
     [NotifyPropertyChangedFor(nameof(ActiveTabViewModel))]
     private string _activeTab = "history";
 
     public ExpensesHubViewModel(
         ExpenseHistoryViewModel historyViewModel,
-        RecurringExpensesViewModel recurringViewModel,
         ExpenseCategoriesViewModel categoriesViewModel)
     {
         _historyViewModel = historyViewModel;
-        _recurringViewModel = recurringViewModel;
         _categoriesViewModel = categoriesViewModel;
     }
 
@@ -39,13 +35,10 @@ public sealed partial class ExpensesHubViewModel : PageViewModelBase
 
     public bool IsHistoryTab => ActiveTab == "history";
 
-    public bool IsRecurringTab => ActiveTab == "recurring";
-
     public bool IsCategoriesTab => ActiveTab == "categories";
 
     public PageViewModelBase ActiveTabViewModel => ActiveTab switch
     {
-        "recurring" => _recurringViewModel,
         "categories" => _categoriesViewModel,
         _ => _historyViewModel,
     };

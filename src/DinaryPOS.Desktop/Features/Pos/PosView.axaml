@@ -930,7 +930,18 @@
               <!-- Customer Assignment -->
               <StackPanel Spacing="8">
                 <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="section-title" Text="Cliente" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock Classes="section-title" Text="Cliente" VerticalAlignment="Center" />
+                    <Border IsVisible="{Binding HasAssignedCustomer}"
+                            CornerRadius="4"
+                            Padding="7,2"
+                            Background="{DynamicResource AccentSoftBrush}">
+                      <TextBlock Text="{Binding AssignedCustomerDisplay}"
+                                 FontSize="11.5"
+                                 FontWeight="SemiBold"
+                                 Foreground="{DynamicResource AccentForegroundBrush}" />
+                    </Border>
+                  </StackPanel>
                   <Button Grid.Column="1"
                           Classes="subtle-btn"
                           Padding="8,3"
@@ -977,6 +988,17 @@
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
                   </ScrollViewer>
+                </Border>
+
+                <Border IsVisible="{Binding ShowNoCustomerMatches}"
+                        CornerRadius="6"
+                        Padding="10,8"
+                        Background="{DynamicResource SurfaceMutedBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        BorderThickness="1">
+                  <TextBlock Text="No se encontraron clientes con esa búsqueda."
+                             FontSize="12"
+                             Foreground="{DynamicResource TextMutedBrush}" />
                 </Border>
 
                 <!-- Quick Create Customer -->

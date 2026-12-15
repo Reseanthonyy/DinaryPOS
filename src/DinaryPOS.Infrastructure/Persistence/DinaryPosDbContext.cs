@@ -50,8 +50,6 @@ public sealed class DinaryPosDbContext : DbContext
 
     public DbSet<Expense> Expenses => Set<Expense>();
 
-    public DbSet<RecurringExpense> RecurringExpenses => Set<RecurringExpense>();
-
     public DbSet<User> Users => Set<User>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

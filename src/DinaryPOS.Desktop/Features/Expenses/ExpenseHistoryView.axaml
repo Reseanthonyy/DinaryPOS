@@ -8,89 +8,6 @@
 
   <Grid>
     <DockPanel Margin="24,18" LastChildFill="True">
-      <!-- Pending / Upcoming Reminders Banner -->
-      <Border DockPanel.Dock="Top"
-              IsVisible="{Binding HasDueReminders}"
-              CornerRadius="8"
-              Padding="14,12"
-              Margin="0,0,0,12"
-              Background="{DynamicResource WarningSoftBrush}"
-              BorderBrush="{DynamicResource BorderSubtleBrush}"
-              BorderThickness="1">
-        <StackPanel Spacing="8">
-          <TextBlock Text="Gastos programados por confirmar"
-                     FontSize="12.5"
-                     FontWeight="SemiBold"
-                     Foreground="{DynamicResource WarningTextBrush}" />
-
-          <ItemsControl ItemsSource="{Binding DueReminders}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:DueReminderRowViewModel">
-                <Border CornerRadius="6"
-                        Padding="10,8"
-                        Margin="0,4,0,0"
-                        Background="{DynamicResource CardBackgroundBrush}"
-                        BorderBrush="{DynamicResource BorderSubtleBrush}"
-                        BorderThickness="1">
-                  <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-                    <Border Grid.Column="0"
-                            CornerRadius="4"
-                            Padding="6,2"
-                            Margin="0,0,10,0"
-                            VerticalAlignment="Center"
-                            Background="{DynamicResource WarningSoftBrush}"
-                            IsVisible="{Binding !IsOverdue}">
-                      <TextBlock Text="{Binding BadgeText}"
-                                 FontSize="11"
-                                 FontWeight="SemiBold"
-                                 Foreground="{DynamicResource WarningTextBrush}" />
-                    </Border>
-                    <Border Grid.Column="0"
-                            CornerRadius="4"
-                            Padding="6,2"
-                            Margin="0,0,10,0"
-                            VerticalAlignment="Center"
-                            Background="{DynamicResource DangerSoftBrush}"
-                            IsVisible="{Binding IsOverdue}">
-                      <TextBlock Text="{Binding BadgeText}"
-                                 FontSize="11"
-                                 FontWeight="SemiBold"
-                                 Foreground="{DynamicResource DangerTextBrush}" />
-                    </Border>
-
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                      <TextBlock Text="{Binding Concept}"
-                                 FontSize="12.5"
-                                 FontWeight="SemiBold"
-                                 Foreground="{DynamicResource TextPrimaryBrush}" />
-                      <TextBlock Text="{Binding MetaDisplay}"
-                                 FontSize="11.5"
-                                 Foreground="{DynamicResource TextMutedBrush}" />
-                    </StackPanel>
-
-                    <Button Grid.Column="2"
-                            Classes="secondary"
-                            MinHeight="28"
-                            Padding="10,4"
-                            FontSize="12"
-                            Margin="10,0,6,0"
-                            Content="Omitir"
-                            Command="{Binding SkipPeriodCommand}" />
-                    <Button Grid.Column="3"
-                            Classes="primary"
-                            MinHeight="28"
-                            Padding="10,4"
-                            FontSize="12"
-                            Content="Registrar pago"
-                            Command="{Binding ConfirmPaymentCommand}" />
-                  </Grid>
-                </Border>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
-      </Border>
-
       <!-- Toolbar: Search, Category filter & CTA -->
       <Grid DockPanel.Dock="Top"
             ColumnDefinitions="*,200,Auto"
@@ -199,20 +116,19 @@
           <Grid>
             <ScrollViewer HorizontalScrollBarVisibility="Auto"
                           VerticalScrollBarVisibility="Disabled">
-            <DockPanel LastChildFill="True" MinWidth="870">
+            <DockPanel LastChildFill="True" MinWidth="760">
               <Border DockPanel.Dock="Top"
                       Background="{DynamicResource SurfaceMutedBrush}"
                       BorderBrush="{DynamicResource BorderSubtleBrush}"
                       BorderThickness="0,0,0,1"
                       Padding="14,10">
-                <Grid ColumnDefinitions="96,1.8*,135,125,120,105,114">
+                <Grid ColumnDefinitions="96,2*,145,130,110,114">
                   <TextBlock Grid.Column="0" Classes="table-header" Text="Fecha" />
                   <TextBlock Grid.Column="1" Classes="table-header" Text="Concepto" />
                   <TextBlock Grid.Column="2" Classes="table-header" Text="Categoría" />
                   <TextBlock Grid.Column="3" Classes="table-header" Text="Usuario" />
-                  <TextBlock Grid.Column="4" Classes="table-header" Text="Clasificación" />
-                  <TextBlock Grid.Column="5" Classes="table-header" Text="Monto" TextAlignment="Right" Margin="0,0,10,0" />
-                  <TextBlock Grid.Column="6" Classes="table-header" Text="Acciones" TextAlignment="Right" />
+                  <TextBlock Grid.Column="4" Classes="table-header" Text="Monto" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="5" Classes="table-header" Text="Acciones" TextAlignment="Right" />
                 </Grid>
               </Border>
 
@@ -223,7 +139,7 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:ExpenseRowViewModel">
                       <Border Classes="table-row" Padding="14,10">
-                        <Grid ColumnDefinitions="96,1.8*,135,125,120,105,114">
+                        <Grid ColumnDefinitions="96,2*,145,130,110,114">
                           <TextBlock Grid.Column="0"
                                      Classes="numeric"
                                      Text="{Binding DateDisplay}"
@@ -272,19 +188,7 @@
                                      TextTrimming="CharacterEllipsis"
                                      Margin="0,0,8,0" />
 
-                          <Border Grid.Column="4"
-                                  HorizontalAlignment="Left"
-                                  VerticalAlignment="Center"
-                                  CornerRadius="4"
-                                  Padding="7,2"
-                                  Background="{DynamicResource TagBackgroundBrush}">
-                            <TextBlock Text="{Binding FrequencyLabel}"
-                                       FontSize="11"
-                                       FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TagForegroundBrush}" />
-                          </Border>
-
-                          <TextBlock Grid.Column="5"
+                          <TextBlock Grid.Column="4"
                                      Classes="numeric"
                                      Text="{Binding AmountText}"
                                      FontSize="13"
@@ -294,7 +198,7 @@
                                      VerticalAlignment="Center"
                                      Margin="0,0,10,0" />
 
-                          <StackPanel Grid.Column="6"
+                          <StackPanel Grid.Column="5"
                                       Orientation="Horizontal"
                                       HorizontalAlignment="Right"
                                       Spacing="4"
@@ -417,30 +321,14 @@
                        TextWrapping="Wrap" />
           </Border>
 
-          <Grid ColumnDefinitions="*,12,*">
-            <StackPanel Grid.Column="0" Spacing="5">
-              <TextBlock Classes="field-label" Text="Fecha *" Margin="0" />
-              <CalendarDatePicker SelectedDate="{Binding EditorDate}"
-                                  SelectedDateFormat="Custom"
-                                  CustomDateFormatString="dd/MM/yyyy"
-                                  HorizontalAlignment="Stretch"
-                                  Height="34" />
-            </StackPanel>
-
-            <StackPanel Grid.Column="2" Spacing="5">
-              <TextBlock Classes="field-label" Text="Clasificación" Margin="0" />
-              <ComboBox Classes="fluent-input"
-                        ItemsSource="{Binding FrequencyOptions}"
-                        SelectedItem="{Binding SelectedEditorFrequency}"
-                        HorizontalAlignment="Stretch">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate x:DataType="vm:ExpenseFrequencyOption">
-                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
-            </StackPanel>
-          </Grid>
+          <StackPanel Spacing="5">
+            <TextBlock Classes="field-label" Text="Fecha *" Margin="0" />
+            <CalendarDatePicker SelectedDate="{Binding EditorDate}"
+                                SelectedDateFormat="Custom"
+                                CustomDateFormatString="dd/MM/yyyy"
+                                HorizontalAlignment="Stretch"
+                                Height="34" />
+          </StackPanel>
 
           <StackPanel Spacing="5">
             <TextBlock Classes="field-label" Text="Nota (opcional)" Margin="0" />

@@ -1,7 +1,6 @@
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Abstractions.Security;
 using DinaryPOS.Domain.Common;
-using DinaryPOS.Domain.Expenses;
 
 namespace DinaryPOS.Application.Features.Expenses.SaveExpense;
 
@@ -11,7 +10,6 @@ public sealed record SaveExpenseRequest(
     Guid? CategoryId,
     decimal Amount,
     DateOnly ExpenseDate,
-    ExpenseFrequency Frequency,
     string? Notes,
     Guid? UserId = null,
     string? UserNameSnapshot = null);

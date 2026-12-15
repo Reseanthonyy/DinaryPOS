@@ -2,14 +2,6 @@ using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Abstractions.Security;
 using DinaryPOS.Application.Abstractions.Storage;
 using DinaryPOS.Application.Common.Pagination;
-using DinaryPOS.Application.Features.Expenses.ConfirmRecurringPayment;
-using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
-using DinaryPOS.Application.Features.Expenses.GetExpenses;
-using DinaryPOS.Application.Features.Expenses.GetRecurringExpenses;
-using DinaryPOS.Application.Features.Expenses.ProcessDueRecurringExpenses;
-using DinaryPOS.Application.Features.Expenses.SaveExpense;
-using DinaryPOS.Application.Features.Expenses.SaveExpenseCategory;
-using DinaryPOS.Application.Features.Expenses.SaveRecurringExpense;
 using DinaryPOS.Application.Features.Inventory.GetProducts;
 using DinaryPOS.Application.Features.InventoryCounts.CompleteInventoryCountDraft;
 using DinaryPOS.Application.Features.InventoryCounts.DeleteInventoryCountDraft;
@@ -146,51 +138,6 @@ public sealed class UsersViewModelTests
             => NavigatedTypes.Add(typeof(TViewModel));
     }
 
-    private sealed class StubExpenseRepository : IExpenseRepository
-    {
-        public Task<IReadOnlyList<ExpenseCategoryDto>> GetCategoriesAsync(CancellationToken cancellationToken = default)
-            => Task.FromResult<IReadOnlyList<ExpenseCategoryDto>>([]);
-
-        public Task<Result<Guid>> SaveCategoryAsync(SaveExpenseCategoryRequest request, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
-            => Task.FromResult(Result.Success(Guid.CreateVersion7()));
-
-        public Task<Result> DeleteCategoryAsync(Guid categoryId, CancellationToken cancellationToken = default)
-            => Task.FromResult(Result.Success());
-
-        public Task<ExpensesQueryResult> GetExpensesAsync(
-            ExpensesFilter filter,
-            PageRequest? pageRequest = null,
-            CancellationToken cancellationToken = default)
-            => Task.FromResult(new ExpensesQueryResult([], 0, 0m, 1, pageRequest?.NormalizedPageSize));
-
-        public Task<Result<Guid>> SaveExpenseAsync(SaveExpenseRequest request, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
-            => Task.FromResult(Result.Success(Guid.CreateVersion7()));
-
-        public Task<Result> DeleteExpenseAsync(Guid expenseId, CancellationToken cancellationToken = default)
-            => Task.FromResult(Result.Success());
-
-        public Task<IReadOnlyList<RecurringExpenseDto>> GetRecurringExpensesAsync(CancellationToken cancellationToken = default)
-            => Task.FromResult<IReadOnlyList<RecurringExpenseDto>>([]);
-
-        public Task<Result<Guid>> SaveRecurringExpenseAsync(SaveRecurringExpenseRequest request, DateOnly localToday, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
-            => Task.FromResult(Result.Success(Guid.CreateVersion7()));
-
-        public Task<Result> DeleteRecurringExpenseAsync(Guid id, CancellationToken cancellationToken = default)
-            => Task.FromResult(Result.Success());
-
-        public Task<Result> SetRecurringActiveAsync(Guid id, bool isActive, DateOnly localToday, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
-            => Task.FromResult(Result.Success());
-
-        public Task<RecurringProcessSummaryDto> ProcessDueRecurringExpensesAsync(DateOnly localToday, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
-            => Task.FromResult(new RecurringProcessSummaryDto(0, 0m, []));
-
-        public Task<Result<Guid>> ConfirmRecurringPaymentAsync(ConfirmRecurringPaymentRequest request, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
-            => Task.FromResult(Result.Success(Guid.CreateVersion7()));
-
-        public Task<Result> SkipRecurringPeriodAsync(Guid recurringExpenseId, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
-            => Task.FromResult(Result.Success());
-    }
-
     private static (
         MainWindowViewModel Shell,
         AuthViewModel AuthVm,
@@ -242,15 +189,12 @@ public sealed class UsersViewModelTests
             new InventoryCountCreateViewModel(getInventoryCountCatalog, getSuppliers, getInventoryCountDetail, saveInventoryCount, toast),
             new CompletedInventoryCountsViewModel(getInventoryCounts, getInventoryCountDetail));
 
-        var processRecurring = new ProcessDueRecurringExpensesHandler(new StubExpenseRepository(), TimeProvider.System);
-
         var shell = new MainWindowViewModel(
             nav,
             toast,
             prefs,
             purchasesHub,
             inventoryCountsHub,
-            processRecurring,
             logout,
             currentUser);
 

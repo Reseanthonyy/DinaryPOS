@@ -3,9 +3,7 @@ using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Features.Dashboard.GetDashboardSummary;
 using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
 using DinaryPOS.Application.Features.Expenses.GetExpenses;
-using DinaryPOS.Application.Features.Expenses.ProcessDueRecurringExpenses;
 using DinaryPOS.Application.Features.Expenses.SaveExpense;
-using DinaryPOS.Application.Features.Expenses.SaveRecurringExpense;
 using DinaryPOS.Application.Features.Inventory.SaveProduct;
 using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
@@ -17,7 +15,6 @@ using DinaryPOS.Application.Features.Reports.GetSalesReport;
 using DinaryPOS.Application.Features.Reports.ReturnSaleItem;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Suppliers.SaveSupplier;
-using DinaryPOS.Domain.Expenses;
 using DinaryPOS.Domain.Sales;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -120,8 +117,6 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
         var cancelSale = _services.GetRequiredService<CancelSaleHandler>();
         var savePurchase = _services.GetRequiredService<SavePurchaseHandler>();
         var saveExpense = _services.GetRequiredService<SaveExpenseHandler>();
-        var saveRecurring = _services.GetRequiredService<SaveRecurringExpenseHandler>();
-        var processRecurring = _services.GetRequiredService<ProcessDueRecurringExpensesHandler>();
         var getSalesReport = _services.GetRequiredService<GetSalesReportHandler>();
         var getMonthlyProfit = _services.GetRequiredService<GetMonthlyProfitHandler>();
         var getMonthlyExpenseDetails = _services.GetRequiredService<GetMonthlyExpenseDetailsHandler>();
@@ -161,19 +156,13 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
             purchasePrice: 25.00m,
             salePrice: 20.00m);
 
-        Assert.True((await saveRecurring.HandleAsync(new SaveRecurringExpenseRequest(
+        Assert.True((await saveExpense.HandleAsync(new SaveExpenseRequest(
             Id: null,
             Concept: "Renta local",
             CategoryId: null,
-            IsFixedAmount: true,
-            DefaultAmount: 4000m,
-            Period: RecurrencePeriod.Monthly,
-            NextDueDate: new DateOnly(2025, 11, 1),
-            AutoRegister: true,
+            Amount: 4000m,
+            ExpenseDate: new DateOnly(2025, 11, 1),
             Notes: null))).IsSuccess);
-
-        var novRecurring = await processRecurring.HandleAsync();
-        Assert.Equal(1, novRecurring.AutoRegisteredCount);
 
         // Nov 15, 2025: 2 x P1 => Sub $40.00, IVA $6.40, Total $46.40, Profit $20.00
         _clock.SetLocal(Local(2025, 11, 15, 12, 0));
@@ -182,7 +171,8 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
 
         // --- Month 2: Dec 2025 & Year Boundary ---
         _clock.SetLocal(Local(2025, 12, 5, 10, 0));
-        Assert.Equal(1, (await processRecurring.HandleAsync()).AutoRegisteredCount);
+        Assert.True((await saveExpense.HandleAsync(new SaveExpenseRequest(
+            null, "Renta local", null, 4000m, new DateOnly(2025, 12, 1), null))).IsSuccess);
 
         // Wholesale 6 x P1 => UnitPrice $18.00, Sub $108.00, IVA $17.28, Total $125.28, Profit $48.00
         Assert.True((await completeSale.HandleAsync(new CompleteSaleRequest(
@@ -195,7 +185,8 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
 
         // --- Month 3: Jan 2026 (verify MTD vs MTD across year boundary) ---
         _clock.SetLocal(Local(2026, 1, 5, 14, 0));
-        Assert.Equal(1, (await processRecurring.HandleAsync()).AutoRegisteredCount);
+        Assert.True((await saveExpense.HandleAsync(new SaveExpenseRequest(
+            null, "Renta local", null, 4000m, new DateOnly(2026, 1, 1), null))).IsSuccess);
         // 3 x P1 => Sub $60.00, IVA $9.60, Total $69.60, Profit $30.00
         Assert.True((await completeSale.HandleAsync(new CompleteSaleRequest(
             [new(p1TaxWholesale, 3m)], 70m, 0m, 0m))).IsSuccess);
@@ -216,7 +207,10 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
             [new(p2Bulk, 1m)], 120m, 0m, 0m))).IsSuccess); // $120.00 => Feb total = $360.00
 
         _clock.SetLocal(Local(2026, 3, 15, 12, 0));
-        Assert.Equal(2, (await processRecurring.HandleAsync()).AutoRegisteredCount); // Feb + Mar rent
+        Assert.True((await saveExpense.HandleAsync(new SaveExpenseRequest(
+            null, "Renta local", null, 4000m, new DateOnly(2026, 2, 1), null))).IsSuccess);
+        Assert.True((await saveExpense.HandleAsync(new SaveExpenseRequest(
+            null, "Renta local", null, 4000m, new DateOnly(2026, 3, 1), null))).IsSuccess);
         Assert.True((await completeSale.HandleAsync(new CompleteSaleRequest(
             [new(p2Bulk, 1m)], 120m, 0m, 0m))).IsSuccess); // $120.00
 
@@ -241,16 +235,22 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
             CompleteNow: true,
             Items: [new(p1TaxWholesale, 10m, 2m, true, 16.00m, 20.00m)]))).IsSuccess);
 
-        // Catch up recurring rent through Nov 2026 (Apr..Nov = 8 months)
+        // Register monthly rent through Nov 2026 (Apr..Nov = 8 months)
         _clock.SetLocal(Local(2026, 11, 5, 10, 0));
-        Assert.Equal(8, (await processRecurring.HandleAsync()).AutoRegisteredCount);
+        for (var month = 4; month <= 11; month++)
+        {
+            Assert.True((await saveExpense.HandleAsync(new SaveExpenseRequest(
+                null, "Renta local", null, 4000m, new DateOnly(2026, month, 1), null))).IsSuccess);
+        }
+
         // Nov 5, 2026 sale for Dec 2026 MTD comparison: 1 x P1 ($23.20)
         Assert.True((await completeSale.HandleAsync(new CompleteSaleRequest(
             [new(p1TaxWholesale, 1m)], 25m, 0m, 0m))).IsSuccess); // P1 stock = 49
 
         // --- Month 14: Dec 2026 (within Last7Days & ThisMonth + Today) ---
         _clock.SetLocal(Local(2026, 12, 1, 9, 0));
-        Assert.Equal(1, (await processRecurring.HandleAsync()).AutoRegisteredCount); // Dec 2026 rent ($4,000 on Dec 1)
+        Assert.True((await saveExpense.HandleAsync(new SaveExpenseRequest(
+            null, "Renta local", null, 4000m, new DateOnly(2026, 12, 1), null))).IsSuccess); // Dec 2026 rent ($4,000 on Dec 1)
 
         // Future expense inside Dec 2026 (must count in ThisMonth Expenses on Dec 8, matching ExpenseHistory!)
         Assert.True((await saveExpense.HandleAsync(new SaveExpenseRequest(
@@ -259,7 +259,6 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
             CategoryId: null,
             Amount: 1500m,
             ExpenseDate: new DateOnly(2026, 12, 15),
-            Frequency: ExpenseFrequency.OneTime,
             Notes: null))).IsSuccess);
 
         // Dec 2: Purchase on P2 (stock was 5.0 @ $80): +2 @ $90 => avg 580/7 = $82.86, stock = 7.0, purchase total = $180.00
@@ -298,7 +297,6 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
             CategoryId: null,
             Amount: 85.50m,
             ExpenseDate: new DateOnly(2026, 12, 8),
-            Frequency: ExpenseFrequency.OneTime,
             Notes: null))).IsSuccess);
 
         // Purchase 2 * P1 @ $10.80 => $21.60, P1 stock = 50 @ $10.80
@@ -677,13 +675,13 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
         var insumosCat = categories.Single(c => c.Name == "Insumos y bolsas").Id;
 
         Assert.True((await saveExpense.HandleAsync(new SaveExpenseRequest(
-            null, "Servicio de internet", serviciosCat, 499.00m, new DateOnly(2026, 12, 3), ExpenseFrequency.FixedMonthly, "Telmex"))).IsSuccess);
+            null, "Servicio de internet", serviciosCat, 499.00m, new DateOnly(2026, 12, 3), "Telmex"))).IsSuccess);
         Assert.True((await saveExpense.HandleAsync(new SaveExpenseRequest(
-            null, "Pago de luz CFE", serviciosCat, 620.50m, new DateOnly(2026, 12, 5), ExpenseFrequency.VariableMonthly, null))).IsSuccess);
+            null, "Pago de luz CFE", serviciosCat, 620.50m, new DateOnly(2026, 12, 5), null))).IsSuccess);
         Assert.True((await saveExpense.HandleAsync(new SaveExpenseRequest(
-            null, "Compra de escaleras para tienda", mantCat, 850.00m, new DateOnly(2026, 12, 6), ExpenseFrequency.OneTime, "Ferretería"))).IsSuccess);
+            null, "Compra de escaleras para tienda", mantCat, 850.00m, new DateOnly(2026, 12, 6), "Ferretería"))).IsSuccess);
         Assert.True((await saveExpense.HandleAsync(new SaveExpenseRequest(
-            null, "Bolsas de empaque", insumosCat, 120.00m, new DateOnly(2026, 12, 8), ExpenseFrequency.OneTime, null))).IsSuccess);
+            null, "Bolsas de empaque", insumosCat, 120.00m, new DateOnly(2026, 12, 8), null))).IsSuccess);
 
         // 4. Dec 4: Earlier-month ticket (#1): 3*Papas ($60, cost $45, profit $15) + 1*Refresco (sub $22, IVA $3.52, total $25.52, cost $14, profit $8)
         // Total = $85.52, Sub = $82.00, IVA = $3.52, Cost = $59.00, Profit = $23.00

@@ -21,6 +21,9 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         builder.Property(c => c.Email)
             .HasMaxLength(150);
 
+        builder.Property(c => c.Notes)
+            .HasMaxLength(500);
+
         builder.HasIndex(c => c.Name);
     }
 }

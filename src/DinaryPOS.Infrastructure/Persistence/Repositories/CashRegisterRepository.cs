@@ -309,7 +309,6 @@ internal sealed class CashRegisterRepository : ICashRegisterRepository
                     expenseCategoryId: command.ExpenseCategoryId,
                     amount: movement.Amount,
                     expenseDate: command.LocalDate,
-                    frequency: ExpenseFrequency.OneTime,
                     notes: movement.Notes,
                     utcNow: utcNow,
                     userId: command.UserId,

@@ -1,6 +1,7 @@
 using DinaryPOS.Desktop.Features.Auth;
 using DinaryPOS.Desktop.Features.CashRegister;
 using DinaryPOS.Desktop.Features.Categories;
+using DinaryPOS.Desktop.Features.Customers;
 using DinaryPOS.Desktop.Features.Dashboard;
 using DinaryPOS.Desktop.Features.Expenses;
 using DinaryPOS.Desktop.Features.Inventory;
@@ -43,6 +44,7 @@ public static class DependencyInjection
         services.AddTransient<CatalogImportViewModel>();
         services.AddTransient<CategoriesViewModel>();
         services.AddTransient<SuppliersViewModel>();
+        services.AddTransient<CustomersViewModel>();
         services.AddTransient<UsersViewModel>();
         services.AddTransient<SalesGroupsViewModel>();
         services.AddTransient<CashRegisterViewModel>();
@@ -63,7 +65,6 @@ public static class DependencyInjection
         services.AddSingleton<CompletedInventoryCountsViewModel>();
         services.AddTransient<ExpensesHubViewModel>();
         services.AddTransient<ExpenseHistoryViewModel>();
-        services.AddTransient<RecurringExpensesViewModel>();
         services.AddTransient<ExpenseCategoriesViewModel>();
         services.AddTransient<AppearanceSettingsViewModel>();
         services.AddTransient<SettingsViewModel>();

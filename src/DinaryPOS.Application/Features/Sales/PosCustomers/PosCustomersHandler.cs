@@ -46,7 +46,7 @@ public sealed class PosCustomersHandler
         CancellationToken cancellationToken = default)
     {
         var cleanName = request.Name?.Trim() ?? string.Empty;
-        if (await _repository.NameExistsAsync(cleanName, cancellationToken))
+        if (await _repository.NameExistsAsync(cleanName, cancellationToken: cancellationToken))
         {
             return Result.Failure<CustomerLookupDto>(
                 DomainError.Conflict("Customer.Duplicate", $"Ya existe un cliente llamado '{cleanName}'."));

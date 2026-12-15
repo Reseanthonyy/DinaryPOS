@@ -42,17 +42,10 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
         builder.HasIndex(e => e.ExpenseCategoryId);
         builder.HasIndex(e => e.UserId);
         builder.HasIndex(e => e.CashRegisterMovementId);
-        builder.HasIndex(e => new { e.RecurringExpenseId, e.RecurringPeriodDate })
-            .IsUnique();
 
         builder.HasOne<ExpenseCategory>()
             .WithMany()
             .HasForeignKey(e => e.ExpenseCategoryId)
-            .OnDelete(DeleteBehavior.SetNull);
-
-        builder.HasOne<RecurringExpense>()
-            .WithMany()
-            .HasForeignKey(e => e.RecurringExpenseId)
             .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasOne<User>()

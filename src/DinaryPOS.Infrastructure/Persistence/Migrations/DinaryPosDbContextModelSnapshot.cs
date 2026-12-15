@@ -212,20 +212,11 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("ExpenseDate")
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("Frequency")
-                        .HasColumnType("INTEGER");
-
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid?>("RecurringExpenseId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateOnly?>("RecurringPeriodDate")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("UpdatedAtUtc")
@@ -247,9 +238,6 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                     b.HasIndex("ExpenseDate");
 
                     b.HasIndex("UserId");
-
-                    b.HasIndex("RecurringExpenseId", "RecurringPeriodDate")
-                        .IsUnique();
 
                     b.ToTable("Expenses", (string)null);
                 });
@@ -283,64 +271,6 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("ExpenseCategories", (string)null);
-                });
-
-            modelBuilder.Entity("DinaryPOS.Domain.Expenses.RecurringExpense", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("AnchorDayOfMonth")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("AutoRegister")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Concept")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("TEXT");
-
-                    b.Property<decimal?>("DefaultAmount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid?>("ExpenseCategoryId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("IsFixedAmount")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<DateOnly?>("LastProcessedDueDate")
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateOnly>("NextDueDate")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(500)
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("Period")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<DateTime>("UpdatedAtUtc")
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ExpenseCategoryId");
-
-                    b.HasIndex("IsActive", "NextDueDate");
-
-                    b.ToTable("RecurringExpenses", (string)null);
                 });
 
             modelBuilder.Entity("DinaryPOS.Domain.Inventory.Category", b =>
@@ -882,6 +812,10 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Phone")
                         .HasMaxLength(40)
                         .HasColumnType("TEXT");
@@ -1183,22 +1117,9 @@ namespace DinaryPOS.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ExpenseCategoryId")
                         .OnDelete(DeleteBehavior.SetNull);
 
-                    b.HasOne("DinaryPOS.Domain.Expenses.RecurringExpense", null)
-                        .WithMany()
-                        .HasForeignKey("RecurringExpenseId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
                     b.HasOne("DinaryPOS.Domain.Users.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.SetNull);
-                });
-
-            modelBuilder.Entity("DinaryPOS.Domain.Expenses.RecurringExpense", b =>
-                {
-                    b.HasOne("DinaryPOS.Domain.Expenses.ExpenseCategory", null)
-                        .WithMany()
-                        .HasForeignKey("ExpenseCategoryId")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 

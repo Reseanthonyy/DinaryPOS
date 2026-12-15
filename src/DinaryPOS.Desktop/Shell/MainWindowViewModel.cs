@@ -1,12 +1,11 @@
-using System.Data.Common;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DinaryPOS.Application.Abstractions.Security;
 using DinaryPOS.Application.Abstractions.Storage;
-using DinaryPOS.Application.Features.Expenses.ProcessDueRecurringExpenses;
 using DinaryPOS.Application.Features.Users;
 using DinaryPOS.Desktop.Common;
 using DinaryPOS.Desktop.Features.CashRegister;
+using DinaryPOS.Desktop.Features.Customers;
 using DinaryPOS.Desktop.Features.Dashboard;
 using DinaryPOS.Desktop.Features.Expenses;
 using DinaryPOS.Desktop.Features.Inventory;
@@ -20,6 +19,7 @@ using DinaryPOS.Desktop.Features.Users;
 using DinaryPOS.Desktop.Navigation;
 using DinaryPOS.Desktop.Services;
 using DinaryPOS.Domain.Users;
+using System.Data.Common;
 
 namespace DinaryPOS.Desktop.Shell;
 
@@ -29,11 +29,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private readonly IAppThemeService _themeService;
     private readonly PurchasesHubViewModel _purchasesHub;
     private readonly InventoryCountsHubViewModel _inventoryCountsHub;
-    private readonly ProcessDueRecurringExpensesHandler _processRecurringExpenses;
     private readonly LogoutHandler _logoutHandler;
     private readonly ICurrentUserService _currentUserService;
     private readonly IReadOnlyList<NavigationItem> _allNodes;
-    private bool _hasProcessedStartupRecurringExpenses;
 
     [ObservableProperty]
     private PageViewModelBase? _currentPage;
@@ -73,7 +71,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         IUserPreferencesStorage preferencesStorage,
         PurchasesHubViewModel purchasesHub,
         InventoryCountsHubViewModel inventoryCountsHub,
-        ProcessDueRecurringExpensesHandler processRecurringExpenses,
         LogoutHandler logoutHandler,
         ICurrentUserService currentUserService,
         IAppThemeService? themeService = null)
@@ -82,7 +79,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _themeService = themeService ?? new AppThemeService(preferencesStorage);
         _purchasesHub = purchasesHub;
         _inventoryCountsHub = inventoryCountsHub;
-        _processRecurringExpenses = processRecurringExpenses;
         _logoutHandler = logoutHandler;
         _currentUserService = currentUserService;
         Toast = toastService;
@@ -129,6 +125,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                         ModuleKey = "suppliers",
                         Label = "Proveedores",
                         TargetViewModelType = typeof(SuppliersViewModel),
+                        OnSelected = HandleNavigationItemClick,
+                    },
+                    new NavigationItem
+                    {
+                        ModuleKey = "customers",
+                        Label = "Clientes",
+                        TargetViewModelType = typeof(CustomersViewModel),
                         OnSelected = HandleNavigationItemClick,
                     },
                     new NavigationItem
@@ -354,12 +357,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         {
             SelectLeafItem(_allNodes.First(i => i.ModuleKey == "dashboard"));
         }
-
-        if (!_hasProcessedStartupRecurringExpenses)
-        {
-            _hasProcessedStartupRecurringExpenses = true;
-            _ = ProcessStartupRecurringExpensesAsync();
-        }
     }
 
     private void OnCurrentUserChanged(object? sender, EventArgs e) => SyncCurrentUserState();
@@ -407,25 +404,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
 
         return string.Concat(parts[0][0], parts[^1][0]).ToUpperInvariant();
-    }
-
-    private async Task ProcessStartupRecurringExpensesAsync()
-    {
-        try
-        {
-            var summary = await _processRecurringExpenses.HandleAsync();
-            if (summary.AutoRegisteredCount > 0)
-            {
-                var label = summary.AutoRegisteredCount == 1
-                    ? "Se registró automáticamente 1 gasto fijo."
-                    : $"Se registraron automáticamente {summary.AutoRegisteredCount} gastos fijos.";
-                Toast.ShowSuccess(label);
-            }
-        }
-        catch (Exception ex) when (ex is DbException or InvalidOperationException or OperationCanceledException)
-        {
-            // Startup auto-registration should never prevent the shell from opening
-        }
     }
 
     private void HandleNavigationItemClick(NavigationItem item)

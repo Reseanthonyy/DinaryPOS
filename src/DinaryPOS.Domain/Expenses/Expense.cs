@@ -19,13 +19,7 @@ public sealed class Expense : AuditableEntity
 
     public DateOnly ExpenseDate { get; private set; }
 
-    public ExpenseFrequency Frequency { get; private set; }
-
     public string? Notes { get; private set; }
-
-    public Guid? RecurringExpenseId { get; private set; }
-
-    public DateOnly? RecurringPeriodDate { get; private set; }
 
     public Guid? UserId { get; private set; }
 
@@ -42,11 +36,8 @@ public sealed class Expense : AuditableEntity
         Guid? expenseCategoryId,
         decimal amount,
         DateOnly expenseDate,
-        ExpenseFrequency frequency,
         string? notes,
         DateTimeOffset utcNow,
-        Guid? recurringExpenseId = null,
-        DateOnly? recurringPeriodDate = null,
         Guid? userId = null,
         string? userNameSnapshot = null,
         Guid? cashRegisterMovementId = null,
@@ -66,10 +57,7 @@ public sealed class Expense : AuditableEntity
             ExpenseCategoryId = expenseCategoryId,
             Amount = normalizedAmount,
             ExpenseDate = expenseDate,
-            Frequency = frequency,
             Notes = cleanNotes,
-            RecurringExpenseId = recurringExpenseId,
-            RecurringPeriodDate = recurringPeriodDate,
             UserId = userId,
             UserNameSnapshot = string.IsNullOrWhiteSpace(userNameSnapshot) ? null : userNameSnapshot.Trim(),
             CashRegisterMovementId = cashRegisterMovementId,
@@ -86,7 +74,6 @@ public sealed class Expense : AuditableEntity
         Guid? expenseCategoryId,
         decimal amount,
         DateOnly expenseDate,
-        ExpenseFrequency frequency,
         string? notes,
         DateTimeOffset utcNow)
     {
@@ -110,7 +97,6 @@ public sealed class Expense : AuditableEntity
         ExpenseCategoryId = expenseCategoryId;
         Amount = normalizedAmount;
         ExpenseDate = expenseDate;
-        Frequency = frequency;
         Notes = cleanNotes;
         MarkUpdated(utcNow);
         return Result.Success();

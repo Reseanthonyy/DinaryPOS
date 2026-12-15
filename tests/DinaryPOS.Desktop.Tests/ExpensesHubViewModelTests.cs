@@ -1,18 +1,11 @@
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Common.Pagination;
-using DinaryPOS.Application.Features.Expenses.ConfirmRecurringPayment;
 using DinaryPOS.Application.Features.Expenses.DeleteExpense;
 using DinaryPOS.Application.Features.Expenses.DeleteExpenseCategory;
-using DinaryPOS.Application.Features.Expenses.DeleteRecurringExpense;
 using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
 using DinaryPOS.Application.Features.Expenses.GetExpenses;
-using DinaryPOS.Application.Features.Expenses.GetRecurringExpenses;
-using DinaryPOS.Application.Features.Expenses.ProcessDueRecurringExpenses;
 using DinaryPOS.Application.Features.Expenses.SaveExpense;
 using DinaryPOS.Application.Features.Expenses.SaveExpenseCategory;
-using DinaryPOS.Application.Features.Expenses.SaveRecurringExpense;
-using DinaryPOS.Application.Features.Expenses.SkipRecurringPeriod;
-using DinaryPOS.Application.Features.Expenses.ToggleRecurringExpense;
 using DinaryPOS.Desktop.Features.Expenses;
 using DinaryPOS.Domain.Common;
 using DinaryPOS.Domain.Expenses;
@@ -35,7 +28,6 @@ public sealed class ExpensesHubViewModelTests
     {
         public List<ExpenseCategory> Categories { get; } = [];
         public List<Expense> Expenses { get; } = [];
-        public List<RecurringExpense> RecurringRules { get; } = [];
 
         public Task<IReadOnlyList<ExpenseCategoryDto>> GetCategoriesAsync(CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlyList<ExpenseCategoryDto>>(Categories
@@ -85,9 +77,7 @@ public sealed class ExpensesHubViewModelTests
                     Categories.FirstOrDefault(c => c.Id == e.ExpenseCategoryId)?.Name ?? "Sin categoría",
                     e.Amount,
                     e.ExpenseDate,
-                    e.Frequency,
                     e.Notes,
-                    e.RecurringExpenseId,
                     e.UserNameSnapshot))
                 .ToList();
 
@@ -120,7 +110,14 @@ public sealed class ExpensesHubViewModelTests
 
         public Task<Result<Guid>> SaveExpenseAsync(SaveExpenseRequest request, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
         {
-            var res = Expense.Create(request.Concept, request.CategoryId, request.Amount, request.ExpenseDate, request.Frequency, request.Notes, utcNow);
+            if (request.Id.HasValue)
+            {
+                var existing = Expenses.First(e => e.Id == request.Id.Value);
+                var upd = existing.Update(request.Concept, request.CategoryId, request.Amount, request.ExpenseDate, request.Notes, utcNow);
+                return Task.FromResult(upd.IsFailure ? Result.Failure<Guid>(upd.Error) : Result.Success(existing.Id));
+            }
+
+            var res = Expense.Create(request.Concept, request.CategoryId, request.Amount, request.ExpenseDate, request.Notes, utcNow);
             if (res.IsFailure)
             {
                 return Task.FromResult(Result.Failure<Guid>(res.Error));
@@ -133,96 +130,6 @@ public sealed class ExpensesHubViewModelTests
         public Task<Result> DeleteExpenseAsync(Guid expenseId, CancellationToken cancellationToken = default)
         {
             Expenses.RemoveAll(e => e.Id == expenseId);
-            return Task.FromResult(Result.Success());
-        }
-
-        public Task<IReadOnlyList<RecurringExpenseDto>> GetRecurringExpensesAsync(CancellationToken cancellationToken = default)
-            => Task.FromResult<IReadOnlyList<RecurringExpenseDto>>(RecurringRules
-                .Select(r => new RecurringExpenseDto(r.Id, r.Concept, r.ExpenseCategoryId, "Servicios", r.IsFixedAmount, r.DefaultAmount, r.Period, r.NextDueDate, r.AutoRegister, r.IsActive, r.Notes, r.LastProcessedDueDate))
-                .ToList());
-
-        public Task<Result<Guid>> SaveRecurringExpenseAsync(SaveRecurringExpenseRequest request, DateOnly localToday, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
-        {
-            if (!request.Id.HasValue && request.NextDueDate < localToday)
-            {
-                return Task.FromResult(Result.Failure<Guid>(
-                    DomainError.Validation("RecurringExpense.PastDueDate", "La fecha del próximo vencimiento no puede ser anterior a hoy.")));
-            }
-
-            var res = RecurringExpense.Create(request.Concept, request.CategoryId, request.IsFixedAmount, request.DefaultAmount, request.Period, request.NextDueDate, request.AutoRegister, request.Notes, utcNow);
-            if (res.IsFailure)
-            {
-                return Task.FromResult(Result.Failure<Guid>(res.Error));
-            }
-
-            RecurringRules.Add(res.Value);
-            return Task.FromResult(Result.Success(res.Value.Id));
-        }
-
-        public Task<Result> DeleteRecurringExpenseAsync(Guid recurringExpenseId, CancellationToken cancellationToken = default)
-        {
-            RecurringRules.RemoveAll(r => r.Id == recurringExpenseId);
-            return Task.FromResult(Result.Success());
-        }
-
-        public Task<Result> SetRecurringActiveAsync(Guid recurringExpenseId, bool isActive, DateOnly localToday, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
-        {
-            var rule = RecurringRules.First(r => r.Id == recurringExpenseId);
-            if (isActive)
-            {
-                rule.Reactivate(localToday, utcNow);
-            }
-            else
-            {
-                rule.Deactivate(utcNow);
-            }
-
-            return Task.FromResult(Result.Success());
-        }
-
-        public Task<RecurringProcessSummaryDto> ProcessDueRecurringExpensesAsync(DateOnly localToday, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
-        {
-            var autoCount = 0;
-            var autoTotal = 0m;
-            var reminders = new List<DueRecurringExpenseDto>();
-
-            foreach (var r in RecurringRules.Where(x => x.IsActive))
-            {
-                if (r.IsFixedAmount && r.AutoRegister && r.DefaultAmount is > 0m && r.NextDueDate <= localToday)
-                {
-                    var exp = Expense.Create(r.Concept, r.ExpenseCategoryId, r.DefaultAmount.Value, r.NextDueDate, r.DefaultExpenseFrequency, r.Notes, utcNow, r.Id, r.NextDueDate).Value;
-                    Expenses.Add(exp);
-                    r.AdvanceDueDate(r.NextDueDate, utcNow);
-                    autoCount++;
-                    autoTotal += exp.Amount;
-                }
-                else if (!(r.IsFixedAmount && r.AutoRegister) && RecurrenceScheduleCalculator.IsWithinReminderWindow(r.NextDueDate, localToday))
-                {
-                    reminders.Add(new DueRecurringExpenseDto(r.Id, r.Concept, r.ExpenseCategoryId, "Servicios", r.IsFixedAmount, r.DefaultAmount, r.Period, r.NextDueDate, r.NextDueDate < localToday, r.Notes));
-                }
-            }
-
-            return Task.FromResult(new RecurringProcessSummaryDto(autoCount, autoTotal, reminders));
-        }
-
-        public Task<Result<Guid>> ConfirmRecurringPaymentAsync(ConfirmRecurringPaymentRequest request, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
-        {
-            var rule = RecurringRules.First(r => r.Id == request.RecurringExpenseId);
-            var exp = Expense.Create(rule.Concept, rule.ExpenseCategoryId, request.Amount, request.ExpenseDate, rule.DefaultExpenseFrequency, request.Notes, utcNow, rule.Id, rule.NextDueDate);
-            if (exp.IsFailure)
-            {
-                return Task.FromResult(Result.Failure<Guid>(exp.Error));
-            }
-
-            Expenses.Add(exp.Value);
-            rule.AdvanceDueDate(rule.NextDueDate, utcNow);
-            return Task.FromResult(Result.Success(exp.Value.Id));
-        }
-
-        public Task<Result> SkipRecurringPeriodAsync(Guid recurringExpenseId, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
-        {
-            var rule = RecurringRules.First(r => r.Id == recurringExpenseId);
-            rule.AdvanceDueDate(rule.NextDueDate, utcNow);
             return Task.FromResult(Result.Success());
         }
     }
@@ -238,18 +145,6 @@ public sealed class ExpensesHubViewModelTests
             new GetExpenseCategoriesHandler(repo),
             new SaveExpenseHandler(repo, tp),
             new DeleteExpenseHandler(repo),
-            new ProcessDueRecurringExpensesHandler(repo, tp),
-            new ConfirmRecurringPaymentHandler(repo, tp),
-            new SkipRecurringPeriodHandler(repo, tp),
-            tp,
-            toast);
-
-        var recurring = new RecurringExpensesViewModel(
-            new GetRecurringExpensesHandler(repo),
-            new GetExpenseCategoriesHandler(repo),
-            new SaveRecurringExpenseHandler(repo, tp),
-            new ToggleRecurringExpenseHandler(repo, tp),
-            new DeleteRecurringExpenseHandler(repo),
             tp,
             toast);
 
@@ -259,49 +154,55 @@ public sealed class ExpensesHubViewModelTests
             new DeleteExpenseCategoryHandler(repo),
             toast);
 
-        var hub = new ExpensesHubViewModel(history, recurring, categories);
+        var hub = new ExpensesHubViewModel(history, categories);
         return (hub, history, repo, toast);
     }
 
     [Fact]
-    public async Task LoadAll_ShouldAutoRegisterDueFixedExpenseAndShowVariableReminders()
+    public async Task CreateEditAndDeleteExpense_ShouldUpdateHistoryAndTotals()
     {
         var (hub, history, repo, toast) = CreateHarness();
         repo.Categories.Add(ExpenseCategory.Create("Servicios", FixedUtcNow, true).Value);
 
-        // Due fixed auto expense (Dec 5 <= Dec 8)
-        repo.RecurringRules.Add(RecurringExpense.Create("Internet", null, true, 350m, RecurrencePeriod.Monthly, new DateOnly(2026, 12, 5), true, null, FixedUtcNow).Value);
-        // Upcoming variable expense (Dec 10 within 3 days of Dec 8)
-        var luz = RecurringExpense.Create("Luz CFE", null, false, null, RecurrencePeriod.Bimonthly, new DateOnly(2026, 12, 10), false, null, FixedUtcNow).Value;
-        repo.RecurringRules.Add(luz);
-
         await history.LoadAllAsync();
+        Assert.True(hub.IsHistoryTab);
+        Assert.Empty(history.Expenses);
 
-        Assert.Single(history.Expenses);
-        Assert.Equal("$350.00", history.TotalAmountText);
-        Assert.True(history.HasDueReminders);
-        var reminder = Assert.Single(history.DueReminders);
-        Assert.Equal("Luz CFE", reminder.Concept);
-        Assert.Contains("registró automáticamente", toast.Message, StringComparison.OrdinalIgnoreCase);
-
-        // Confirm variable reminder payment
-        await reminder.ConfirmPaymentCommand.ExecuteAsync(null);
-        Assert.True(history.IsEditorOpen);
-        history.EditorAmountText = "620.50";
+        // Create expense
+        history.OpenNewExpenseCommand.Execute(null);
+        history.EditorConcept = "Internet";
+        history.EditorAmountText = "350.00";
         await history.SaveExpenseCommand.ExecuteAsync(null);
 
         Assert.False(history.IsEditorOpen);
-        Assert.False(history.HasDueReminders);
-        Assert.Equal(2, history.ExpensesCount);
-        Assert.Equal("$970.50", history.TotalAmountText);
-        Assert.True(hub.IsHistoryTab);
+        Assert.Single(history.Expenses);
+        Assert.Equal("$350.00", history.TotalAmountText);
+        Assert.Equal("Gasto registrado.", toast.Message);
+
+        // Edit expense
+        var row = Assert.Single(history.Expenses);
+        row.EditCommand.Execute(null);
+        history.EditorAmountText = "400.00";
+        await history.SaveExpenseCommand.ExecuteAsync(null);
+        Assert.Equal("$400.00", history.TotalAmountText);
+        Assert.Equal("Gasto actualizado.", toast.Message);
+
+        // Delete with confirmation
+        row = Assert.Single(history.Expenses);
+        row.RequestDeleteCommand.Execute(null);
+        Assert.True(history.IsDeleteConfirmOpen);
+        await history.ConfirmDeleteCommand.ExecuteAsync(null);
+
+        Assert.Empty(repo.Expenses);
+        Assert.Empty(history.Expenses);
+        Assert.Equal("$0.00", history.TotalAmountText);
     }
 
     [Fact]
     public async Task RepeatExpense_ShouldPrefillTodayDateAndCloneRecordOnSave()
     {
         var (_, history, repo, _) = CreateHarness();
-        repo.Expenses.Add(Expense.Create("Bolsas", null, 95m, new DateOnly(2026, 12, 1), ExpenseFrequency.OneTime, "Nota", FixedUtcNow).Value);
+        repo.Expenses.Add(Expense.Create("Bolsas", null, 95m, new DateOnly(2026, 12, 1), "Nota", FixedUtcNow).Value);
 
         await history.LoadAllAsync();
         var row = Assert.Single(history.Expenses);
@@ -337,17 +238,10 @@ public sealed class ExpensesHubViewModelTests
     }
 
     [Fact]
-    public async Task SameDayDuplicateExpensesAndSkipReminder_ShouldWorkAsExpected()
+    public async Task SameDayDuplicateExpenses_ShouldBothPersist()
     {
-        var (hub, history, repo, _) = CreateHarness();
-        var luz = RecurringExpense.Create("Luz CFE", null, false, null, RecurrencePeriod.Bimonthly, new DateOnly(2026, 12, 10), false, null, FixedUtcNow).Value;
-        repo.RecurringRules.Add(luz);
-
+        var (_, history, repo, _) = CreateHarness();
         await history.LoadAllAsync();
-        var reminder = Assert.Single(history.DueReminders);
-        await reminder.SkipPeriodCommand.ExecuteAsync(null);
-        Assert.False(history.HasDueReminders);
-        Assert.Equal(new DateOnly(2027, 2, 10), luz.NextDueDate);
 
         // Two identical expenses on the same day should both persist
         for (var i = 0; i < 2; i++)
@@ -360,20 +254,6 @@ public sealed class ExpensesHubViewModelTests
 
         Assert.Equal(2, repo.Expenses.Count);
         Assert.Equal("$90.00", history.TotalAmountText);
-
-        // Switch to recurring tab and test pausing/reactivating
-        hub.SelectTabCommand.Execute("recurring");
-        Assert.True(hub.IsRecurringTab);
-        var recurringVm = (RecurringExpensesViewModel)hub.ActiveTabViewModel;
-        await recurringVm.LoadAsync();
-        var ruleRow = Assert.Single(recurringVm.Rules);
-        await ruleRow.ToggleActiveCommand.ExecuteAsync(null);
-        Assert.False(luz.IsActive);
-
-        ruleRow = Assert.Single(recurringVm.Rules);
-        Assert.False(ruleRow.IsActive);
-        await ruleRow.ToggleActiveCommand.ExecuteAsync(null);
-        Assert.True(luz.IsActive);
     }
 
     [Fact]
@@ -387,7 +267,7 @@ public sealed class ExpensesHubViewModelTests
         for (var i = 1; i <= 30; i++)
         {
             var day = Math.Min(28, i);
-            repo.Expenses.Add(Expense.Create($"Gasto {i:00}", null, 10m, new DateOnly(2026, 12, day), ExpenseFrequency.OneTime, null, FixedUtcNow).Value);
+            repo.Expenses.Add(Expense.Create($"Gasto {i:00}", null, 10m, new DateOnly(2026, 12, day), null, FixedUtcNow).Value);
         }
 
         await history.LoadAllAsync();
@@ -408,6 +288,7 @@ public sealed class ExpensesHubViewModelTests
 
         // Categories tab accent-insensitive filter
         hub.SelectTabCommand.Execute("categories");
+        Assert.True(hub.IsCategoriesTab);
         var categoriesVm = (ExpenseCategoriesViewModel)hub.ActiveTabViewModel;
         await categoriesVm.LoadAsync();
         Assert.Equal(2, categoriesVm.Categories.Count);

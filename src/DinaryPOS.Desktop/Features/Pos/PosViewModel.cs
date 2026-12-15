@@ -374,6 +374,14 @@ public sealed partial class PosViewModel : PageViewModelBase
 
     public bool HasCustomerOptions => CustomerOptions.Count > 0;
 
+    public bool HasCustomerSearchText => !string.IsNullOrWhiteSpace(CustomerSearchText);
+
+    public bool ShowNoCustomerMatches => HasCustomerSearchText && !HasCustomerOptions;
+
+    public bool HasAssignedCustomer => ActiveTicket?.HasCustomer == true;
+
+    public string AssignedCustomerDisplay => ActiveTicket?.CustomerDisplay ?? "Público en general";
+
     public bool HasFeedback => !string.IsNullOrWhiteSpace(FeedbackMessage);
 
     public bool HasBulkError => !string.IsNullOrWhiteSpace(BulkError);
@@ -453,10 +461,21 @@ public sealed partial class PosViewModel : PageViewModelBase
 
     partial void OnCustomerSearchTextChanged(string value)
     {
-        if (IsAssignModalOpen)
+        OnPropertyChanged(nameof(HasCustomerSearchText));
+        OnPropertyChanged(nameof(ShowNoCustomerMatches));
+
+        if (!IsAssignModalOpen)
         {
-            _ = DebouncedLoadCustomerOptionsAsync();
+            return;
         }
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            ClearCustomerOptions();
+            return;
+        }
+
+        _ = DebouncedLoadCustomerOptionsAsync();
     }
 
     partial void OnIsLoadingCatalogChanged(bool value) => OnPropertyChanged(nameof(IsGroupProductsEmpty));
@@ -484,6 +503,7 @@ public sealed partial class PosViewModel : PageViewModelBase
     private void ClearActiveTicket()
     {
         ActiveTicket?.Clear();
+        NotifyAssignedCustomerChanged();
         RequestSearchFocusIfManual();
     }
 
@@ -818,8 +838,9 @@ public sealed partial class PosViewModel : PageViewModelBase
         NewCustomerPhone = string.Empty;
         NewCustomerEmail = string.Empty;
         CustomerError = null;
+        ClearCustomerOptions();
+        NotifyAssignedCustomerChanged();
         IsAssignModalOpen = true;
-        _ = LoadCustomerOptionsAsync();
     }
 
     [RelayCommand]
@@ -838,6 +859,7 @@ public sealed partial class PosViewModel : PageViewModelBase
             ActiveTicket.AssignedCustomer = null;
         }
 
+        NotifyAssignedCustomerChanged();
         IsAssignModalOpen = false;
         RequestSearchFocusIfManual();
     }
@@ -862,6 +884,7 @@ public sealed partial class PosViewModel : PageViewModelBase
             ActiveTicket.AssignedCustomer = result.Value;
         }
 
+        NotifyAssignedCustomerChanged();
         IsAssignModalOpen = false;
         RequestSearchFocusIfManual();
     }
@@ -885,21 +908,23 @@ public sealed partial class PosViewModel : PageViewModelBase
         }
     }
 
-    private async Task LoadCustomerOptionsAsync()
+    private void ClearCustomerOptions()
     {
-        var version = ++_customerSearchVersion;
-        var token = ReplaceCts(ref _customerSearchCts);
-        try
-        {
-            await LoadCustomerOptionsCoreAsync(version, token);
-        }
-        catch (OperationCanceledException)
-        {
-        }
+        _customerSearchVersion++;
+        CancelAndDisposeCts(ref _customerSearchCts);
+        CustomerOptions.Clear();
+        OnPropertyChanged(nameof(HasCustomerOptions));
+        OnPropertyChanged(nameof(ShowNoCustomerMatches));
     }
 
     private async Task LoadCustomerOptionsCoreAsync(int version, CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(CustomerSearchText))
+        {
+            ClearCustomerOptions();
+            return;
+        }
+
         var items = await _customersHandler.SearchAsync(CustomerSearchText, cancellationToken: cancellationToken);
         if (version != _customerSearchVersion || cancellationToken.IsCancellationRequested)
         {
@@ -918,6 +943,7 @@ public sealed partial class PosViewModel : PageViewModelBase
         }
 
         OnPropertyChanged(nameof(HasCustomerOptions));
+        OnPropertyChanged(nameof(ShowNoCustomerMatches));
     }
 
     private void AssignCustomer(CustomerLookupDto customer)
@@ -927,8 +953,15 @@ public sealed partial class PosViewModel : PageViewModelBase
             ActiveTicket.AssignedCustomer = customer;
         }
 
+        NotifyAssignedCustomerChanged();
         IsAssignModalOpen = false;
         RequestSearchFocusIfManual();
+    }
+
+    private void NotifyAssignedCustomerChanged()
+    {
+        OnPropertyChanged(nameof(HasAssignedCustomer));
+        OnPropertyChanged(nameof(AssignedCustomerDisplay));
     }
 
     // --- Payment Modal ---
@@ -1507,6 +1540,7 @@ public sealed partial class PosViewModel : PageViewModelBase
             else
             {
                 ActiveTicket.Clear();
+                NotifyAssignedCustomerChanged();
             }
 
             var changeNote = completed.ChangeAmount > 0m
@@ -1785,6 +1819,7 @@ public sealed partial class PosViewModel : PageViewModelBase
         _session.ActiveTicket = tab;
         ActiveTicket = tab;
         OnPropertyChanged(nameof(PaymentTotalText));
+        NotifyAssignedCustomerChanged();
     }
 
     private void CloseTicket(PosTicketTab tab)

@@ -10,7 +10,6 @@ using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Application.Features.Reports.ReturnSaleItem;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Users;
-using DinaryPOS.Domain.Expenses;
 using DinaryPOS.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -93,7 +92,7 @@ public sealed class MonthlyProfitIntegrationTests : IAsyncLifetime
         // Month 1 (2026-10): Expenses only ($500) -> $0 revenue, -$500 net profit
         _clock.SetLocal(Local(2026, 10, 15, 10, 0));
         Assert.True((await saveExpense.HandleAsync(new SaveExpenseRequest(
-            null, "Limpieza inicial", null, 500m, new DateOnly(2026, 10, 15), ExpenseFrequency.OneTime, "Nota oct"))).IsSuccess);
+            null, "Limpieza inicial", null, 500m, new DateOnly(2026, 10, 15), "Nota oct"))).IsSuccess);
 
         // Month 2 (2026-11): 2026-11-30 23:30 local (-06:00) == 2026-12-01 05:30 UTC (must count in 2026-11!)
         // 3*pTax (sub $60, tax $9.60, total $69.60, cost $30, gross profit $30) + partial return of 1 unit later in Dec -> net 2*pTax ($46.40 total, $40 sub, $6.40 tax, $20 cost, $20 profit)
@@ -121,9 +120,9 @@ public sealed class MonthlyProfitIntegrationTests : IAsyncLifetime
 
         // Dec Expenses: $150 (with category) + $50 (no category) = $200
         Assert.True((await saveExpense.HandleAsync(new SaveExpenseRequest(
-            null, "Renta dec", rentaCatId, 150m, new DateOnly(2026, 12, 1), ExpenseFrequency.FixedMonthly, "Pago 1"))).IsSuccess);
+            null, "Renta dec", rentaCatId, 150m, new DateOnly(2026, 12, 1), "Pago 1"))).IsSuccess);
         Assert.True((await saveExpense.HandleAsync(new SaveExpenseRequest(
-            null, "Escalera", null, 50m, new DateOnly(2026, 12, 6), ExpenseFrequency.OneTime, null))).IsSuccess);
+            null, "Escalera", null, 50m, new DateOnly(2026, 12, 6), null))).IsSuccess);
 
         var result = await getMonthlyProfit.HandleAsync();
 

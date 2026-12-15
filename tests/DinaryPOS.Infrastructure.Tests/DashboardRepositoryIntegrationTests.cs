@@ -8,7 +8,6 @@ using DinaryPOS.Application.Features.Reports.CancelSale;
 using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Application.Features.Reports.ReturnSaleItem;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
-using DinaryPOS.Domain.Expenses;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
@@ -138,7 +137,6 @@ public sealed class DashboardRepositoryIntegrationTests : IAsyncLifetime
             CategoryId: null,
             Amount: 120m,
             ExpenseDate: new DateOnly(2026, 12, 8),
-            Frequency: ExpenseFrequency.OneTime,
             Notes: null))).IsSuccess);
 
         // Final stocks: A = 10 - 5 - 2 - 1 + 1 = 3 (low stock vs min 3); Negativo = -2 (ignored in value)

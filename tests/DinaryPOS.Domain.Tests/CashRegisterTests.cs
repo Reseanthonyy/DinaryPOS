@@ -85,7 +85,6 @@ public sealed class CashRegisterTests
             expenseCategoryId: Guid.CreateVersion7(),
             amount: withdrawal.Amount,
             expenseDate: new DateOnly(2026, 12, 14),
-            frequency: ExpenseFrequency.OneTime,
             notes: withdrawal.Notes,
             utcNow: Now,
             cashRegisterMovementId: withdrawal.Id,
@@ -99,7 +98,6 @@ public sealed class CashRegisterTests
             expenseCategoryId: expense.ExpenseCategoryId,
             amount: 300m,
             expenseDate: expense.ExpenseDate,
-            frequency: ExpenseFrequency.OneTime,
             notes: expense.Notes,
             utcNow: Now.AddMinutes(5));
         Assert.True(amountChange.IsFailure);
@@ -111,7 +109,6 @@ public sealed class CashRegisterTests
             expenseCategoryId: null,
             amount: 250m,
             expenseDate: expense.ExpenseDate,
-            frequency: ExpenseFrequency.OneTime,
             notes: "Actualizado",
             utcNow: Now.AddMinutes(6));
         Assert.True(metadataEdit.IsSuccess);

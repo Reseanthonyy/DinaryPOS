@@ -101,9 +101,6 @@ public static class AppIcons
     public const string Repeat =
         "M17 2 21 6l-4 4V7H7v5H5V5h12V2zM7 22l-4-4 4-4v3h10v-5h2v7H7v3z";
 
-    public const string CalendarClock =
-        "M7 2h1.75v2h6.5V2H17v2h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2V2zm12 6H5v11h14V8zm-7.75 2H13v4l3 1.75-.9 1.5-3.85-2.25V10z";
-
     public const string Upload =
         "M12 3 6.5 8.5l1.24 1.24 3.385-3.385V16h1.75V6.355l3.385 3.385L17.5 8.5 12 3zM4 18.25V20h16v-1.75H4z";
 
@@ -143,4 +140,7 @@ public static class AppIcons
 
     public const string Check =
         "M9.55 17.54 4.41 12.4l1.24-1.24 3.9 3.9 8.8-8.8 1.24 1.24-10.04 10.04z";
+
+    public const string Customer =
+        "M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0-7.25a2.75 2.75 0 1 1 0 5.5 2.75 2.75 0 0 1 0-5.5zM4 20.25C4 16.58 7.58 14 12 14s8 2.58 8 6.25V21.5H4v-1.25zm1.78-.5h12.44c-.42-2.26-2.97-4-6.22-4s-5.8 1.74-6.22 4z";
 }

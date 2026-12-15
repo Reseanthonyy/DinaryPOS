@@ -3,9 +3,7 @@ using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Abstractions.Security;
 using DinaryPOS.Application.Abstractions.Storage;
 using DinaryPOS.Application.Features.Expenses.GetExpenses;
-using DinaryPOS.Application.Features.Expenses.ProcessDueRecurringExpenses;
 using DinaryPOS.Application.Features.Expenses.SaveExpense;
-using DinaryPOS.Application.Features.Expenses.SaveRecurringExpense;
 using DinaryPOS.Application.Features.Inventory.SaveProduct;
 using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
@@ -13,7 +11,6 @@ using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Users;
-using DinaryPOS.Domain.Expenses;
 using DinaryPOS.Domain.Users;
 using DinaryPOS.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
@@ -201,8 +198,6 @@ public sealed class UsersAndAuditIntegrationTests : IAsyncLifetime
         var savePurchase = _services.GetRequiredService<SavePurchaseHandler>();
         var getPurchases = _services.GetRequiredService<GetPurchasesHandler>();
         var saveExpense = _services.GetRequiredService<SaveExpenseHandler>();
-        var saveRecurring = _services.GetRequiredService<SaveRecurringExpenseHandler>();
-        var processRecurring = _services.GetRequiredService<ProcessDueRecurringExpensesHandler>();
         var getExpenses = _services.GetRequiredService<GetExpensesHandler>();
 
         // Setup Admin ("Rosa") and Cashier ("Ana")
@@ -251,23 +246,7 @@ public sealed class UsersAndAuditIntegrationTests : IAsyncLifetime
             CategoryId: null,
             Amount: 30m,
             ExpenseDate: new DateOnly(2026, 12, 10),
-            Frequency: ExpenseFrequency.OneTime,
             Notes: null));
-
-        // Auto-registered fixed recurring expense should use "Automático"
-        var dueDate = new DateOnly(2026, 12, 10);
-        await saveRecurring.HandleAsync(new SaveRecurringExpenseRequest(
-            Id: null,
-            Concept: "Internet tienda",
-            CategoryId: null,
-            IsFixedAmount: true,
-            DefaultAmount: 450m,
-            Period: RecurrencePeriod.Monthly,
-            NextDueDate: dueDate,
-            AutoRegister: true,
-            Notes: null),
-            localToday: dueDate);
-        await processRecurring.HandleAsync(localToday: dueDate);
 
         // Switch user to Ana and register a second sale
         logout.Handle();
@@ -302,8 +281,8 @@ public sealed class UsersAndAuditIntegrationTests : IAsyncLifetime
         Assert.Equal("Rosa", purchase.UserName);
 
         var expenses = await getExpenses.HandleAsync(new ExpensesFilter());
-        Assert.Equal(2, expenses.Rows.Count);
-        Assert.Contains(expenses.Rows, e => e.Concept == "Hielo" && e.UserName == "Rosa");
-        Assert.Contains(expenses.Rows, e => e.Concept == "Internet tienda" && e.UserName == "Automático");
+        var expense = Assert.Single(expenses.Rows);
+        Assert.Equal("Hielo", expense.Concept);
+        Assert.Equal("Rosa", expense.UserName);
     }
 }

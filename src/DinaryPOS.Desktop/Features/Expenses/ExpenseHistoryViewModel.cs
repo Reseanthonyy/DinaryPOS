@@ -2,82 +2,19 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DinaryPOS.Application.Features.Expenses.ConfirmRecurringPayment;
 using DinaryPOS.Application.Features.Expenses.DeleteExpense;
 using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
 using DinaryPOS.Application.Features.Expenses.GetExpenses;
-using DinaryPOS.Application.Features.Expenses.ProcessDueRecurringExpenses;
 using DinaryPOS.Application.Features.Expenses.SaveExpense;
-using DinaryPOS.Application.Features.Expenses.SkipRecurringPeriod;
 using DinaryPOS.Desktop.Common;
 using DinaryPOS.Desktop.Controls;
 using DinaryPOS.Desktop.Services;
-using DinaryPOS.Domain.Expenses;
 
 namespace DinaryPOS.Desktop.Features.Expenses;
 
 public sealed record ExpenseCategoryOption(Guid? Id, string Name)
 {
     public override string ToString() => Name;
-}
-
-public sealed record ExpenseFrequencyOption(ExpenseFrequency Value, string Label)
-{
-    public override string ToString() => Label;
-}
-
-public sealed partial class DueReminderRowViewModel : ObservableObject
-{
-    private readonly Func<DueReminderRowViewModel, Task> _onConfirmPayment;
-    private readonly Func<DueReminderRowViewModel, Task> _onSkipPeriod;
-
-    public DueReminderRowViewModel(
-        DueRecurringExpenseDto dto,
-        DateOnly today,
-        Func<DueReminderRowViewModel, Task> onConfirmPayment,
-        Func<DueReminderRowViewModel, Task> onSkipPeriod)
-    {
-        Dto = dto;
-        _onConfirmPayment = onConfirmPayment;
-        _onSkipPeriod = onSkipPeriod;
-
-        var daysDiff = dto.DueDate.DayNumber - today.DayNumber;
-        BadgeText = daysDiff switch
-        {
-            < 0 => "Vencido",
-            0 => "Vence hoy",
-            1 => "Vence mañana",
-            _ => $"En {daysDiff} días",
-        };
-    }
-
-    public DueRecurringExpenseDto Dto { get; }
-
-    public Guid Id => Dto.Id;
-
-    public string Concept => Dto.Concept;
-
-    public string CategoryName => Dto.CategoryName;
-
-    public bool IsOverdue => Dto.IsOverdue;
-
-    public string BadgeText { get; }
-
-    public string DueDateDisplay => Dto.DueDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
-
-    public string PeriodLabel => RecurringExpensesViewModel.FormatPeriod(Dto.Period);
-
-    public string AmountHint => Dto.DefaultAmount.HasValue
-        ? $"Base: ${Dto.DefaultAmount.Value:N2}"
-        : "Monto variable";
-
-    public string MetaDisplay => $"{CategoryName} · {PeriodLabel} · {DueDateDisplay} · {AmountHint}";
-
-    [RelayCommand]
-    private Task ConfirmPaymentAsync() => _onConfirmPayment(this);
-
-    [RelayCommand]
-    private Task SkipPeriodAsync() => _onSkipPeriod(this);
 }
 
 public sealed partial class ExpenseRowViewModel : ObservableObject
@@ -118,19 +55,6 @@ public sealed partial class ExpenseRowViewModel : ObservableObject
 
     public string AmountText => $"${Dto.Amount:N2}";
 
-    public string FrequencyLabel => Dto.Frequency switch
-    {
-        ExpenseFrequency.FixedMonthly => "Mensual fijo",
-        ExpenseFrequency.VariableMonthly => "Mensual variable",
-        _ => "Único",
-    };
-
-    public bool IsFixed => Dto.Frequency == ExpenseFrequency.FixedMonthly;
-
-    public bool IsVariable => Dto.Frequency == ExpenseFrequency.VariableMonthly;
-
-    public bool IsOneTime => Dto.Frequency == ExpenseFrequency.OneTime;
-
     public bool IsFromCashRegister => Dto.IsFromCashRegister;
 
     public bool CanDelete => !Dto.IsFromCashRegister;
@@ -158,9 +82,6 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
     private readonly GetExpenseCategoriesHandler _getCategories;
     private readonly SaveExpenseHandler _saveExpense;
     private readonly DeleteExpenseHandler _deleteExpense;
-    private readonly ProcessDueRecurringExpensesHandler _processRecurring;
-    private readonly ConfirmRecurringPaymentHandler _confirmRecurring;
-    private readonly SkipRecurringPeriodHandler _skipRecurring;
     private readonly TimeProvider _timeProvider;
     private readonly IToastService _toast;
 
@@ -169,7 +90,6 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
     private CancellationTokenSource? _loadCts;
     private bool _suppressFilterReload;
     private Guid? _editingExpenseId;
-    private Guid? _confirmingRecurringId;
 
     [ObservableProperty]
     private string _searchText = string.Empty;
@@ -203,7 +123,7 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
     [ObservableProperty]
     private string _totalAmountText = "$0.00";
 
-    // Create / Edit / Repeat / Confirm payment modal
+    // Create / Edit / Repeat modal
     [ObservableProperty]
     private bool _isEditorOpen;
 
@@ -221,9 +141,6 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
 
     [ObservableProperty]
     private DateTime? _editorDate = DateTime.Today;
-
-    [ObservableProperty]
-    private ExpenseFrequencyOption _selectedEditorFrequency;
 
     [ObservableProperty]
     private string _editorNotes = string.Empty;
@@ -253,9 +170,6 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
         GetExpenseCategoriesHandler getCategories,
         SaveExpenseHandler saveExpense,
         DeleteExpenseHandler deleteExpense,
-        ProcessDueRecurringExpensesHandler processRecurring,
-        ConfirmRecurringPaymentHandler confirmRecurring,
-        SkipRecurringPeriodHandler skipRecurring,
         TimeProvider timeProvider,
         IToastService toast)
     {
@@ -263,19 +177,9 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
         _getCategories = getCategories;
         _saveExpense = saveExpense;
         _deleteExpense = deleteExpense;
-        _processRecurring = processRecurring;
-        _confirmRecurring = confirmRecurring;
-        _skipRecurring = skipRecurring;
         _timeProvider = timeProvider;
         _toast = toast;
 
-        FrequencyOptions =
-        [
-            new(ExpenseFrequency.OneTime, "Único"),
-            new(ExpenseFrequency.FixedMonthly, "Mensual fijo"),
-            new(ExpenseFrequency.VariableMonthly, "Mensual variable"),
-        ];
-        _selectedEditorFrequency = FrequencyOptions[0];
         Pagination = new PaginationStateViewModel(() => _ = LoadExpensesAsync(), defaultPageSize: 25);
     }
 
@@ -289,17 +193,11 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
 
     public override string IconData => AppIcons.Expenses;
 
-    public ObservableCollection<DueReminderRowViewModel> DueReminders { get; } = [];
-
     public ObservableCollection<ExpenseRowViewModel> Expenses { get; } = [];
 
     public ObservableCollection<ExpenseCategoryOption> FilterCategoryOptions { get; } = [AllCategoriesOption];
 
     public ObservableCollection<ExpenseCategoryOption> EditorCategoryOptions { get; } = [NoCategoryOption];
-
-    public IReadOnlyList<ExpenseFrequencyOption> FrequencyOptions { get; }
-
-    public bool HasDueReminders => DueReminders.Count > 0;
 
     public bool HasExpenses => Expenses.Count > 0;
 
@@ -373,7 +271,6 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
     private void OpenNewExpense()
     {
         _editingExpenseId = null;
-        _confirmingRecurringId = null;
         IsEditingCashRegisterExpense = false;
         EditorCashRegisterOriginHint = string.Empty;
         EditorTitle = "Nuevo gasto";
@@ -381,7 +278,6 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
         SelectedEditorCategory = NoCategoryOption;
         EditorAmountText = string.Empty;
         EditorDate = _timeProvider.GetLocalNow().Date;
-        SelectedEditorFrequency = FrequencyOptions[0];
         EditorNotes = string.Empty;
         EditorError = null;
         IsEditorOpen = true;
@@ -421,33 +317,12 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
 
         try
         {
-            if (_confirmingRecurringId.HasValue)
-            {
-                var confirmResult = await _confirmRecurring.HandleAsync(new ConfirmRecurringPaymentRequest(
-                    RecurringExpenseId: _confirmingRecurringId.Value,
-                    Amount: parsedAmount,
-                    ExpenseDate: expenseDate,
-                    Notes: EditorNotes));
-
-                if (confirmResult.IsFailure)
-                {
-                    EditorError = confirmResult.Error.Message;
-                    return;
-                }
-
-                IsEditorOpen = false;
-                _toast.ShowSuccess("Pago programado registrado correctamente.");
-                await LoadAllAsync();
-                return;
-            }
-
             var saveResult = await _saveExpense.HandleAsync(new SaveExpenseRequest(
                 Id: _editingExpenseId,
                 Concept: EditorConcept,
                 CategoryId: SelectedEditorCategory?.Id,
                 Amount: parsedAmount,
                 ExpenseDate: expenseDate,
-                Frequency: SelectedEditorFrequency.Value,
                 Notes: EditorNotes));
 
             if (saveResult.IsFailure)
@@ -494,7 +369,6 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
     public async Task LoadAllAsync()
     {
         await RefreshCategoriesAsync();
-        await RefreshRecurringAndRemindersAsync();
         await LoadExpensesAsync();
     }
 
@@ -531,32 +405,6 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
         {
             _suppressFilterReload = false;
         }
-    }
-
-    private async Task RefreshRecurringAndRemindersAsync()
-    {
-        var today = DateOnly.FromDateTime(_timeProvider.GetLocalNow().DateTime);
-        var summary = await _processRecurring.HandleAsync(today);
-
-        if (summary.AutoRegisteredCount > 0)
-        {
-            var label = summary.AutoRegisteredCount == 1
-                ? "Se registró automáticamente 1 gasto fijo."
-                : $"Se registraron automáticamente {summary.AutoRegisteredCount} gastos fijos.";
-            _toast.ShowSuccess(label);
-        }
-
-        DueReminders.Clear();
-        foreach (var reminder in summary.PendingReminders)
-        {
-            DueReminders.Add(new DueReminderRowViewModel(
-                reminder,
-                today,
-                OpenConfirmReminderModal,
-                SkipReminderPeriodAsync));
-        }
-
-        OnPropertyChanged(nameof(HasDueReminders));
     }
 
     private async Task DebouncedLoadExpensesAsync()
@@ -656,7 +504,6 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
     private void OpenEditModal(ExpenseRowViewModel row)
     {
         _editingExpenseId = row.Id;
-        _confirmingRecurringId = null;
         IsEditingCashRegisterExpense = row.IsFromCashRegister;
         EditorCashRegisterOriginHint = row.IsFromCashRegister
             ? $"Origen: {row.OriginBadgeText}. Puedes editar categoría, concepto o nota; el monto permanece bloqueado para conservar cuadrado el corte."
@@ -668,7 +515,6 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
             : NoCategoryOption;
         EditorAmountText = row.Dto.Amount.ToString("0.00", CultureInfo.InvariantCulture);
         EditorDate = row.Dto.ExpenseDate.ToDateTime(TimeOnly.MinValue);
-        SelectedEditorFrequency = FrequencyOptions.FirstOrDefault(f => f.Value == row.Dto.Frequency) ?? FrequencyOptions[0];
         EditorNotes = row.Notes ?? string.Empty;
         EditorError = null;
         IsEditorOpen = true;
@@ -677,7 +523,6 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
     private void OpenRepeatModal(ExpenseRowViewModel row)
     {
         _editingExpenseId = null;
-        _confirmingRecurringId = null;
         IsEditingCashRegisterExpense = false;
         EditorCashRegisterOriginHint = string.Empty;
         EditorTitle = "Repetir gasto";
@@ -687,45 +532,8 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
             : NoCategoryOption;
         EditorAmountText = row.Dto.Amount.ToString("0.00", CultureInfo.InvariantCulture);
         EditorDate = _timeProvider.GetLocalNow().Date;
-        SelectedEditorFrequency = FrequencyOptions.FirstOrDefault(f => f.Value == row.Dto.Frequency) ?? FrequencyOptions[0];
         EditorNotes = row.Notes ?? string.Empty;
         EditorError = null;
         IsEditorOpen = true;
-    }
-
-    private Task OpenConfirmReminderModal(DueReminderRowViewModel reminder)
-    {
-        _editingExpenseId = null;
-        _confirmingRecurringId = reminder.Id;
-        IsEditingCashRegisterExpense = false;
-        EditorCashRegisterOriginHint = string.Empty;
-        EditorTitle = $"Confirmar pago: {reminder.Concept}";
-        EditorConcept = reminder.Concept;
-        SelectedEditorCategory = reminder.Dto.CategoryId.HasValue
-            ? EditorCategoryOptions.FirstOrDefault(o => o.Id == reminder.Dto.CategoryId) ?? NoCategoryOption
-            : NoCategoryOption;
-        EditorAmountText = reminder.Dto.DefaultAmount.HasValue
-            ? reminder.Dto.DefaultAmount.Value.ToString("0.00", CultureInfo.InvariantCulture)
-            : string.Empty;
-        EditorDate = _timeProvider.GetLocalNow().Date;
-        SelectedEditorFrequency = FrequencyOptions.First(f => f.Value ==
-            (reminder.Dto.IsFixedAmount ? ExpenseFrequency.FixedMonthly : ExpenseFrequency.VariableMonthly));
-        EditorNotes = reminder.Dto.Notes ?? string.Empty;
-        EditorError = null;
-        IsEditorOpen = true;
-        return Task.CompletedTask;
-    }
-
-    private async Task SkipReminderPeriodAsync(DueReminderRowViewModel reminder)
-    {
-        var result = await _skipRecurring.HandleAsync(reminder.Id);
-        if (result.IsFailure)
-        {
-            _toast.ShowError(result.Error.Message);
-            return;
-        }
-
-        _toast.ShowSuccess($"Periodo omitido para \"{reminder.Concept}\".");
-        await RefreshRecurringAndRemindersAsync();
     }
 }

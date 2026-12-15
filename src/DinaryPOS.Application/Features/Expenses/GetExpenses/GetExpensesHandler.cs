@@ -1,6 +1,5 @@
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Common.Pagination;
-using DinaryPOS.Domain.Expenses;
 
 namespace DinaryPOS.Application.Features.Expenses.GetExpenses;
 
@@ -17,9 +16,7 @@ public sealed record ExpenseDto(
     string CategoryName,
     decimal Amount,
     DateOnly ExpenseDate,
-    ExpenseFrequency Frequency,
     string? Notes,
-    Guid? RecurringExpenseId,
     string? UserName = null,
     Guid? CashRegisterMovementId = null,
     string? CashRegisterFolioSnapshot = null)

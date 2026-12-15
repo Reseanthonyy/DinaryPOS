@@ -3,6 +3,7 @@ using Avalonia.Controls.Templates;
 using DinaryPOS.Desktop.Controls;
 using DinaryPOS.Desktop.Features.CashRegister;
 using DinaryPOS.Desktop.Features.Categories;
+using DinaryPOS.Desktop.Features.Customers;
 using DinaryPOS.Desktop.Features.Dashboard;
 using DinaryPOS.Desktop.Features.Expenses;
 using DinaryPOS.Desktop.Features.Inventory;
@@ -31,6 +32,7 @@ public sealed class ViewLocator : IDataTemplate
         [typeof(CatalogImportViewModel)] = () => new CatalogImportView(),
         [typeof(CategoriesViewModel)] = () => new CategoriesView(),
         [typeof(SuppliersViewModel)] = () => new SuppliersView(),
+        [typeof(CustomersViewModel)] = () => new CustomersView(),
         [typeof(UsersViewModel)] = () => new UsersView(),
         [typeof(SalesGroupsViewModel)] = () => new SalesGroupsView(),
         [typeof(CashRegisterViewModel)] = () => new CashRegisterView(),
@@ -51,7 +53,6 @@ public sealed class ViewLocator : IDataTemplate
         [typeof(CompletedInventoryCountsViewModel)] = () => new CompletedInventoryCountsView(),
         [typeof(ExpensesHubViewModel)] = () => new ExpensesHubView(),
         [typeof(ExpenseHistoryViewModel)] = () => new ExpenseHistoryView(),
-        [typeof(RecurringExpensesViewModel)] = () => new RecurringExpensesView(),
         [typeof(ExpenseCategoriesViewModel)] = () => new ExpenseCategoriesView(),
         [typeof(SettingsViewModel)] = () => new SettingsView(),
         [typeof(AppearanceSettingsViewModel)] = () => new AppearanceSettingsView(),

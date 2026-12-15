@@ -150,7 +150,6 @@ public sealed class UsersTests
             expenseCategoryId: null,
             amount: 50m,
             expenseDate: new DateOnly(2026, 12, 10),
-            frequency: ExpenseFrequency.OneTime,
             notes: null,
             utcNow: Now,
             userId: userId,
