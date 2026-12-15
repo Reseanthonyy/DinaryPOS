@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddSingleton<IImagePickerService, AvaloniaImagePickerService>();
         services.AddSingleton<ICatalogFilePickerService, AvaloniaCatalogFilePickerService>();
         services.AddSingleton<IToastService, ToastService>();
+        services.AddSingleton<IAppThemeService, AppThemeService>();
         services.AddSingleton<MainWindowViewModel>();
         services.AddTransient<MainWindow>();
         services.AddTransient<AuthViewModel>();
@@ -64,6 +65,7 @@ public static class DependencyInjection
         services.AddTransient<ExpenseHistoryViewModel>();
         services.AddTransient<RecurringExpensesViewModel>();
         services.AddTransient<ExpenseCategoriesViewModel>();
+        services.AddTransient<AppearanceSettingsViewModel>();
         services.AddTransient<SettingsViewModel>();
 
         return services;

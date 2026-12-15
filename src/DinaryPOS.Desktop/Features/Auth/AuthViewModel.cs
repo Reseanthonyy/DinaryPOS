@@ -1,9 +1,9 @@
-using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DinaryPOS.Application.Abstractions.Storage;
 using DinaryPOS.Application.Features.Users;
 using DinaryPOS.Desktop.Common;
+using DinaryPOS.Desktop.Services;
 
 namespace DinaryPOS.Desktop.Features.Auth;
 
@@ -17,6 +17,7 @@ public sealed partial class AuthViewModel : ViewModelBase
     private readonly SetupInitialAdminHandler _setupInitialAdmin;
     private readonly LoginHandler _loginHandler;
     private readonly IUserPreferencesStorage _preferencesStorage;
+    private readonly IAppThemeService _themeService;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLogin))]
@@ -67,12 +68,15 @@ public sealed partial class AuthViewModel : ViewModelBase
     public AuthViewModel(
         SetupInitialAdminHandler setupInitialAdmin,
         LoginHandler loginHandler,
-        IUserPreferencesStorage preferencesStorage)
+        IUserPreferencesStorage preferencesStorage,
+        IAppThemeService? themeService = null)
     {
         _setupInitialAdmin = setupInitialAdmin;
         _loginHandler = loginHandler;
         _preferencesStorage = preferencesStorage;
-        _isDarkTheme = _preferencesStorage.Load().Theme == AppThemePreference.Dark;
+        _themeService = themeService ?? new AppThemeService(preferencesStorage);
+        _isDarkTheme = _themeService.IsEffectiveDarkTheme;
+        _themeService.AppearanceChanged += (_, _) => IsDarkTheme = _themeService.IsEffectiveDarkTheme;
     }
 
     public bool IsLogin => !IsInitialSetup;
@@ -101,7 +105,7 @@ public sealed partial class AuthViewModel : ViewModelBase
         LoginPassword = string.Empty;
 
         var prefs = _preferencesStorage.Load();
-        IsDarkTheme = prefs.Theme == AppThemePreference.Dark;
+        IsDarkTheme = _themeService.IsEffectiveDarkTheme;
 
         if (!isInitialSetup)
         {
@@ -194,20 +198,5 @@ public sealed partial class AuthViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void ToggleTheme()
-    {
-        IsDarkTheme = !IsDarkTheme;
-        if (Avalonia.Application.Current is not null)
-        {
-            Avalonia.Application.Current.RequestedThemeVariant = IsDarkTheme
-                ? ThemeVariant.Dark
-                : ThemeVariant.Light;
-        }
-
-        var existing = _preferencesStorage.Load();
-        _preferencesStorage.Save(existing with
-        {
-            Theme = IsDarkTheme ? AppThemePreference.Dark : AppThemePreference.Light,
-        });
-    }
+    private void ToggleTheme() => _themeService.ToggleDarkLight();
 }

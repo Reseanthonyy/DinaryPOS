@@ -1,0 +1,212 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:DinaryPOS.Desktop.Common"
+             xmlns:vm="using:DinaryPOS.Desktop.Features.Settings"
+             x:Class="DinaryPOS.Desktop.Features.Settings.AppearanceSettingsView"
+             x:DataType="vm:AppearanceSettingsViewModel">
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="24,18"
+                Spacing="16"
+                MaxWidth="860"
+                HorizontalAlignment="Stretch">
+
+      <!-- Card 1: Theme Mode -->
+      <Border Classes="card" Padding="20,18">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="3">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Grid.Column="0"
+                         Classes="subtitle"
+                         Text="Tema"
+                         VerticalAlignment="Center" />
+              <Border Grid.Column="1"
+                      CornerRadius="4"
+                      Padding="8,3"
+                      Background="{DynamicResource TagBackgroundBrush}">
+                <TextBlock Text="{Binding ActiveThemeSummary}"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource TagForegroundBrush}" />
+              </Border>
+            </Grid>
+            <TextBlock Classes="caption"
+                       Text="Elige el brillo de la interfaz o sigue la preferencia del sistema." />
+          </StackPanel>
+
+          <Grid ColumnDefinitions="*,10,*,10,*">
+            <Button Grid.Column="0"
+                    Classes="filter-chip"
+                    Classes.active="{Binding IsLightThemeSelected}"
+                    Height="52"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    Command="{Binding SelectThemeCommand}"
+                    CommandParameter="light">
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <PathIcon Data="{Binding Source={x:Static common:AppIcons.Sun}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                          Width="16"
+                          Height="16" />
+                <TextBlock Text="Claro" FontSize="13.5" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <Button Grid.Column="2"
+                    Classes="filter-chip"
+                    Classes.active="{Binding IsDarkThemeSelected}"
+                    Height="52"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    Command="{Binding SelectThemeCommand}"
+                    CommandParameter="dark">
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <PathIcon Data="{Binding Source={x:Static common:AppIcons.ThemeToggle}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                          Width="16"
+                          Height="16" />
+                <TextBlock Text="Oscuro" FontSize="13.5" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <Button Grid.Column="4"
+                    Classes="filter-chip"
+                    Classes.active="{Binding IsSystemThemeSelected}"
+                    Height="52"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    Command="{Binding SelectThemeCommand}"
+                    CommandParameter="system">
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <PathIcon Data="{Binding Source={x:Static common:AppIcons.SystemMonitor}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                          Width="16"
+                          Height="16" />
+                <TextBlock Text="Seguir al sistema" FontSize="13.5" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Card 2: Accent Color Palette -->
+      <Border Classes="card" Padding="20,18">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="3">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Grid.Column="0"
+                         Classes="subtitle"
+                         Text="Color de acento"
+                         VerticalAlignment="Center" />
+              <Border Grid.Column="1"
+                      CornerRadius="4"
+                      Padding="8,3"
+                      Background="{DynamicResource AccentSoftBrush}">
+                <TextBlock Text="{Binding ActiveAccentName}"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource AccentForegroundBrush}" />
+              </Border>
+            </Grid>
+            <TextBlock Classes="caption"
+                       Text="Se aplica al instante en botones principales, pestañas activas, totales y gráficas." />
+          </StackPanel>
+
+          <ItemsControl ItemsSource="{Binding AccentOptions}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:AccentSwatchOptionViewModel">
+                <Button Classes="filter-chip"
+                        Classes.active="{Binding IsSelected}"
+                        Height="42"
+                        Padding="10,6,14,6"
+                        Margin="0,0,8,8"
+                        Command="{Binding SelectCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+                    <Border Width="20"
+                            Height="20"
+                            CornerRadius="10"
+                            Background="{Binding SwatchBrush}">
+                      <PathIcon Data="{Binding Source={x:Static common:AppIcons.Check}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                Width="11"
+                                Height="11"
+                                Foreground="White"
+                                IsVisible="{Binding IsSelected}" />
+                    </Border>
+                    <TextBlock Text="{Binding DisplayName}"
+                               FontSize="13"
+                               VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <!-- Card 3: Live Preview + Reset -->
+      <Border Classes="card" Padding="20,18">
+        <StackPanel Spacing="14">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+              <TextBlock Classes="subtitle" Text="Vista previa" />
+              <TextBlock Classes="caption" Text="Muestra en vivo de botones, etiquetas activas y totales." />
+            </StackPanel>
+
+            <Button Grid.Column="1"
+                    Classes="secondary"
+                    Height="34"
+                    IsEnabled="{Binding CanResetDefaults}"
+                    Command="{Binding ResetDefaultsCommand}"
+                    Content="Restaurar predeterminados" />
+          </Grid>
+
+          <Border CornerRadius="6"
+                  Padding="16,14"
+                  Background="{DynamicResource SurfaceMutedBrush}"
+                  BorderBrush="{DynamicResource BorderSubtleBrush}"
+                  BorderThickness="1">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <Border CornerRadius="6"
+                        Padding="10,6"
+                        Background="{DynamicResource AccentSoftBrush}">
+                  <TextBlock Classes="numeric"
+                             Text="Caja #CJ0001"
+                             FontSize="12"
+                             FontWeight="SemiBold"
+                             Foreground="{DynamicResource AccentForegroundBrush}" />
+                </Border>
+
+                <Border CornerRadius="4"
+                        Padding="11,5"
+                        Background="{DynamicResource AccentSoftBrush}"
+                        BorderBrush="{DynamicResource AccentForegroundBrush}"
+                        BorderThickness="1">
+                  <TextBlock Classes="numeric"
+                             Text="Solo capturados (3)"
+                             FontSize="12.5"
+                             FontWeight="SemiBold"
+                             Foreground="{DynamicResource AccentForegroundBrush}" />
+                </Border>
+
+                <TextBlock Classes="numeric subtitle"
+                           Text="$148.50"
+                           Foreground="{DynamicResource AccentForegroundBrush}"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+
+              <Button Grid.Column="1"
+                      Classes="primary"
+                      Height="36"
+                      IsHitTestVisible="False"
+                      Focusable="False"
+                      Content="Cobrar venta" />
+            </Grid>
+          </Border>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

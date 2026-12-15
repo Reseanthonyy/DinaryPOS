@@ -9,6 +9,7 @@ using DinaryPOS.Desktop.Features.Inventory;
 using DinaryPOS.Desktop.Features.Purchases;
 using DinaryPOS.Desktop.Features.Reports;
 using DinaryPOS.Desktop.Navigation;
+using DinaryPOS.Desktop.Services;
 using LiveChartsCore;
 using LiveChartsCore.Kernel.Sketches;
 using LiveChartsCore.Painting;
@@ -21,11 +22,6 @@ namespace DinaryPOS.Desktop.Features.Dashboard;
 public sealed partial class DashboardViewModel : PageViewModelBase
 {
     private static readonly CultureInfo EsMxCulture = CultureInfo.GetCultureInfo("es-MX");
-
-    private static readonly SKColor SalesLightStroke = SKColor.Parse("#0F766E");
-    private static readonly SKColor SalesLightFill = new(0x0F, 0x76, 0x6E, 30);
-    private static readonly SKColor SalesDarkStroke = SKColor.Parse("#2DD4BF");
-    private static readonly SKColor SalesDarkFill = new(0x2D, 0xD4, 0xBF, 34);
 
     private static readonly SKColor PurchasesLightStroke = SKColor.Parse("#D97706");
     private static readonly SKColor PurchasesDarkStroke = SKColor.Parse("#F59E0B");
@@ -43,6 +39,7 @@ public sealed partial class DashboardViewModel : PageViewModelBase
 
     private readonly GetDashboardSummaryHandler _getSummaryHandler;
     private readonly INavigationService _navigationService;
+    private readonly IAppThemeService? _themeService;
 
     private DashboardSummaryDto? _lastSummary;
     private bool _isDarkTheme;
@@ -141,10 +138,22 @@ public sealed partial class DashboardViewModel : PageViewModelBase
 
     public DashboardViewModel(
         GetDashboardSummaryHandler getSummaryHandler,
-        INavigationService navigationService)
+        INavigationService navigationService,
+        IAppThemeService? themeService = null)
     {
         _getSummaryHandler = getSummaryHandler;
         _navigationService = navigationService;
+        _themeService = themeService;
+        if (_themeService is not null)
+        {
+            _isDarkTheme = _themeService.IsEffectiveDarkTheme;
+            _themeService.AppearanceChanged += (_, _) =>
+            {
+                _isDarkTheme = _themeService.IsEffectiveDarkTheme;
+                RebuildChart();
+            };
+        }
+
         RebuildChart();
     }
 
@@ -359,8 +368,9 @@ public sealed partial class DashboardViewModel : PageViewModelBase
         var salesValues = points.Select(p => p.SalesTotal).ToArray();
         var purchaseValues = points.Select(p => p.PurchasesTotal).ToArray();
 
-        var salesStrokeColor = _isDarkTheme ? SalesDarkStroke : SalesLightStroke;
-        var salesFillColor = _isDarkTheme ? SalesDarkFill : SalesLightFill;
+        var palette = _themeService?.CurrentPalette ?? AppAccentPalette.Default;
+        var salesStrokeColor = SKColor.Parse(_isDarkTheme ? palette.DarkForeground : palette.LightForeground);
+        var salesFillColor = salesStrokeColor.WithAlpha(_isDarkTheme ? (byte)34 : (byte)30);
         var purchasesStrokeColor = _isDarkTheme ? PurchasesDarkStroke : PurchasesLightStroke;
         var axisLabelColor = _isDarkTheme ? AxisLabelDark : AxisLabelLight;
         var separatorColor = _isDarkTheme ? GridSeparatorDark : GridSeparatorLight;

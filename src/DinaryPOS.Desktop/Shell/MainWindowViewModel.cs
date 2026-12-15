@@ -1,5 +1,4 @@
 using System.Data.Common;
-using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DinaryPOS.Application.Abstractions.Security;
@@ -27,7 +26,7 @@ namespace DinaryPOS.Desktop.Shell;
 public sealed partial class MainWindowViewModel : ViewModelBase
 {
     private readonly INavigationService _navigationService;
-    private readonly IUserPreferencesStorage _preferencesStorage;
+    private readonly IAppThemeService _themeService;
     private readonly PurchasesHubViewModel _purchasesHub;
     private readonly InventoryCountsHubViewModel _inventoryCountsHub;
     private readonly ProcessDueRecurringExpensesHandler _processRecurringExpenses;
@@ -76,17 +75,19 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         InventoryCountsHubViewModel inventoryCountsHub,
         ProcessDueRecurringExpensesHandler processRecurringExpenses,
         LogoutHandler logoutHandler,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IAppThemeService? themeService = null)
     {
         _navigationService = navigationService;
-        _preferencesStorage = preferencesStorage;
+        _themeService = themeService ?? new AppThemeService(preferencesStorage);
         _purchasesHub = purchasesHub;
         _inventoryCountsHub = inventoryCountsHub;
         _processRecurringExpenses = processRecurringExpenses;
         _logoutHandler = logoutHandler;
         _currentUserService = currentUserService;
         Toast = toastService;
-        _isDarkTheme = _preferencesStorage.Load().Theme == AppThemePreference.Dark;
+        _isDarkTheme = _themeService.IsEffectiveDarkTheme;
+        _themeService.AppearanceChanged += (_, _) => IsDarkTheme = _themeService.IsEffectiveDarkTheme;
         _navigationService.CurrentPageChanged += OnCurrentPageChanged;
         _currentUserService.CurrentUserChanged += OnCurrentUserChanged;
 
@@ -341,26 +342,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private void ToggleSidebar() => IsSidebarExpanded = !IsSidebarExpanded;
 
     [RelayCommand]
-    private void ToggleTheme()
-    {
-        IsDarkTheme = !IsDarkTheme;
-        if (Avalonia.Application.Current is not null)
-        {
-            Avalonia.Application.Current.RequestedThemeVariant = IsDarkTheme
-                ? ThemeVariant.Dark
-                : ThemeVariant.Light;
-        }
-
-        var existing = _preferencesStorage.Load();
-        _preferencesStorage.Save(existing with
-        {
-            Theme = IsDarkTheme ? AppThemePreference.Dark : AppThemePreference.Light,
-        });
-    }
+    private void ToggleTheme() => _themeService.ToggleDarkLight();
 
     public void EnterAuthenticatedWorkspace(bool navigateToDashboard = true)
     {
-        IsDarkTheme = _preferencesStorage.Load().Theme == AppThemePreference.Dark;
+        IsDarkTheme = _themeService.IsEffectiveDarkTheme;
         IsAuthenticated = true;
         SyncCurrentUserState();
 

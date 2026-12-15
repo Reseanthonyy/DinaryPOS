@@ -338,7 +338,7 @@
                           ToolTip.Tip="Abrir cobro con cambio y métodos de pago (F12)">
                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                       <TextBlock Text="Pago" FontWeight="Bold" FontSize="14.5" Foreground="White" />
-                      <TextBlock Text="F12" FontSize="11" Foreground="#CCFBF1" VerticalAlignment="Center" />
+                      <TextBlock Text="F12" FontSize="11" Foreground="White" Opacity="0.82" VerticalAlignment="Center" />
                     </StackPanel>
                   </Button>
 

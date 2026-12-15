@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using DinaryPOS.Desktop.Controls;
 using DinaryPOS.Desktop.Features.CashRegister;
 using DinaryPOS.Desktop.Features.Categories;
 using DinaryPOS.Desktop.Features.Dashboard;
@@ -53,6 +54,8 @@ public sealed class ViewLocator : IDataTemplate
         [typeof(RecurringExpensesViewModel)] = () => new RecurringExpensesView(),
         [typeof(ExpenseCategoriesViewModel)] = () => new ExpenseCategoriesView(),
         [typeof(SettingsViewModel)] = () => new SettingsView(),
+        [typeof(AppearanceSettingsViewModel)] = () => new AppearanceSettingsView(),
+        [typeof(SettingsPlaceholderTabViewModel)] = () => new ModulePlaceholderView(),
     };
 
     public Control? Build(object? param)

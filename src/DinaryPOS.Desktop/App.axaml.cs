@@ -2,13 +2,12 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using Avalonia.Styling;
 using Avalonia.Threading;
 using DinaryPOS.Application;
 using DinaryPOS.Application.Abstractions.Persistence;
-using DinaryPOS.Application.Abstractions.Storage;
 using DinaryPOS.Application.Features.Users;
 using DinaryPOS.Desktop.Features.Auth;
+using DinaryPOS.Desktop.Services;
 using DinaryPOS.Desktop.Shell;
 using DinaryPOS.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,10 +37,7 @@ public partial class App : Avalonia.Application
         var dbInitializer = _serviceProvider.GetRequiredService<IDatabaseInitializer>();
         dbInitializer.InitializeAsync().GetAwaiter().GetResult();
 
-        var preferences = _serviceProvider.GetRequiredService<IUserPreferencesStorage>().Load();
-        RequestedThemeVariant = preferences.Theme == AppThemePreference.Dark
-            ? ThemeVariant.Dark
-            : ThemeVariant.Light;
+        _serviceProvider.GetRequiredService<IAppThemeService>().Initialize();
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {

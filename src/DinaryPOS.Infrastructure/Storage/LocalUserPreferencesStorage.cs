@@ -33,12 +33,12 @@ public sealed class LocalUserPreferencesStorage : IUserPreferencesStorage
         {
             var json = File.ReadAllText(_filePath);
             var parsed = JsonSerializer.Deserialize<UserPreferences>(json, SerializerOptions);
-            if (parsed is null || !Enum.IsDefined(parsed.Theme))
+            if (parsed is null)
             {
                 return new UserPreferences();
             }
 
-            return parsed;
+            return Normalize(parsed);
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -50,9 +50,7 @@ public sealed class LocalUserPreferencesStorage : IUserPreferencesStorage
     {
         ArgumentNullException.ThrowIfNull(preferences);
 
-        var normalized = Enum.IsDefined(preferences.Theme)
-            ? preferences
-            : new UserPreferences();
+        var normalized = Normalize(preferences);
 
         try
         {
@@ -66,5 +64,22 @@ public sealed class LocalUserPreferencesStorage : IUserPreferencesStorage
         {
             // Persisting a UI preference should never fail or block the theme toggle
         }
+    }
+
+    private static UserPreferences Normalize(UserPreferences preferences)
+    {
+        var theme = Enum.IsDefined(preferences.Theme)
+            ? preferences.Theme
+            : AppThemePreference.Light;
+
+        var accent = Enum.IsDefined(preferences.Accent)
+            ? preferences.Accent
+            : AppAccentPreference.Teal;
+
+        return preferences with
+        {
+            Theme = theme,
+            Accent = accent,
+        };
     }
 }
