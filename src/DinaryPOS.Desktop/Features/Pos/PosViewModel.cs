@@ -948,7 +948,10 @@ public sealed partial class PosViewModel : PageViewModelBase
         }
 
         PaymentError = null;
-        CashInputText = ActiveTicket.Total.ToString("0.00", CultureInfo.InvariantCulture);
+        var initialCash = ActiveTicket.ParsedReceivedCash is > 0m
+            ? ActiveTicket.ParsedReceivedCash.Value
+            : ActiveTicket.Total;
+        CashInputText = initialCash.ToString("0.00", CultureInfo.InvariantCulture);
         CardInputText = string.Empty;
         TransferInputText = string.Empty;
         OnPropertyChanged(nameof(PaymentTotalText));
@@ -1005,6 +1008,17 @@ public sealed partial class PosViewModel : PageViewModelBase
     {
         if (ActiveTicket is null || ActiveTicket.IsEmpty || IsProcessingSale)
         {
+            return;
+        }
+
+        if (ActiveTicket.ParsedReceivedCash is decimal received && received >= ActiveTicket.Total)
+        {
+            await ExecuteSaleAsync(
+                cashAmount: received,
+                cardAmount: 0m,
+                transferAmount: 0m,
+                closePaymentModal: false,
+                isQuickPayExact: false);
             return;
         }
 

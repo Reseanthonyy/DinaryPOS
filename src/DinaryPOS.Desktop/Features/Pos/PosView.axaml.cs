@@ -230,6 +230,11 @@ public partial class PosView : UserControl
                 return;
         }
 
+        if (IsReceivedCashInputFocused())
+        {
+            return;
+        }
+
         if (vm.IsBarcodeScannerMode)
         {
             HandleScannerModeKeyDown(vm, e);
@@ -280,11 +285,13 @@ public partial class PosView : UserControl
 
     private void OnTopLevelTextInput(object? sender, TextInputEventArgs e)
     {
-        if (DataContext is not PosViewModel vm || vm.HasOpenModal)
+        if (DataContext is not PosViewModel vm || vm.HasOpenModal || IsReceivedCashInputFocused())
         {
             return;
         }
 
         _scannerKeyboard.HandleTextInput(e, vm.IsBarcodeScannerMode);
     }
+
+    private bool IsReceivedCashInputFocused() => ReceivedCashInputBox.IsFocused;
 }

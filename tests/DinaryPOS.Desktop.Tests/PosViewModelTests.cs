@@ -496,6 +496,60 @@ public sealed class PosViewModelTests
         Assert.False(vm.CutModal.IsOpen);
         Assert.False(vm.HasActiveShift);
     }
+
+    [Fact]
+    public async Task InlineReceivedCash_ShouldSyncWithPaymentModalQuickPayAndTicketsIndependently()
+    {
+        var (vm, _, saleRepo, _, _, toast) = CreatePosHarness();
+
+        // Ticket 1: $20 Coca + $16 item via line price = $36 total
+        vm.SearchText = "75010001";
+        await vm.SubmitSearchCommand.ExecuteAsync(null);
+        var ticket1 = vm.ActiveTicket!;
+        ticket1.Lines[0].SetPriceAdjustment(customUnitPrice: 36m, discountPercent: null);
+        Assert.Equal(36m, ticket1.Total);
+
+        ticket1.ReceivedCashText = "50";
+
+        // Ticket 2 has its own independent ReceivedCashText
+        vm.NewTicketCommand.Execute(null);
+        var ticket2 = vm.ActiveTicket!;
+        Assert.Equal(string.Empty, ticket2.ReceivedCashText);
+        vm.SearchText = "75010001";
+        await vm.SubmitSearchCommand.ExecuteAsync(null);
+        Assert.Equal(20m, ticket2.Total);
+
+        // OpenPaymentModal on Ticket 2 (empty ReceivedCashText) defaults to exact total ($20.00)
+        vm.OpenPaymentModalCommand.Execute(null);
+        Assert.Equal("20.00", vm.CashInputText);
+        vm.CancelPaymentModalCommand.Execute(null);
+
+        // Switch back to Ticket 1 -> ReceivedCashText ("50") is preserved and pre-fills OpenPaymentModal
+        ticket1.SelectCommand.Execute(null);
+        Assert.Same(ticket1, vm.ActiveTicket);
+        Assert.Equal("50", vm.ActiveTicket!.ReceivedCashText);
+
+        vm.OpenPaymentModalCommand.Execute(null);
+        Assert.Equal("50.00", vm.CashInputText);
+        Assert.Equal("$14.00", vm.PaymentChangeText);
+        vm.CancelPaymentModalCommand.Execute(null);
+
+        // QuickPay on Ticket 1 with ReceivedCashText = "50" (>= $36) passes cashAmount=50, isQuickPayExact=false
+        await vm.QuickPayCommand.ExecuteAsync(null);
+        var req1 = Assert.Single(saleRepo.CompletedRequests);
+        Assert.Equal(50m, req1.CashAmount);
+        Assert.False(req1.IsQuickPayExact);
+        Assert.Contains("Cambio: $14.00", toast.Message);
+
+        // Now on Ticket 2, set ReceivedCashText < Total ("10" < $20) -> QuickPay falls back to exact without blocking
+        Assert.Same(ticket2, vm.ActiveTicket);
+        ticket2.ReceivedCashText = "10";
+        await vm.QuickPayCommand.ExecuteAsync(null);
+        Assert.Equal(2, saleRepo.CompletedRequests.Count);
+        var req2 = saleRepo.CompletedRequests[1];
+        Assert.True(req2.IsQuickPayExact);
+        Assert.Equal(string.Empty, ticket2.ReceivedCashText);
+    }
 }
 
 internal static class PosViewModelTestExtensions

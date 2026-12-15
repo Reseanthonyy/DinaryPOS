@@ -21,6 +21,7 @@
                     <SolidColorBrush x:Key="AccentPressedBrush" Color="#134E4A" />
                     <SolidColorBrush x:Key="AccentForegroundBrush" Color="#0F766E" />
                     <SolidColorBrush x:Key="AccentSoftBrush" Color="#E6F4F2" />
+                    <SolidColorBrush x:Key="PrimaryEntryBorderBrush" Color="#7FBAB3" />
 
                     <SolidColorBrush x:Key="BorderSubtleBrush" Color="#E5E5E5" />
                     <SolidColorBrush x:Key="BorderStrongBrush" Color="#D4D4D4" />
@@ -61,6 +62,7 @@
                     <SolidColorBrush x:Key="AccentPressedBrush" Color="#134E4A" />
                     <SolidColorBrush x:Key="AccentForegroundBrush" Color="#2DD4BF" />
                     <SolidColorBrush x:Key="AccentSoftBrush" Color="#173230" />
+                    <SolidColorBrush x:Key="PrimaryEntryBorderBrush" Color="#2A6E68" />
 
                     <SolidColorBrush x:Key="BorderSubtleBrush" Color="#333333" />
                     <SolidColorBrush x:Key="BorderStrongBrush" Color="#444444" />
@@ -347,6 +349,10 @@
         <Setter Property="MinHeight" Value="34" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="TextBox.fluent-input.primary-entry">
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryEntryBorderBrush}" />
     </Style>
 
     <Style Selector="TextBox.fluent-input.modified">

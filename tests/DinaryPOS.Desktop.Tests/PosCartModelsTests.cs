@@ -160,4 +160,52 @@ public sealed class PosCartModelsTests
         Assert.False(ticket.HasLastAddedLine);
         Assert.Null(ticket.LastAddedLine);
     }
+
+    [Fact]
+    public void Ticket_ReceivedCashLiveChange_ShouldComputeChangeMissingAndResetOnEmptyOrClear()
+    {
+        var ticket = CreateTicket();
+        var eggs = MakeProduct("Huevo", "pz", salePrice: 36m);
+
+        Assert.True(ticket.ShowLiveNeutralChange);
+        Assert.False(ticket.ShowLiveChangeBadge);
+        Assert.False(ticket.ShowLiveMissingBadge);
+
+        ticket.AddOrIncrement(eggs, 1m);
+        Assert.Equal(36m, ticket.Total);
+        Assert.True(ticket.ShowLiveNeutralChange);
+
+        // Customer hands $50 -> shows $14.00 change
+        ticket.ReceivedCashText = "50";
+        Assert.Equal(50m, ticket.ParsedReceivedCash);
+        Assert.True(ticket.ShowLiveChangeBadge);
+        Assert.False(ticket.ShowLiveMissingBadge);
+        Assert.Equal(14.00m, ticket.LiveChangeAmount);
+        Assert.Equal("Cambio: $14.00", ticket.LiveChangeText);
+
+        // Customer hands $20 -> shows $16.00 missing
+        ticket.ReceivedCashText = "20";
+        Assert.False(ticket.ShowLiveChangeBadge);
+        Assert.True(ticket.ShowLiveMissingBadge);
+        Assert.Equal(16.00m, ticket.LiveMissingAmount);
+        Assert.Equal("Faltan: $16.00", ticket.LiveMissingText);
+
+        // Updating cart quantity updates live change/missing automatically
+        ticket.ReceivedCashText = "100";
+        Assert.Equal(64.00m, ticket.LiveChangeAmount);
+        ticket.AddOrIncrement(eggs, 1m); // Total = $72
+        Assert.Equal(28.00m, ticket.LiveChangeAmount);
+
+        // Removing last line clears ReceivedCashText
+        ticket.RemoveLine(ticket.Lines[0]);
+        Assert.Equal(string.Empty, ticket.ReceivedCashText);
+        Assert.True(ticket.ShowLiveNeutralChange);
+
+        // Clear() also resets ReceivedCashText
+        ticket.AddOrIncrement(eggs, 1m);
+        ticket.ReceivedCashText = "50";
+        ticket.Clear();
+        Assert.Equal(string.Empty, ticket.ReceivedCashText);
+        Assert.True(ticket.ShowLiveNeutralChange);
+    }
 }

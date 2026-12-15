@@ -201,6 +201,9 @@ public sealed partial class PosTicketTab : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasNotes))]
     private string? _notes;
 
+    [ObservableProperty]
+    private string _receivedCashText = string.Empty;
+
     public PosTicketTab(
         int number,
         Action<PosTicketTab> onSelect,
@@ -257,6 +260,26 @@ public sealed partial class PosTicketTab : ObservableObject
 
     public string TabBadgeText => HasLines ? TotalText : "Vacío";
 
+    public bool HasReceivedCashInput => !string.IsNullOrWhiteSpace(ReceivedCashText);
+
+    public decimal? ParsedReceivedCash => HasReceivedCashInput && TryParseNonNegativeCash(ReceivedCashText, out var parsed)
+        ? parsed
+        : null;
+
+    public bool ShowLiveChangeBadge => HasLines && ParsedReceivedCash.HasValue && ParsedReceivedCash.Value >= Total;
+
+    public bool ShowLiveMissingBadge => HasLines && ParsedReceivedCash.HasValue && ParsedReceivedCash.Value < Total;
+
+    public bool ShowLiveNeutralChange => !ShowLiveChangeBadge && !ShowLiveMissingBadge;
+
+    public decimal LiveChangeAmount => ShowLiveChangeBadge ? RoundCurrency(ParsedReceivedCash!.Value - Total) : 0m;
+
+    public decimal LiveMissingAmount => ShowLiveMissingBadge ? RoundCurrency(Total - ParsedReceivedCash!.Value) : 0m;
+
+    public string LiveChangeText => $"Cambio: ${LiveChangeAmount.ToString("N2", CultureInfo.InvariantCulture)}";
+
+    public string LiveMissingText => $"Faltan: ${LiveMissingAmount.ToString("N2", CultureInfo.InvariantCulture)}";
+
     public PosCartLine? LastAddedLine => _recencyHistory.Count > 0 ? _recencyHistory[^1] : null;
 
     public bool HasLastAddedLine => LastAddedLine is not null;
@@ -290,6 +313,11 @@ public sealed partial class PosTicketTab : ObservableObject
         if (Lines.Remove(line))
         {
             _recencyHistory.Remove(line);
+            if (Lines.Count == 0)
+            {
+                ReceivedCashText = string.Empty;
+            }
+
             NotifyTotalsChanged();
         }
     }
@@ -300,6 +328,7 @@ public sealed partial class PosTicketTab : ObservableObject
         _recencyHistory.Clear();
         AssignedCustomer = null;
         Notes = null;
+        ReceivedCashText = string.Empty;
         NotifyTotalsChanged();
     }
 
@@ -345,6 +374,43 @@ public sealed partial class PosTicketTab : ObservableObject
         OnPropertyChanged(nameof(DiscountTotalText));
         OnPropertyChanged(nameof(TotalText));
         OnPropertyChanged(nameof(TabBadgeText));
+        NotifyReceivedCashChanged();
+    }
+
+    partial void OnReceivedCashTextChanged(string value) => NotifyReceivedCashChanged();
+
+    private void NotifyReceivedCashChanged()
+    {
+        OnPropertyChanged(nameof(HasReceivedCashInput));
+        OnPropertyChanged(nameof(ParsedReceivedCash));
+        OnPropertyChanged(nameof(ShowLiveChangeBadge));
+        OnPropertyChanged(nameof(ShowLiveMissingBadge));
+        OnPropertyChanged(nameof(ShowLiveNeutralChange));
+        OnPropertyChanged(nameof(LiveChangeAmount));
+        OnPropertyChanged(nameof(LiveMissingAmount));
+        OnPropertyChanged(nameof(LiveChangeText));
+        OnPropertyChanged(nameof(LiveMissingText));
+    }
+
+    private static bool TryParseNonNegativeCash(string? raw, out decimal value)
+    {
+        var trimmed = (raw ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            value = 0m;
+            return false;
+        }
+
+        if ((decimal.TryParse(trimmed, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed) ||
+             decimal.TryParse(trimmed, NumberStyles.Number, CultureInfo.CurrentCulture, out parsed)) &&
+            parsed >= 0m)
+        {
+            value = RoundCurrency(parsed);
+            return true;
+        }
+
+        value = 0m;
+        return false;
     }
 
     [RelayCommand]

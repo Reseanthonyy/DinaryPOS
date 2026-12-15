@@ -8,9 +8,9 @@
 
   <Grid>
     <DockPanel Margin="24,18" LastChildFill="True">
-      <!-- Top Header: Regresar + Title | Document Card | Table Filters -->
+      <!-- Top Header: Regresar + Title + Nota opcional | Buscador + Proveedor + Filtros -->
       <StackPanel DockPanel.Dock="Top" Spacing="12" Margin="0,0,0,12">
-        <Grid ColumnDefinitions="Auto,*">
+        <Grid ColumnDefinitions="Auto,*,260">
           <Button Grid.Column="0"
                   Classes="secondary"
                   Height="34"
@@ -29,42 +29,22 @@
                      FontSize="17"
                      FontWeight="SemiBold"
                      VerticalAlignment="Center"
+                     Margin="0,0,14,0"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
+
+          <TextBox Grid.Column="2"
+                   Classes="fluent-input"
+                   Text="{Binding Notes}"
+                   MaxLength="500"
+                   PlaceholderText="Nota opcional..."
+                   Height="34"
+                   VerticalAlignment="Center" />
         </Grid>
 
-        <!-- Document Data Card: Proveedor + Nota / Referencia -->
-        <Border Classes="card" Padding="14,12">
-          <Grid ColumnDefinitions="260,14,*">
-            <StackPanel Grid.Column="0" Spacing="5">
-              <TextBlock Classes="field-label" Text="Proveedor" Margin="0" />
-              <ComboBox Classes="fluent-input"
-                        ItemsSource="{Binding SupplierOptions}"
-                        SelectedItem="{Binding SelectedSupplier}"
-                        HorizontalAlignment="Stretch"
-                        Height="34">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate x:DataType="vm:PurchaseSupplierOption">
-                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
-            </StackPanel>
-
-            <StackPanel Grid.Column="2" Spacing="5">
-              <TextBlock Classes="field-label" Text="Nota / Referencia (opcional)" Margin="0" />
-              <TextBox Classes="fluent-input"
-                       Text="{Binding Notes}"
-                       MaxLength="500"
-                       PlaceholderText="Nota o factura..."
-                       Height="34" />
-            </StackPanel>
-          </Grid>
-        </Border>
-
-        <!-- Unified Table Search & Filter Chips -->
+        <!-- Unified Table Search, Supplier & Filter Chips -->
         <StackPanel Spacing="6">
-          <Grid ColumnDefinitions="*,Auto,Auto">
-            <Grid Grid.Column="0" ColumnDefinitions="Auto,6,*" Margin="0,0,8,0">
+          <Grid ColumnDefinitions="*,10,220,Auto,Auto">
+            <Grid Grid.Column="0" ColumnDefinitions="Auto,6,*">
               <Button Grid.Column="0"
                       Classes="filter-chip"
                       Classes.active="{Binding IsBarcodeScannerMode}"
@@ -92,18 +72,35 @@
                        Height="34" />
             </Grid>
 
-            <Button Grid.Column="1"
+            <ComboBox Grid.Column="2"
+                      Classes="fluent-input"
+                      ItemsSource="{Binding SupplierOptions}"
+                      SelectedItem="{Binding SelectedSupplier}"
+                      HorizontalAlignment="Stretch"
+                      Height="34"
+                      ToolTip.Tip="Proveedor asociado a esta compra (opcional)">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:PurchaseSupplierOption">
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+
+            <Button Grid.Column="3"
                     Classes="filter-chip"
                     Classes.active="{Binding FilterBySelectedSupplier}"
                     IsVisible="{Binding CanFilterBySupplier}"
+                    Height="34"
+                    Margin="8,0,0,0"
                     Command="{Binding ToggleFilterBySupplierCommand}"
                     Content="{Binding SupplierFilterChipText}"
-                    Margin="0,0,6,0"
                     ToolTip.Tip="Filtra el catálogo por proveedor sin borrar las cantidades que ya capturaste de otros productos." />
 
-            <Button Grid.Column="2"
+            <Button Grid.Column="4"
                     Classes="filter-chip"
                     Classes.active="{Binding ShowOnlyCaptured}"
+                    Height="34"
+                    Margin="8,0,0,0"
                     Command="{Binding ToggleOnlyCapturedCommand}"
                     Content="{Binding OnlyCapturedChipText}" />
           </Grid>
@@ -284,7 +281,7 @@
                                        Margin="0,0,10,0" />
 
                             <TextBox Grid.Column="4"
-                                     Classes="fluent-input numeric"
+                                     Classes="fluent-input numeric primary-entry"
                                      Classes.modified="{Binding IsQuantityModified}"
                                      Text="{Binding QuantityText}"
                                      PlaceholderText="0"
