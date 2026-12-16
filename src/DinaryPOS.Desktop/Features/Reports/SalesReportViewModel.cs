@@ -25,21 +25,12 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     private static readonly UserFilterOption AllUsersOption = new(null, "Todos los usuarios");
 
     private readonly GetSalesReportHandler _handler;
-    private readonly GetSaleDetailHandler _getSaleDetail;
-    private readonly CancelSaleHandler _cancelSale;
-    private readonly ReturnSaleItemHandler _returnSaleItem;
-    private readonly IToastService _toast;
     private readonly GetUsersHandler? _getUsers;
     private readonly TimeProvider _timeProvider;
     private int _loadVersion;
     private CancellationTokenSource? _searchDebounceCts;
     private CancellationTokenSource? _loadCts;
     private bool _suppressFilterReload;
-    private Guid? _pendingActionSaleId;
-    private Guid? _pendingReturnItemId;
-    private decimal _pendingReturnMaxQuantity;
-    private string _pendingReturnUnitSymbol = "pz";
-    private string _pendingActionLabel = string.Empty;
 
     [ObservableProperty]
     private string _searchText = string.Empty;
@@ -108,35 +99,6 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     [ObservableProperty]
     private string _totalTaxText = "$0.00";
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDetailOpen))]
-    private SaleDetailViewModel? _selectedDetail;
-
-    [ObservableProperty]
-    private bool _isConfirmActionOpen;
-
-    [ObservableProperty]
-    private string _confirmActionTitle = string.Empty;
-
-    [ObservableProperty]
-    private string _confirmActionMessage = string.Empty;
-
-    [ObservableProperty]
-    private string _confirmActionButtonText = "Confirmar";
-
-    [ObservableProperty]
-    private bool _isReturnQuantityVisible;
-
-    [ObservableProperty]
-    private string _returnQuantityLabel = "Cantidad a devolver";
-
-    [ObservableProperty]
-    private string _returnQuantityText = string.Empty;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasConfirmActionError))]
-    private string? _confirmActionError;
-
     public SalesReportViewModel(
         GetSalesReportHandler handler,
         GetSaleDetailHandler getSaleDetail,
@@ -147,16 +109,37 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
         TimeProvider? timeProvider = null)
     {
         _handler = handler;
-        _getSaleDetail = getSaleDetail;
-        _cancelSale = cancelSale;
-        _returnSaleItem = returnSaleItem;
-        _toast = toast;
         _getUsers = getUsers;
         _timeProvider = timeProvider ?? TimeProvider.System;
         Pagination = new PaginationStateViewModel(() => _ = LoadAsync(), defaultPageSize: 25);
+        DetailModal = new SaleDetailModalViewModel(
+            getSaleDetail,
+            cancelSale,
+            returnSaleItem,
+            toast,
+            onMutatedAsync: _ => LoadAsync());
+        DetailModal.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(SaleDetailModalViewModel.SelectedDetail)
+                or nameof(SaleDetailModalViewModel.IsDetailOpen)
+                or nameof(SaleDetailModalViewModel.IsConfirmActionOpen))
+            {
+                OnPropertyChanged(e.PropertyName);
+            }
+        };
     }
 
     public PaginationStateViewModel Pagination { get; }
+
+    public SaleDetailModalViewModel DetailModal { get; }
+
+    public SaleDetailViewModel? SelectedDetail => DetailModal.SelectedDetail;
+
+    public bool IsDetailOpen => DetailModal.IsDetailOpen;
+
+    public bool IsConfirmActionOpen => DetailModal.IsConfirmActionOpen;
+
+    public IAsyncRelayCommand ConfirmReturnOrCancelCommand => DetailModal.ConfirmReturnOrCancelCommand;
 
     public override string ModuleKey => "reports-sales";
 
@@ -187,10 +170,6 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     public bool IsEmpty => !IsLoading && Sales.Count == 0;
 
     public bool HasItemsWithoutCost => !string.IsNullOrWhiteSpace(ItemsWithoutCostNote);
-
-    public bool IsDetailOpen => SelectedDetail is not null;
-
-    public bool HasConfirmActionError => !string.IsNullOrWhiteSpace(ConfirmActionError);
 
     public string FolioHeader => FormatHeader("Folio", "folio");
 
@@ -276,135 +255,6 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
         _ = LoadAsync();
     }
 
-    [RelayCommand]
-    private void CloseDetail()
-    {
-        SelectedDetail = null;
-        CancelConfirmAction();
-    }
-
-    [RelayCommand]
-    private void RequestCancelTicket()
-    {
-        if (SelectedDetail is null || SelectedDetail.IsCancelled)
-        {
-            return;
-        }
-
-        _pendingActionSaleId = SelectedDetail.Dto.Id;
-        _pendingReturnItemId = null;
-        _pendingReturnMaxQuantity = 0m;
-        _pendingActionLabel = SelectedDetail.Dto.FolioDisplay;
-        ConfirmActionTitle = $"¿Cancelar ticket {SelectedDetail.Dto.FolioDisplay}?";
-        ConfirmActionMessage = "Se marcará el ticket como cancelado y las existencias de todos los productos aún activos volverán al inventario.";
-        ConfirmActionButtonText = "Cancelar ticket";
-        IsReturnQuantityVisible = false;
-        ReturnQuantityText = string.Empty;
-        ConfirmActionError = null;
-        IsConfirmActionOpen = true;
-    }
-
-    private void RequestReturnItem(SaleDetailLineViewModel line)
-    {
-        if (SelectedDetail is null || SelectedDetail.IsCancelled || line.IsReturned)
-        {
-            return;
-        }
-
-        _pendingActionSaleId = SelectedDetail.Dto.Id;
-        _pendingReturnItemId = line.Id;
-        _pendingReturnMaxQuantity = line.ActiveQuantity;
-        _pendingReturnUnitSymbol = line.UnitSymbol;
-        _pendingActionLabel = line.ProductName;
-        ConfirmActionTitle = $"Devolver \"{line.ProductName}\"";
-        ConfirmActionMessage = $"Disponibles en este ticket: {line.ActiveQuantityText}. Puedes devolver la cantidad completa o una parte (entera o fraccionaria).";
-        ConfirmActionButtonText = "Devolver producto";
-        ReturnQuantityLabel = $"Cantidad a devolver ({line.UnitSymbol})";
-        ReturnQuantityText = line.ActiveQuantity.ToString("0.####", CultureInfo.InvariantCulture);
-        ConfirmActionError = null;
-        IsReturnQuantityVisible = true;
-        IsConfirmActionOpen = true;
-    }
-
-    [RelayCommand]
-    private void CancelConfirmAction()
-    {
-        IsConfirmActionOpen = false;
-        IsReturnQuantityVisible = false;
-        ConfirmActionError = null;
-        ReturnQuantityText = string.Empty;
-        _pendingActionSaleId = null;
-        _pendingReturnItemId = null;
-        _pendingReturnMaxQuantity = 0m;
-        _pendingActionLabel = string.Empty;
-    }
-
-    [RelayCommand]
-    private async Task ConfirmReturnOrCancelAsync()
-    {
-        if (!_pendingActionSaleId.HasValue)
-        {
-            return;
-        }
-
-        var saleId = _pendingActionSaleId.Value;
-        var itemId = _pendingReturnItemId;
-        var maxQty = _pendingReturnMaxQuantity;
-        var unitSymbol = _pendingReturnUnitSymbol;
-        var label = _pendingActionLabel;
-
-        decimal? parsedReturnQty = null;
-        if (itemId.HasValue)
-        {
-            var normalized = (ReturnQuantityText ?? string.Empty).Trim().Replace(',', '.');
-            if (!decimal.TryParse(normalized, NumberStyles.Number, CultureInfo.InvariantCulture, out var qty) || qty <= 0m)
-            {
-                ConfirmActionError = "Ingresa una cantidad válida mayor a cero.";
-                return;
-            }
-
-            if (qty > maxQty)
-            {
-                ConfirmActionError = $"No puedes devolver más de {maxQty.ToString("0.####", CultureInfo.InvariantCulture)} {unitSymbol}.";
-                return;
-            }
-
-            parsedReturnQty = qty;
-        }
-
-        CancelConfirmAction();
-
-        if (itemId.HasValue)
-        {
-            var result = await _returnSaleItem.HandleAsync(saleId, itemId.Value, parsedReturnQty);
-            if (result.IsFailure)
-            {
-                _toast.ShowError(result.Error.Message);
-                return;
-            }
-
-            await LoadAsync();
-            await OpenDetailAsync(saleId);
-            var qtyNote = $"{parsedReturnQty!.Value.ToString("0.####", CultureInfo.InvariantCulture)} {unitSymbol}";
-            _toast.ShowSuccess(result.Value
-                ? $"Se devolvió {qtyNote} de \"{label}\". El ticket quedó cancelado y el stock fue restaurado."
-                : $"Se devolvió {qtyNote} de \"{label}\" y se restauró el stock.");
-        }
-        else
-        {
-            var result = await _cancelSale.CancelTicketAsync(saleId);
-            if (result.IsFailure)
-            {
-                _toast.ShowError(result.Error.Message);
-                return;
-            }
-
-            await LoadAsync();
-            await OpenDetailAsync(saleId);
-            _toast.ShowSuccess($"Ticket {label} cancelado y stock restaurado.");
-        }
-    }
-
     private async Task DebouncedLoadAsync()
     {
         _searchDebounceCts?.Cancel();
@@ -474,7 +324,7 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
         IsLoading = true;
         try
         {
-            var (fromUtc, toUtc) = ResolveDateRange(_timeProvider.GetLocalNow(), DatePreset, CustomFromDate, CustomToDate);
+            var (fromUtc, toUtc) = ReportDateRangeHelper.Resolve(_timeProvider.GetLocalNow(), DatePreset, CustomFromDate, CustomToDate);
             var pageRequest = Pagination.ToPageRequest(
                 SortColumn,
                 IsSortAscending ? SortDirection.Ascending : SortDirection.Descending);
@@ -535,48 +385,8 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
             ? $"{label} {(IsSortAscending ? "▲" : "▼")}"
             : label;
 
-    private async Task OpenDetailAsync(Guid saleId)
-    {
-        var detail = await _getSaleDetail.HandleAsync(saleId);
-        if (detail is not null)
-        {
-            SelectedDetail = new SaleDetailViewModel(detail, RequestReturnItem);
-        }
-    }
-
-    private static (DateTimeOffset? FromUtc, DateTimeOffset? ToUtc) ResolveDateRange(
-        DateTimeOffset localNow,
-        string preset,
-        DateTime? customFromDate,
-        DateTime? customToDate)
-    {
-        var todayStartLocal = new DateTimeOffset(localNow.Year, localNow.Month, localNow.Day, 0, 0, 0, localNow.Offset);
-
-        return preset switch
-        {
-            "today" => (todayStartLocal.ToUniversalTime(), null),
-            "week" => (todayStartLocal.AddDays(-6).ToUniversalTime(), null),
-            "month" => (new DateTimeOffset(localNow.Year, localNow.Month, 1, 0, 0, 0, localNow.Offset).ToUniversalTime(), null),
-            "custom" => ResolveCustomDateRange(customFromDate, customToDate, localNow.Offset),
-            _ => (null, null),
-        };
-    }
-
-    private static (DateTimeOffset? FromUtc, DateTimeOffset? ToUtc) ResolveCustomDateRange(
-        DateTime? fromDate,
-        DateTime? toDate,
-        TimeSpan localOffset)
-    {
-        DateTimeOffset? fromUtc = fromDate.HasValue
-            ? new DateTimeOffset(fromDate.Value.Year, fromDate.Value.Month, fromDate.Value.Day, 0, 0, 0, localOffset).ToUniversalTime()
-            : null;
-
-        DateTimeOffset? toUtc = toDate.HasValue
-            ? new DateTimeOffset(toDate.Value.Year, toDate.Value.Month, toDate.Value.Day, 0, 0, 0, localOffset).AddDays(1).AddTicks(-1).ToUniversalTime()
-            : null;
-
-        return (fromUtc, toUtc);
-    }
+    private Task OpenDetailAsync(Guid saleId)
+        => DetailModal.OpenAsync(saleId);
 }
 
 public sealed class SaleReportItemViewModel

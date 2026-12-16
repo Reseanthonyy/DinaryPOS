@@ -12,6 +12,10 @@ using DinaryPOS.Application.Features.CashRegister.OpenCashRegister;
 using DinaryPOS.Application.Features.CashRegister.WithdrawCash;
 using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
+using DinaryPOS.Application.Features.Purchases.GetPurchaseDetail;
+using DinaryPOS.Application.Features.Reports.CancelSale;
+using DinaryPOS.Application.Features.Reports.GetSaleDetail;
+using DinaryPOS.Application.Features.Reports.ReturnSaleItem;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
 using DinaryPOS.Application.Features.Sales.PosCustomers;
@@ -280,7 +284,11 @@ public sealed partial class PosViewModel : PageViewModelBase
         GetCashRegisterCutDetailHandler getCutDetail,
         GetUnpaidPurchasesForCashHandler getUnpaidPurchases,
         GetExpenseCategoriesHandler getExpenseCategories,
-        IToastService toast)
+        IToastService toast,
+        GetSaleDetailHandler? getSaleDetail = null,
+        CancelSaleHandler? cancelSale = null,
+        ReturnSaleItemHandler? returnSaleItem = null,
+        GetPurchaseDetailHandler? getPurchaseDetail = null)
     {
         _session = session;
         _getCatalog = getCatalog;
@@ -302,7 +310,13 @@ public sealed partial class PosViewModel : PageViewModelBase
             {
                 ActiveShift = null;
                 await RefreshActiveShiftAsync();
-            });
+            },
+            getCutDetail: getCutDetail,
+            getSaleDetail: getSaleDetail,
+            cancelSale: cancelSale,
+            returnSaleItem: returnSaleItem,
+            getPurchaseDetail: getPurchaseDetail,
+            onShiftDataChangedAsync: RefreshActiveShiftAsync);
 
         EnsureAtLeastOneTicket();
         SelectTicket(_session.ActiveTicket ?? _session.Tickets[0]);

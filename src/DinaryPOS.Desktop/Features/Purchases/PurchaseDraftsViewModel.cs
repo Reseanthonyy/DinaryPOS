@@ -13,7 +13,6 @@ namespace DinaryPOS.Desktop.Features.Purchases;
 public sealed partial class PurchaseDraftsViewModel : PageViewModelBase
 {
     private readonly GetPurchasesHandler _getPurchases;
-    private readonly GetPurchaseDetailHandler _getPurchaseDetail;
     private readonly DeletePurchaseDraftHandler _deleteDraft;
     private readonly IToastService _toast;
     private int _loadVersion;
@@ -31,10 +30,6 @@ public sealed partial class PurchaseDraftsViewModel : PageViewModelBase
     [ObservableProperty]
     private string _pendingDeleteLabel = string.Empty;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDetailOpen))]
-    private PurchaseDetailModalViewModel? _selectedDetail;
-
     public PurchaseDraftsViewModel(
         GetPurchasesHandler getPurchases,
         GetPurchaseDetailHandler getPurchaseDetail,
@@ -42,10 +37,25 @@ public sealed partial class PurchaseDraftsViewModel : PageViewModelBase
         IToastService toast)
     {
         _getPurchases = getPurchases;
-        _getPurchaseDetail = getPurchaseDetail;
         _deleteDraft = deleteDraft;
         _toast = toast;
+        DetailModal = new PurchaseDetailDialogViewModel(
+            getPurchaseDetail,
+            toast,
+            onEditDraft: id => EditDraftRequested?.Invoke(this, id));
+        DetailModal.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(PurchaseDetailDialogViewModel.SelectedDetail)
+                or nameof(PurchaseDetailDialogViewModel.IsDetailOpen))
+            {
+                OnPropertyChanged(e.PropertyName);
+            }
+        };
     }
+
+    public PurchaseDetailDialogViewModel DetailModal { get; }
+
+    public PurchaseDetailModalViewModel? SelectedDetail => DetailModal.SelectedDetail;
 
     public override string ModuleKey => "purchases-drafts";
 
@@ -63,7 +73,7 @@ public sealed partial class PurchaseDraftsViewModel : PageViewModelBase
 
     public bool IsEmpty => !IsLoading && Drafts.Count == 0;
 
-    public bool IsDetailOpen => SelectedDetail is not null;
+    public bool IsDetailOpen => DetailModal.IsDetailOpen;
 
     public event EventHandler? NewPurchaseRequested;
 
@@ -127,30 +137,14 @@ public sealed partial class PurchaseDraftsViewModel : PageViewModelBase
     [RelayCommand]
     private void NewPurchase() => NewPurchaseRequested?.Invoke(this, EventArgs.Empty);
 
-    private async Task OpenDetailAsync(Guid purchaseId)
-    {
-        var detail = await _getPurchaseDetail.HandleAsync(purchaseId);
-        if (detail is not null)
-        {
-            SelectedDetail = new PurchaseDetailModalViewModel(detail);
-        }
-    }
+    private Task OpenDetailAsync(Guid purchaseId)
+        => DetailModal.OpenAsync(purchaseId);
 
     [RelayCommand]
-    private void CloseDetail() => SelectedDetail = null;
+    private void CloseDetail() => DetailModal.CloseDetail();
 
     [RelayCommand]
-    private void EditFromDetail()
-    {
-        if (SelectedDetail is null)
-        {
-            return;
-        }
-
-        var id = SelectedDetail.Dto.Id;
-        SelectedDetail = null;
-        EditDraftRequested?.Invoke(this, id);
-    }
+    private void EditFromDetail() => DetailModal.EditDraftCommand.Execute(null);
 
     private void RequestDelete(PurchaseSummaryDto dto)
     {

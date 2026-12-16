@@ -4,9 +4,17 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DinaryPOS.Application.Features.CashRegister;
 using DinaryPOS.Application.Features.CashRegister.CloseCashRegister;
+using DinaryPOS.Application.Features.CashRegister.GetCashRegisterCutDetail;
+using DinaryPOS.Application.Features.Purchases.GetPurchaseDetail;
+using DinaryPOS.Application.Features.Reports.CancelSale;
+using DinaryPOS.Application.Features.Reports.GetSaleDetail;
+using DinaryPOS.Application.Features.Reports.ReturnSaleItem;
 using DinaryPOS.Desktop.Common;
+using DinaryPOS.Desktop.Features.Purchases;
+using DinaryPOS.Desktop.Features.Reports;
 using DinaryPOS.Desktop.Services;
 using DinaryPOS.Domain.CashRegister;
+using DinaryPOS.Domain.Sales;
 
 namespace DinaryPOS.Desktop.Features.CashRegister;
 
@@ -20,11 +28,18 @@ public sealed record CashRegisterReconciliationRow(
     bool IsNegative = false,
     bool IsSummary = false,
     bool IsDifference = false,
-    bool IsDifferenceNegative = false);
+    bool IsDifferenceNegative = false,
+    string? ActionLabel = null,
+    IRelayCommand? ActionCommand = null)
+{
+    public bool HasAction => ActionCommand is not null && !string.IsNullOrWhiteSpace(ActionLabel);
+}
 
 public sealed class CashRegisterMovementRowViewModel
 {
-    public CashRegisterMovementRowViewModel(CashRegisterMovementDto dto)
+    public CashRegisterMovementRowViewModel(
+        CashRegisterMovementDto dto,
+        Func<Guid, Task>? onViewPurchaseDetail = null)
     {
         Dto = dto;
         TimeText = dto.OccurredAtUtc.ToLocalTime().ToString("dd/MM HH:mm", CultureInfo.InvariantCulture);
@@ -47,6 +62,15 @@ public sealed class CashRegisterMovementRowViewModel
                 $"{channelLabel} · {dto.SaleFolioSnapshot}",
             _ => channelLabel,
         };
+
+        CanViewPurchaseDetail = dto.Type == CashRegisterMovementType.CashWithdrawal
+            && dto.WithdrawalReason == CashWithdrawalReason.PurchasePayment
+            && dto.PurchaseId.HasValue
+            && onViewPurchaseDetail is not null;
+
+        ViewPurchaseDetailCommand = CanViewPurchaseDetail
+            ? new AsyncRelayCommand(() => onViewPurchaseDetail!(dto.PurchaseId!.Value))
+            : null;
     }
 
     public CashRegisterMovementDto Dto { get; }
@@ -64,13 +88,72 @@ public sealed class CashRegisterMovementRowViewModel
     public string UserDisplay { get; }
 
     public string AmountText { get; }
+
+    public bool CanViewPurchaseDetail { get; }
+
+    public IRelayCommand? ViewPurchaseDetailCommand { get; }
+}
+
+public sealed class CashRegisterSettledSaleRowViewModel
+{
+    public CashRegisterSettledSaleRowViewModel(
+        CashRegisterSettledSaleDto dto,
+        Func<Guid, Task> onViewDetail)
+    {
+        Dto = dto;
+        DateTimeDisplay = dto.SoldAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+        CustomerDisplay = string.IsNullOrWhiteSpace(dto.CustomerName)
+            ? "Público en general"
+            : dto.CustomerName;
+        PaymentMethodDisplay = dto.PaymentMethod switch
+        {
+            PaymentMethod.Card => "Tarjeta",
+            PaymentMethod.Transfer => "Transferencia",
+            PaymentMethod.Mixed => "Mixto",
+            _ => "Efectivo",
+        };
+        IsCancelled = dto.Status == SaleStatus.Cancelled;
+        HasPartialReturn = !IsCancelled && dto.RefundedAmount > 0m;
+        HasRefundedAmount = dto.RefundedAmount > 0m;
+        SettledAmountText = $"${dto.SettledAmount.ToString("N2", CultureInfo.InvariantCulture)}";
+        RefundedAmountText = $"Devuelto: -${dto.RefundedAmount.ToString("N2", CultureInfo.InvariantCulture)}";
+        ViewDetailCommand = new AsyncRelayCommand(() => onViewDetail(dto.Id));
+    }
+
+    public CashRegisterSettledSaleDto Dto { get; }
+
+    public Guid Id => Dto.Id;
+
+    public string FolioDisplay => Dto.FolioDisplay;
+
+    public string DateTimeDisplay { get; }
+
+    public string CustomerDisplay { get; }
+
+    public string PaymentMethodDisplay { get; }
+
+    public bool IsCancelled { get; }
+
+    public bool HasPartialReturn { get; }
+
+    public bool HasRefundedAmount { get; }
+
+    public string SettledAmountText { get; }
+
+    public string RefundedAmountText { get; }
+
+    public IRelayCommand ViewDetailCommand { get; }
 }
 
 public sealed partial class CashRegisterCutModalViewModel : ObservableObject
 {
     private readonly CloseCashRegisterHandler _closeCashRegister;
+    private readonly GetCashRegisterCutDetailHandler? _getCutDetail;
+    private readonly GetPurchaseDetailHandler? _getPurchaseDetail;
     private readonly IToastService _toast;
     private readonly Func<CashRegisterCutDetailDto, Task>? _onClosedAsync;
+    private readonly Func<Task>? _onShiftDataChangedAsync;
+    private readonly List<CashRegisterSettledSaleRowViewModel> _allSettledSales = [];
 
     private CashRegisterCutDetailDto? _detail;
 
@@ -148,15 +231,42 @@ public sealed partial class CashRegisterCutModalViewModel : ObservableObject
     [ObservableProperty]
     private bool _isLiveDifferenceBalanced = true;
 
+    [ObservableProperty]
+    private bool _isSettledSalesOpen;
+
+    [ObservableProperty]
+    private string _settledSalesSearchText = string.Empty;
+
     public CashRegisterCutModalViewModel(
         CloseCashRegisterHandler closeCashRegister,
         IToastService toast,
-        Func<CashRegisterCutDetailDto, Task>? onClosedAsync = null)
+        Func<CashRegisterCutDetailDto, Task>? onClosedAsync = null,
+        GetCashRegisterCutDetailHandler? getCutDetail = null,
+        GetSaleDetailHandler? getSaleDetail = null,
+        CancelSaleHandler? cancelSale = null,
+        ReturnSaleItemHandler? returnSaleItem = null,
+        GetPurchaseDetailHandler? getPurchaseDetail = null,
+        Func<Task>? onShiftDataChangedAsync = null)
     {
         _closeCashRegister = closeCashRegister;
         _toast = toast;
         _onClosedAsync = onClosedAsync;
+        _getCutDetail = getCutDetail;
+        _getPurchaseDetail = getPurchaseDetail;
+        _onShiftDataChangedAsync = onShiftDataChangedAsync;
+
+        SaleDetailModal = new SaleDetailModalViewModel(
+            getSaleDetail,
+            cancelSale,
+            returnSaleItem,
+            toast,
+            onMutatedAsync: _ => RefreshCurrentShiftDetailAsync());
+        PurchaseDetailModal = new PurchaseDetailDialogViewModel(getPurchaseDetail, toast);
     }
+
+    public SaleDetailModalViewModel SaleDetailModal { get; }
+
+    public PurchaseDetailDialogViewModel PurchaseDetailModal { get; }
 
     public ObservableCollection<CashRegisterReconciliationRow> SummaryRows { get; } = [];
 
@@ -165,6 +275,27 @@ public sealed partial class CashRegisterCutModalViewModel : ObservableObject
     public ObservableCollection<CashRegisterMovementRowViewModel> RefundsList { get; } = [];
 
     public ObservableCollection<CashRegisterMovementRowViewModel> WithdrawalsList { get; } = [];
+
+    public ObservableCollection<CashRegisterSettledSaleRowViewModel> FilteredSettledSales { get; } = [];
+
+    public int TotalSettledSalesCount => _allSettledSales.Count;
+
+    public int VisibleSettledSalesCount => FilteredSettledSales.Count;
+
+    public bool HasFilteredSettledSales => FilteredSettledSales.Count > 0;
+
+    public bool IsFilteredSettledSalesEmpty => IsSettledSalesOpen && FilteredSettledSales.Count == 0;
+
+    public string SettledSalesModalTitle => $"Ventas liquidadas · {FolioDisplay}";
+
+    public string SettledSalesFooterSummary
+    {
+        get
+        {
+            var settledTotal = FilteredSettledSales.Sum(r => r.Dto.SettledAmount);
+            return $"Mostrando {VisibleSettledSalesCount} de {TotalSettledSalesCount} {(TotalSettledSalesCount == 1 ? "ticket" : "tickets")} · Cobrado: ${settledTotal.ToString("N2", CultureInfo.InvariantCulture)}";
+        }
+    }
 
     public bool HasDeposits => DepositsList.Count > 0;
 
@@ -184,9 +315,81 @@ public sealed partial class CashRegisterCutModalViewModel : ObservableObject
 
     public void OpenDetail(CashRegisterCutDetailDto detail, bool startInClosingMode)
     {
+        IsSettledSalesOpen = false;
+        SettledSalesSearchText = string.Empty;
+        SaleDetailModal.CloseDetail();
+        PurchaseDetailModal.CloseDetail();
+
+        IsClosingMode = detail.Status == CashRegisterShiftStatus.Open && startInClosingMode;
+        PopulateFromDetail(detail);
+
+        CountedCashInputText = detail.ExpectedTotal.Cash.ToString("0.00", CultureInfo.InvariantCulture);
+        CountedCardInputText = detail.ExpectedTotal.Card.ToString("0.00", CultureInfo.InvariantCulture);
+        CountedTransferInputText = detail.ExpectedTotal.Transfer.ToString("0.00", CultureInfo.InvariantCulture);
+        ClosingNotesInput = string.Empty;
+        RecalculateLiveDifferences();
+
+        OnPropertyChanged(nameof(ModalTitle));
+        IsOpen = true;
+    }
+
+    partial void OnCountedCashInputTextChanged(string value) => RecalculateLiveDifferences();
+
+    partial void OnCountedCardInputTextChanged(string value) => RecalculateLiveDifferences();
+
+    partial void OnCountedTransferInputTextChanged(string value) => RecalculateLiveDifferences();
+
+    partial void OnSettledSalesSearchTextChanged(string value) => ApplySettledSalesFilter();
+
+    partial void OnIsSettledSalesOpenChanged(bool value) => OnPropertyChanged(nameof(IsFilteredSettledSalesEmpty));
+
+    [RelayCommand]
+    private void OpenSettledSales()
+    {
+        if (_allSettledSales.Count == 0)
+        {
+            return;
+        }
+
+        SettledSalesSearchText = string.Empty;
+        ApplySettledSalesFilter();
+        IsSettledSalesOpen = true;
+        OnPropertyChanged(nameof(SettledSalesModalTitle));
+    }
+
+    [RelayCommand]
+    private void CloseSettledSales() => IsSettledSalesOpen = false;
+
+    [RelayCommand]
+    private void SwitchToCloseMode()
+    {
+        if (IsOpenShift)
+        {
+            ErrorMessage = null;
+            IsClosingMode = true;
+            RecalculateLiveDifferences();
+        }
+    }
+
+    [RelayCommand]
+    public void Close()
+    {
+        if (IsSubmitting)
+        {
+            return;
+        }
+
+        IsSettledSalesOpen = false;
+        SaleDetailModal.CloseDetail();
+        PurchaseDetailModal.CloseDetail();
+        IsOpen = false;
+        ErrorMessage = null;
+    }
+
+    private void PopulateFromDetail(CashRegisterCutDetailDto detail)
+    {
         _detail = detail;
         IsOpenShift = detail.Status == CashRegisterShiftStatus.Open;
-        IsClosingMode = IsOpenShift && startInClosingMode;
         FolioDisplay = detail.FolioDisplay;
         StatusText = detail.Status == CashRegisterShiftStatus.Open ? "Abierto" : "Cerrado";
         UserDisplay = string.IsNullOrWhiteSpace(detail.UserName) ? "—" : detail.UserName;
@@ -201,7 +404,12 @@ public sealed partial class CashRegisterCutModalViewModel : ObservableObject
         SummaryRows.Clear();
         SummaryRows.Add(BuildRow("Fondo inicial", detail.OpeningFund, isPositive: true));
         SummaryRows.Add(BuildRow("Depósitos en efectivo", detail.Deposits, isPositive: true));
-        SummaryRows.Add(BuildRow("Ventas liquidadas", detail.SettledSales, isPositive: true));
+        SummaryRows.Add(BuildRow(
+            "Ventas liquidadas",
+            detail.SettledSales,
+            isPositive: true,
+            actionLabel: detail.SettledSalesList.Count > 0 ? $"Ver ({detail.SettledSalesList.Count})" : null,
+            actionCommand: detail.SettledSalesList.Count > 0 ? OpenSettledSalesCommand : null));
         SummaryRows.Add(BuildRow("Cancelaciones y devoluciones", detail.RefundsAndCancellations, isNegative: true));
         SummaryRows.Add(BuildRow("Retiros parciales", detail.PartialWithdrawals, isNegative: true));
         SummaryRows.Add(BuildRow("Total esperado", detail.ExpectedTotal, isSummary: true));
@@ -225,51 +433,70 @@ public sealed partial class CashRegisterCutModalViewModel : ObservableObject
         }
 
         WithdrawalsList.Clear();
+        Func<Guid, Task>? purchaseDetailOpener = _getPurchaseDetail is not null
+            ? purchaseId => PurchaseDetailModal.OpenAsync(purchaseId)
+            : null;
         foreach (var item in detail.WithdrawalsList)
         {
-            WithdrawalsList.Add(new CashRegisterMovementRowViewModel(item));
+            WithdrawalsList.Add(new CashRegisterMovementRowViewModel(item, purchaseDetailOpener));
         }
 
-        CountedCashInputText = detail.ExpectedTotal.Cash.ToString("0.00", CultureInfo.InvariantCulture);
-        CountedCardInputText = detail.ExpectedTotal.Card.ToString("0.00", CultureInfo.InvariantCulture);
-        CountedTransferInputText = detail.ExpectedTotal.Transfer.ToString("0.00", CultureInfo.InvariantCulture);
-        ClosingNotesInput = string.Empty;
-        RecalculateLiveDifferences();
+        _allSettledSales.Clear();
+        foreach (var sale in detail.SettledSalesList)
+        {
+            _allSettledSales.Add(new CashRegisterSettledSaleRowViewModel(
+                sale,
+                saleId => SaleDetailModal.OpenAsync(saleId)));
+        }
 
+        ApplySettledSalesFilter();
         OnPropertyChanged(nameof(HasDeposits));
         OnPropertyChanged(nameof(HasRefunds));
         OnPropertyChanged(nameof(HasWithdrawals));
-        OnPropertyChanged(nameof(ModalTitle));
-        IsOpen = true;
+        OnPropertyChanged(nameof(SettledSalesModalTitle));
     }
 
-    partial void OnCountedCashInputTextChanged(string value) => RecalculateLiveDifferences();
-
-    partial void OnCountedCardInputTextChanged(string value) => RecalculateLiveDifferences();
-
-    partial void OnCountedTransferInputTextChanged(string value) => RecalculateLiveDifferences();
-
-    [RelayCommand]
-    private void SwitchToCloseMode()
+    private void ApplySettledSalesFilter()
     {
-        if (IsOpenShift)
+        var query = (SettledSalesSearchText ?? string.Empty).Trim();
+        var compareInfo = CultureInfo.InvariantCulture.CompareInfo;
+        const CompareOptions compareOptions = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
+
+        FilteredSettledSales.Clear();
+        foreach (var row in _allSettledSales)
         {
-            ErrorMessage = null;
-            IsClosingMode = true;
-            RecalculateLiveDifferences();
+            if (string.IsNullOrEmpty(query)
+                || compareInfo.IndexOf(row.FolioDisplay, query, compareOptions) >= 0
+                || compareInfo.IndexOf(row.Dto.Folio.ToString(CultureInfo.InvariantCulture), query, compareOptions) >= 0
+                || compareInfo.IndexOf(row.CustomerDisplay, query, compareOptions) >= 0)
+            {
+                FilteredSettledSales.Add(row);
+            }
         }
+
+        OnPropertyChanged(nameof(TotalSettledSalesCount));
+        OnPropertyChanged(nameof(VisibleSettledSalesCount));
+        OnPropertyChanged(nameof(HasFilteredSettledSales));
+        OnPropertyChanged(nameof(IsFilteredSettledSalesEmpty));
+        OnPropertyChanged(nameof(SettledSalesFooterSummary));
     }
 
-    [RelayCommand]
-    public void Close()
+    private async Task RefreshCurrentShiftDetailAsync()
     {
-        if (IsSubmitting)
+        if (_detail is not null && _getCutDetail is not null)
         {
-            return;
+            var refreshed = await _getCutDetail.HandleAsync(_detail.ShiftId);
+            if (refreshed is not null)
+            {
+                PopulateFromDetail(refreshed);
+                RecalculateLiveDifferences();
+            }
         }
 
-        IsOpen = false;
-        ErrorMessage = null;
+        if (_onShiftDataChangedAsync is not null)
+        {
+            await _onShiftDataChangedAsync();
+        }
     }
 
     [RelayCommand]
@@ -350,7 +577,9 @@ public sealed partial class CashRegisterCutModalViewModel : ObservableObject
         bool isPositive = false,
         bool isNegative = false,
         bool isSummary = false,
-        bool isDifference = false)
+        bool isDifference = false,
+        string? actionLabel = null,
+        IRelayCommand? actionCommand = null)
         => new(
             Label: label,
             CashText: CurrencyFormatting.FormatSignedCurrency(totals.Cash),
@@ -361,7 +590,9 @@ public sealed partial class CashRegisterCutModalViewModel : ObservableObject
             IsNegative: isNegative,
             IsSummary: isSummary,
             IsDifference: isDifference,
-            IsDifferenceNegative: isDifference && totals.Total < 0m);
+            IsDifferenceNegative: isDifference && totals.Total < 0m,
+            ActionLabel: actionLabel,
+            ActionCommand: actionCommand);
 
     private static bool TryParseNonNegative(string? text, out decimal value)
     {

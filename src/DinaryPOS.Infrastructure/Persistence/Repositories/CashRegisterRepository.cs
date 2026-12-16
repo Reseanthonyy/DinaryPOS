@@ -546,10 +546,18 @@ internal sealed class CashRegisterRepository : ICashRegisterRepository
             .Where(s => s.CashRegisterShiftId == shift.Id)
             .Select(s => new
             {
+                s.Id,
+                s.Folio,
+                s.SoldAtUtc,
+                s.CustomerNameSnapshot,
+                s.UserNameSnapshot,
+                s.PaymentMethod,
+                s.Status,
                 s.CashAmount,
                 s.CardAmount,
                 s.TransferAmount,
                 s.ChangeAmount,
+                s.RefundedAmount,
             })
             .ToListAsync(cancellationToken);
 
@@ -557,11 +565,28 @@ internal sealed class CashRegisterRepository : ICashRegisterRepository
         decimal salesCard = 0m;
         decimal salesTransfer = 0m;
 
-        foreach (var sale in sales)
+        var settledSalesList = new List<CashRegisterSettledSaleDto>(sales.Count);
+
+        foreach (var sale in sales
+                     .OrderByDescending(s => s.SoldAtUtc)
+                     .ThenByDescending(s => s.Folio))
         {
-            salesCash += Math.Max(0m, sale.CashAmount - sale.ChangeAmount);
+            var netCash = Math.Max(0m, sale.CashAmount - sale.ChangeAmount);
+            salesCash += netCash;
             salesCard += sale.CardAmount;
             salesTransfer += sale.TransferAmount;
+
+            settledSalesList.Add(new CashRegisterSettledSaleDto(
+                Id: sale.Id,
+                Folio: sale.Folio,
+                FolioDisplay: $"#{sale.Folio:D6}",
+                SoldAtUtc: sale.SoldAtUtc,
+                CustomerName: sale.CustomerNameSnapshot,
+                UserName: sale.UserNameSnapshot,
+                PaymentMethod: sale.PaymentMethod,
+                Status: sale.Status,
+                SettledAmount: RoundCurrency(netCash + sale.CardAmount + sale.TransferAmount),
+                RefundedAmount: sale.RefundedAmount));
         }
 
         var movements = await db.CashRegisterMovements
@@ -633,7 +658,8 @@ internal sealed class CashRegisterRepository : ICashRegisterRepository
             ExpectedTotal: new CashRegisterChannelTotals(expectedCash, expectedCard, expectedTransfer),
             DepositsList: depositsList,
             RefundsList: refundsList,
-            WithdrawalsList: withdrawalsList);
+            WithdrawalsList: withdrawalsList,
+            SettledSalesList: settledSalesList);
     }
 
     private static CashRegisterCutDetailDto BuildDetailDto(CashRegisterShift shift, ShiftBreakdown breakdown)
@@ -679,7 +705,8 @@ internal sealed class CashRegisterRepository : ICashRegisterRepository
             DifferenceTotal: difference,
             DepositsList: breakdown.DepositsList,
             RefundsList: breakdown.RefundsList,
-            WithdrawalsList: breakdown.WithdrawalsList);
+            WithdrawalsList: breakdown.WithdrawalsList,
+            SettledSalesList: breakdown.SettledSalesList);
     }
 
     private static CashRegisterMovementDto MapMovement(CashRegisterMovement movement)
@@ -713,5 +740,6 @@ internal sealed class CashRegisterRepository : ICashRegisterRepository
         CashRegisterChannelTotals ExpectedTotal,
         IReadOnlyList<CashRegisterMovementDto> DepositsList,
         IReadOnlyList<CashRegisterMovementDto> RefundsList,
-        IReadOnlyList<CashRegisterMovementDto> WithdrawalsList);
+        IReadOnlyList<CashRegisterMovementDto> WithdrawalsList,
+        IReadOnlyList<CashRegisterSettledSaleDto> SettledSalesList);
 }

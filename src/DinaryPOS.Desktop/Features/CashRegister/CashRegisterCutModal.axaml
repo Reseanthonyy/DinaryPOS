@@ -1,6 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:common="using:DinaryPOS.Desktop.Common"
+             xmlns:purchases="using:DinaryPOS.Desktop.Features.Purchases"
+             xmlns:reports="using:DinaryPOS.Desktop.Features.Reports"
              xmlns:vm="using:DinaryPOS.Desktop.Features.CashRegister"
              x:Class="DinaryPOS.Desktop.Features.CashRegister.CashRegisterCutModal"
              x:DataType="vm:CashRegisterCutModalViewModel">
@@ -135,6 +137,15 @@
                                        FontWeight="SemiBold"
                                        IsVisible="{Binding IsSummary}"
                                        Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <Button Classes="secondary"
+                                    IsVisible="{Binding HasAction}"
+                                    MinHeight="22"
+                                    Height="24"
+                                    Padding="8,1"
+                                    Margin="4,0,0,0"
+                                    FontSize="11"
+                                    Content="{Binding ActionLabel}"
+                                    Command="{Binding ActionCommand}" />
                           </StackPanel>
                           <TextBlock Grid.Column="1" Classes="numeric" Text="{Binding CashText}" FontSize="12.5" TextAlignment="Right" VerticalAlignment="Center" />
                           <TextBlock Grid.Column="2" Classes="numeric" Text="{Binding CardText}" FontSize="12.5" TextAlignment="Right" VerticalAlignment="Center" />
@@ -320,7 +331,7 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:CashRegisterMovementRowViewModel">
                       <Border Classes="table-row" Padding="10,7">
-                        <Grid ColumnDefinitions="90,*,140,115,90">
+                        <Grid ColumnDefinitions="90,*,132,105,88,34">
                           <TextBlock Grid.Column="0" Classes="numeric" Text="{Binding TimeText}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
                           <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
                             <TextBlock Text="{Binding Concept}" FontSize="12.5" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
@@ -329,6 +340,20 @@
                           <TextBlock Grid.Column="2" Text="{Binding TagDisplay}" FontSize="11.5" Foreground="{DynamicResource AccentForegroundBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                           <TextBlock Grid.Column="3" Text="{Binding UserDisplay}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                           <TextBlock Grid.Column="4" Classes="numeric" Text="{Binding AmountText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource DangerTextBrush}" TextAlignment="Right" VerticalAlignment="Center" />
+                          <Button Grid.Column="5"
+                                  Classes="icon-btn"
+                                  Width="26"
+                                  Height="26"
+                                  HorizontalAlignment="Right"
+                                  VerticalAlignment="Center"
+                                  ToolTip.Tip="Ver detalle de compra"
+                                  IsVisible="{Binding CanViewPurchaseDetail}"
+                                  Command="{Binding ViewPurchaseDetailCommand}">
+                            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Eye}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                      Width="13"
+                                      Height="13"
+                                      Foreground="{DynamicResource TextSecondaryBrush}" />
+                          </Button>
                         </Grid>
                       </Border>
                     </DataTemplate>
@@ -340,5 +365,195 @@
         </ScrollViewer>
       </DockPanel>
     </Border>
+
+    <!-- Settled Sales Drill-Down Modal -->
+    <Grid IsVisible="{Binding IsSettledSalesOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}"
+          ZIndex="10">
+      <Border Classes="card"
+              Width="760"
+              MaxHeight="640"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <DockPanel LastChildFill="True">
+          <!-- Header -->
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Text="{Binding SettledSalesModalTitle}"
+                         FontSize="17"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextPrimaryBrush}" />
+              <Border CornerRadius="4"
+                      Padding="7,2"
+                      VerticalAlignment="Center"
+                      Background="{DynamicResource AccentSoftBrush}">
+                <TextBlock Classes="numeric"
+                           Text="{Binding TotalSettledSalesCount, StringFormat='{}{0} tickets'}"
+                           FontSize="11"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource AccentForegroundBrush}" />
+              </Border>
+            </StackPanel>
+            <Button Grid.Column="1"
+                    Classes="icon-btn"
+                    Command="{Binding CloseSettledSalesCommand}">
+              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="12"
+                        Height="12" />
+            </Button>
+          </Grid>
+
+          <!-- Search Box -->
+          <TextBox DockPanel.Dock="Top"
+                   Classes="fluent-input"
+                   Text="{Binding SettledSalesSearchText}"
+                   PlaceholderText="Buscar por folio o cliente..."
+                   Height="34"
+                   Margin="0,0,0,12">
+            <TextBox.InnerLeftContent>
+              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Search}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="14"
+                        Height="14"
+                        Margin="10,0,4,0"
+                        Foreground="{DynamicResource TextMutedBrush}" />
+            </TextBox.InnerLeftContent>
+          </TextBox>
+
+          <!-- Footer -->
+          <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
+            <TextBlock Grid.Column="0"
+                       Classes="numeric"
+                       Text="{Binding SettledSalesFooterSummary}"
+                       FontSize="12"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
+                       VerticalAlignment="Center" />
+            <Button Grid.Column="1"
+                    Classes="secondary"
+                    Content="Cerrar"
+                    Command="{Binding CloseSettledSalesCommand}" />
+          </Grid>
+
+          <!-- Settled Sales Table -->
+          <Border CornerRadius="6"
+                  BorderBrush="{DynamicResource BorderSubtleBrush}"
+                  BorderThickness="1"
+                  ClipToBounds="True">
+            <DockPanel LastChildFill="True">
+              <Border DockPanel.Dock="Top"
+                      Background="{DynamicResource SurfaceMutedBrush}"
+                      BorderBrush="{DynamicResource BorderSubtleBrush}"
+                      BorderThickness="0,0,0,1"
+                      Padding="12,8">
+                <Grid ColumnDefinitions="130,126,*,96,118,44">
+                  <TextBlock Grid.Column="0" Classes="table-header" Text="Folio" />
+                  <TextBlock Grid.Column="1" Classes="table-header" Text="Fecha y hora" />
+                  <TextBlock Grid.Column="2" Classes="table-header" Text="Cliente" />
+                  <TextBlock Grid.Column="3" Classes="table-header" Text="Pago" />
+                  <TextBlock Grid.Column="4" Classes="table-header" Text="Cobrado" TextAlignment="Right" />
+                  <TextBlock Grid.Column="5" Classes="table-header" Text="Ver" TextAlignment="Right" />
+                </Grid>
+              </Border>
+
+              <Grid>
+                <ScrollViewer IsVisible="{Binding HasFilteredSettledSales}"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                  <ItemsControl ItemsSource="{Binding FilteredSettledSales}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:CashRegisterSettledSaleRowViewModel">
+                        <Border Classes="table-row" Padding="12,8">
+                          <Grid ColumnDefinitions="130,126,*,96,118,44">
+                            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center" Margin="0,0,6,0">
+                              <TextBlock Classes="numeric"
+                                         Text="{Binding FolioDisplay}"
+                                         FontSize="12.5"
+                                         FontWeight="SemiBold"
+                                         Foreground="{DynamicResource AccentForegroundBrush}" />
+                              <Border IsVisible="{Binding IsCancelled}"
+                                      CornerRadius="4"
+                                      Padding="6,1"
+                                      HorizontalAlignment="Left"
+                                      Background="{DynamicResource DangerSoftBrush}">
+                                <TextBlock Text="Cancelado" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource DangerTextBrush}" />
+                              </Border>
+                              <Border IsVisible="{Binding HasPartialReturn}"
+                                      CornerRadius="4"
+                                      Padding="6,1"
+                                      HorizontalAlignment="Left"
+                                      Background="{DynamicResource WarningSoftBrush}">
+                                <TextBlock Text="Devol. parcial" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource WarningTextBrush}" />
+                              </Border>
+                            </StackPanel>
+                            <TextBlock Grid.Column="1"
+                                       Classes="numeric"
+                                       Text="{Binding DateTimeDisplay}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2"
+                                       Text="{Binding CustomerDisplay}"
+                                       FontSize="12.5"
+                                       FontWeight="Medium"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       Margin="0,0,8,0" />
+                            <TextBlock Grid.Column="3"
+                                       Text="{Binding PaymentMethodDisplay}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right">
+                              <TextBlock Classes="numeric"
+                                         Text="{Binding SettledAmountText}"
+                                         FontSize="12.5"
+                                         FontWeight="SemiBold"
+                                         Foreground="{DynamicResource TextPrimaryBrush}"
+                                         TextAlignment="Right" />
+                              <TextBlock IsVisible="{Binding HasRefundedAmount}"
+                                         Classes="numeric"
+                                         Text="{Binding RefundedAmountText}"
+                                         FontSize="10.5"
+                                         Foreground="{DynamicResource DangerTextBrush}"
+                                         TextAlignment="Right" />
+                            </StackPanel>
+                            <Button Grid.Column="5"
+                                    Classes="icon-btn"
+                                    Width="28"
+                                    Height="28"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    ToolTip.Tip="Ver detalle del ticket"
+                                    Command="{Binding ViewDetailCommand}">
+                              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Eye}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                        Width="14"
+                                        Height="14"
+                                        Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </Button>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+
+                <Grid IsVisible="{Binding IsFilteredSettledSalesEmpty}" Margin="24">
+                  <TextBlock Text="No se encontraron ventas que coincidan con la búsqueda."
+                             FontSize="13"
+                             Foreground="{DynamicResource TextMutedBrush}"
+                             HorizontalAlignment="Center"
+                             VerticalAlignment="Center" />
+                </Grid>
+              </Grid>
+            </DockPanel>
+          </Border>
+        </DockPanel>
+      </Border>
+    </Grid>
+
+    <!-- Nested Sale Detail & Purchase Detail Modals -->
+    <reports:SaleDetailModal DataContext="{Binding SaleDetailModal}" ZIndex="20" />
+    <purchases:PurchaseDetailModal DataContext="{Binding PurchaseDetailModal}" ZIndex="20" />
   </Grid>
 </UserControl>

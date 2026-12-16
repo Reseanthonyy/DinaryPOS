@@ -13,7 +13,6 @@ namespace DinaryPOS.Desktop.Features.Purchases;
 public sealed partial class CompletedPurchasesViewModel : PageViewModelBase
 {
     private readonly GetPurchasesHandler _getPurchases;
-    private readonly GetPurchaseDetailHandler _getPurchaseDetail;
     private int _loadVersion;
     private CancellationTokenSource? _searchDebounceCts;
     private CancellationTokenSource? _loadCts;
@@ -24,20 +23,30 @@ public sealed partial class CompletedPurchasesViewModel : PageViewModelBase
     [ObservableProperty]
     private bool _isLoading;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDetailOpen))]
-    private PurchaseDetailModalViewModel? _selectedDetail;
-
     public CompletedPurchasesViewModel(
         GetPurchasesHandler getPurchases,
         GetPurchaseDetailHandler getPurchaseDetail)
     {
         _getPurchases = getPurchases;
-        _getPurchaseDetail = getPurchaseDetail;
         Pagination = new PaginationStateViewModel(() => _ = LoadAsync(), defaultPageSize: 25);
+        DetailModal = new PurchaseDetailDialogViewModel(getPurchaseDetail);
+        DetailModal.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(PurchaseDetailDialogViewModel.SelectedDetail)
+                or nameof(PurchaseDetailDialogViewModel.IsDetailOpen))
+            {
+                OnPropertyChanged(e.PropertyName);
+            }
+        };
     }
 
     public PaginationStateViewModel Pagination { get; }
+
+    public PurchaseDetailDialogViewModel DetailModal { get; }
+
+    public PurchaseDetailModalViewModel? SelectedDetail => DetailModal.SelectedDetail;
+
+    public bool IsDetailOpen => DetailModal.IsDetailOpen;
 
     public override string ModuleKey => "purchases-completed";
 
@@ -54,8 +63,6 @@ public sealed partial class CompletedPurchasesViewModel : PageViewModelBase
     public bool HasPurchases => Purchases.Count > 0;
 
     public bool IsEmpty => !IsLoading && Purchases.Count == 0;
-
-    public bool IsDetailOpen => SelectedDetail is not null;
 
     public override void OnNavigatedTo()
     {
@@ -134,17 +141,11 @@ public sealed partial class CompletedPurchasesViewModel : PageViewModelBase
         }
     }
 
-    private async Task OpenDetailAsync(Guid purchaseId)
-    {
-        var detail = await _getPurchaseDetail.HandleAsync(purchaseId);
-        if (detail is not null)
-        {
-            SelectedDetail = new PurchaseDetailModalViewModel(detail);
-        }
-    }
+    private Task OpenDetailAsync(Guid purchaseId)
+        => DetailModal.OpenAsync(purchaseId);
 
     [RelayCommand]
-    private void CloseDetail() => SelectedDetail = null;
+    private void CloseDetail() => DetailModal.CloseDetail();
 }
 
 public sealed class CompletedPurchaseRowViewModel
@@ -193,6 +194,8 @@ public sealed class PurchaseDetailModalViewModel
     public bool IsDraft => Dto.Status == PurchaseStatus.Draft;
 
     public string Title => IsDraft ? $"Borrador {Dto.FolioDisplay}" : $"Compra {Dto.FolioDisplay}";
+
+    public string TotalLabel => IsDraft ? "Total estimado:" : "Total de compra:";
 
     public string DateTimeDisplay => (Dto.CompletedAtUtc ?? Dto.UpdatedAtUtc)
         .ToLocalTime()

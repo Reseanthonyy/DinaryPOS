@@ -297,6 +297,11 @@ public sealed class CashRegisterIntegrationTests : IAsyncLifetime
         Assert.Equal(-5m, closedCut1.Value.DifferenceTotal!.Cash);
         Assert.Single(closedCut1.Value.DepositsList);
         Assert.Equal(3, closedCut1.Value.WithdrawalsList.Count);
+        var closedSettledSale = Assert.Single(closedCut1.Value.SettledSalesList);
+        Assert.Equal(sale1.Value.SaleId, closedSettledSale.Id);
+        Assert.Equal(200m, closedSettledSale.SettledAmount);
+        Assert.Equal(0m, closedSettledSale.RefundedAmount);
+        Assert.Equal(Domain.Sales.SaleStatus.Completed, closedSettledSale.Status);
 
         // Closed shift appears in Closed page
         var closedPage = await getCuts.GetClosedPageAsync(new PageRequest(1, 25));
@@ -314,6 +319,10 @@ public sealed class CashRegisterIntegrationTests : IAsyncLifetime
         Assert.NotNull(closedCut1After);
         Assert.Equal(400m, closedCut1After.ExpectedTotal.Cash);
         Assert.Empty(closedCut1After.RefundsList);
+        var settledAfterCancel = Assert.Single(closedCut1After.SettledSalesList);
+        Assert.Equal(Domain.Sales.SaleStatus.Cancelled, settledAfterCancel.Status);
+        Assert.Equal(200m, settledAfterCancel.SettledAmount);
+        Assert.Equal(200m, settledAfterCancel.RefundedAmount);
 
         // Current open Shift #CJ0003 records Sale #1 refund ($150 cash + $50 card)
         var openCut3Detail = await getDetail.HandleAsync(shift3.Value.ShiftId);

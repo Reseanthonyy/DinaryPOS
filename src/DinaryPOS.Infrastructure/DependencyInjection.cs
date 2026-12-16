@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddTransient<ICatalogImportRepository, CatalogImportRepository>();
         services.AddTransient<IDashboardRepository, DashboardRepository>();
         services.AddTransient<IMonthlyProfitRepository, MonthlyProfitRepository>();
+        services.AddTransient<IProfitByProductRepository, ProfitByProductRepository>();
         services.AddSingleton<ITabularFileReader, TabularFileReader>();
         services.AddSingleton<ITabularFileWriter, TabularFileWriter>();
 

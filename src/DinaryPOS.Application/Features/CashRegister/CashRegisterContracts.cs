@@ -1,4 +1,5 @@
 using DinaryPOS.Domain.CashRegister;
+using DinaryPOS.Domain.Sales;
 
 namespace DinaryPOS.Application.Features.CashRegister;
 
@@ -69,6 +70,18 @@ public sealed record CashRegisterCutListItemDto(
     CashRegisterChannelTotals? Counted,
     CashRegisterChannelTotals? Difference);
 
+public sealed record CashRegisterSettledSaleDto(
+    Guid Id,
+    long Folio,
+    string FolioDisplay,
+    DateTimeOffset SoldAtUtc,
+    string? CustomerName,
+    string? UserName,
+    PaymentMethod PaymentMethod,
+    SaleStatus Status,
+    decimal SettledAmount,
+    decimal RefundedAmount);
+
 public sealed record CashRegisterCutDetailDto(
     Guid ShiftId,
     long Folio,
@@ -89,7 +102,8 @@ public sealed record CashRegisterCutDetailDto(
     CashRegisterChannelTotals? DifferenceTotal,
     IReadOnlyList<CashRegisterMovementDto> DepositsList,
     IReadOnlyList<CashRegisterMovementDto> RefundsList,
-    IReadOnlyList<CashRegisterMovementDto> WithdrawalsList);
+    IReadOnlyList<CashRegisterMovementDto> WithdrawalsList,
+    IReadOnlyList<CashRegisterSettledSaleDto> SettledSalesList);
 
 public sealed record WithdrawCashCommand(
     Guid ShiftId,

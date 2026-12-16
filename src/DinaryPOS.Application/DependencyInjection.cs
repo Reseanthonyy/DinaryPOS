@@ -43,6 +43,7 @@ using DinaryPOS.Application.Features.Purchases.SavePurchase;
 using DinaryPOS.Application.Features.Reports.CancelSale;
 using DinaryPOS.Application.Features.Reports.GetMonthlyExpenseDetails;
 using DinaryPOS.Application.Features.Reports.GetMonthlyProfit;
+using DinaryPOS.Application.Features.Reports.GetProfitByProduct;
 using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
 using DinaryPOS.Application.Features.Reports.ReturnSaleItem;
@@ -133,6 +134,7 @@ public static class DependencyInjection
         services.AddTransient<GetSaleDetailHandler>();
         services.AddTransient<GetMonthlyProfitHandler>();
         services.AddTransient<GetMonthlyExpenseDetailsHandler>();
+        services.AddTransient<GetProfitByProductHandler>();
         services.AddTransient<CancelSaleHandler>();
         services.AddTransient<ReturnSaleItemHandler>();
 

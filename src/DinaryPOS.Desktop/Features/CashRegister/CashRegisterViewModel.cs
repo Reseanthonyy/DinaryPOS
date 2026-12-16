@@ -6,6 +6,10 @@ using DinaryPOS.Application.Features.CashRegister;
 using DinaryPOS.Application.Features.CashRegister.CloseCashRegister;
 using DinaryPOS.Application.Features.CashRegister.GetCashRegisterCutDetail;
 using DinaryPOS.Application.Features.CashRegister.GetCashRegisterCuts;
+using DinaryPOS.Application.Features.Purchases.GetPurchaseDetail;
+using DinaryPOS.Application.Features.Reports.CancelSale;
+using DinaryPOS.Application.Features.Reports.GetSaleDetail;
+using DinaryPOS.Application.Features.Reports.ReturnSaleItem;
 using DinaryPOS.Desktop.Common;
 using DinaryPOS.Desktop.Controls;
 using DinaryPOS.Desktop.Services;
@@ -100,7 +104,11 @@ public sealed partial class CashRegisterViewModel : PageViewModelBase
         GetCashRegisterCutsHandler getCuts,
         GetCashRegisterCutDetailHandler getCutDetail,
         CloseCashRegisterHandler closeCashRegister,
-        IToastService toast)
+        IToastService toast,
+        GetSaleDetailHandler? getSaleDetail = null,
+        CancelSaleHandler? cancelSale = null,
+        ReturnSaleItemHandler? returnSaleItem = null,
+        GetPurchaseDetailHandler? getPurchaseDetail = null)
     {
         _getCuts = getCuts;
         _getCutDetail = getCutDetail;
@@ -109,7 +117,13 @@ public sealed partial class CashRegisterViewModel : PageViewModelBase
         CutModal = new CashRegisterCutModalViewModel(
             closeCashRegister,
             toast,
-            onClosedAsync: _ => LoadActiveTabAsync());
+            onClosedAsync: _ => LoadActiveTabAsync(),
+            getCutDetail: getCutDetail,
+            getSaleDetail: getSaleDetail,
+            cancelSale: cancelSale,
+            returnSaleItem: returnSaleItem,
+            getPurchaseDetail: getPurchaseDetail,
+            onShiftDataChangedAsync: LoadActiveTabAsync);
     }
 
     public override string ModuleKey => "cash-register";

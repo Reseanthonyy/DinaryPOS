@@ -40,7 +40,7 @@ public sealed class ViewLocator : IDataTemplate
         [typeof(SalesReportViewModel)] = () => new SalesReportView(),
         [typeof(SalesCollectionsReportViewModel)] = () => new ReportsView(),
         [typeof(SalesByCustomerReportViewModel)] = () => new ReportsView(),
-        [typeof(ProfitByProductReportViewModel)] = () => new ReportsView(),
+        [typeof(ProfitByProductReportViewModel)] = () => new ProfitByProductReportView(),
         [typeof(ProfitByCustomerReportViewModel)] = () => new ReportsView(),
         [typeof(MonthlyProfitReportViewModel)] = () => new MonthlyProfitReportView(),
         [typeof(PurchasesHubViewModel)] = () => new PurchasesHubView(),

@@ -15,6 +15,7 @@ using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountCatalog;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCountDetail;
 using DinaryPOS.Application.Features.InventoryCounts.GetInventoryCounts;
 using DinaryPOS.Application.Features.InventoryCounts.SaveInventoryCount;
+using DinaryPOS.Application.Features.Reports.GetProfitByProduct;
 using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
@@ -1260,6 +1261,8 @@ internal sealed class FakeCashRegisterRepository : ICashRegisterRepository
 
     public List<(Guid ShiftId, decimal Cash, decimal Card, decimal Transfer)> ShiftSales { get; } = [];
 
+    public List<(Guid ShiftId, CashRegisterSettledSaleDto Sale)> SettledSales { get; } = [];
+
     public List<UnpaidPurchaseOptionDto> UnpaidPurchases { get; } = [];
 
     public ActiveCashRegisterDto SeedOpenShift(decimal openingFund = 500m, Guid? userId = null, string? userName = "Cajero")
@@ -1510,6 +1513,13 @@ internal sealed class FakeCashRegisterRepository : ICashRegisterRepository
             ? new CashRegisterChannelTotals(shift.CashDifference.Value, shift.CardDifference ?? 0m, shift.TransferDifference ?? 0m)
             : null;
 
+        var settledSales = SettledSales
+            .Where(s => s.ShiftId == shift.Id)
+            .Select(s => s.Sale)
+            .OrderByDescending(s => s.SoldAtUtc)
+            .ThenByDescending(s => s.Folio)
+            .ToList();
+
         return new CashRegisterCutDetailDto(
             shift.Id,
             shift.Folio,
@@ -1530,7 +1540,8 @@ internal sealed class FakeCashRegisterRepository : ICashRegisterRepository
             diff,
             deposits,
             refunds,
-            withdrawals);
+            withdrawals,
+            settledSales);
     }
 
     private static CashRegisterMovementDto MapMovement(CashRegisterMovement m)
@@ -1558,4 +1569,105 @@ internal sealed class FakeCashExpenseCategoryRepository : IExpenseRepository
 
     public Task<Result> DeleteExpenseAsync(Guid expenseId, CancellationToken cancellationToken = default)
         => Task.FromResult(Result.Success());
+}
+
+internal sealed class FakeProfitByProductRepository : IProfitByProductRepository
+{
+    public List<ProfitByProductRowDto> Rows { get; } = [];
+
+    public ProfitByProductFilter? LastFilter { get; private set; }
+
+    public PageRequest? LastPageRequest { get; private set; }
+
+    public Task<ProfitByProductResultDto> GetProfitByProductAsync(
+        ProfitByProductFilter filter,
+        PageRequest? pageRequest = null,
+        CancellationToken cancellationToken = default)
+    {
+        LastFilter = filter;
+        LastPageRequest = pageRequest;
+
+        IEnumerable<ProfitByProductRowDto> query = Rows;
+
+        if (filter.OnlyWithoutSupplier)
+        {
+            query = query.Where(r => r.SupplierId is null);
+        }
+        else if (filter.SupplierId.HasValue)
+        {
+            query = query.Where(r => r.SupplierId == filter.SupplierId.Value);
+        }
+
+        if (filter.OnlyWithoutCategory)
+        {
+            query = query.Where(r => r.CategoryId is null);
+        }
+        else if (filter.CategoryId.HasValue)
+        {
+            query = query.Where(r => r.CategoryId == filter.CategoryId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.SearchText))
+        {
+            var term = filter.SearchText.Trim();
+            query = query.Where(r =>
+                (!string.IsNullOrWhiteSpace(r.Barcode) && r.Barcode.Contains(term, StringComparison.OrdinalIgnoreCase))
+                || r.ProductName.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || (!string.IsNullOrWhiteSpace(r.SupplierName) && r.SupplierName.Contains(term, StringComparison.OrdinalIgnoreCase))
+                || (!string.IsNullOrWhiteSpace(r.CategoryName) && r.CategoryName.Contains(term, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        var filtered = query.ToList();
+        var summary = new ProfitByProductSummaryDto(
+            ProductsCount: filtered.Count,
+            TotalUnitsSold: filtered.Sum(r => r.UnitsSold),
+            TotalSales: filtered.Sum(r => r.SalesTotal),
+            TotalCost: filtered.Sum(r => r.CostOfGoodsSold ?? 0m),
+            TotalTax: filtered.Sum(r => r.TaxTotal),
+            TotalProfit: filtered.Sum(r => r.Profit ?? 0m),
+            ItemsWithoutCostCount: filtered.Sum(r => r.ItemsWithoutCostCount));
+
+        var desc = pageRequest is null || string.IsNullOrWhiteSpace(pageRequest.SortBy)
+            ? true
+            : pageRequest.SortDirection == SortDirection.Descending;
+        var sortBy = pageRequest?.SortBy?.Trim().ToLowerInvariant() ?? "profit";
+
+        IEnumerable<ProfitByProductRowDto> ordered = sortBy switch
+        {
+            "barcode" => desc
+                ? filtered.OrderByDescending(r => r.Barcode ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+                : filtered.OrderBy(r => r.Barcode ?? string.Empty, StringComparer.OrdinalIgnoreCase),
+            "product" => desc
+                ? filtered.OrderByDescending(r => r.ProductName, StringComparer.OrdinalIgnoreCase)
+                : filtered.OrderBy(r => r.ProductName, StringComparer.OrdinalIgnoreCase),
+            "supplier" => desc
+                ? filtered.OrderByDescending(r => r.SupplierName ?? "Sin proveedor", StringComparer.OrdinalIgnoreCase)
+                : filtered.OrderBy(r => r.SupplierName ?? "Sin proveedor", StringComparer.OrdinalIgnoreCase),
+            "category" => desc
+                ? filtered.OrderByDescending(r => r.CategoryName ?? "Sin categoría", StringComparer.OrdinalIgnoreCase)
+                : filtered.OrderBy(r => r.CategoryName ?? "Sin categoría", StringComparer.OrdinalIgnoreCase),
+            "units" => desc ? filtered.OrderByDescending(r => r.UnitsSold) : filtered.OrderBy(r => r.UnitsSold),
+            "sales" => desc ? filtered.OrderByDescending(r => r.SalesTotal) : filtered.OrderBy(r => r.SalesTotal),
+            "cost" => desc
+                ? filtered.OrderByDescending(r => r.CostOfGoodsSold.HasValue).ThenByDescending(r => r.CostOfGoodsSold ?? 0m)
+                : filtered.OrderByDescending(r => r.CostOfGoodsSold.HasValue).ThenBy(r => r.CostOfGoodsSold ?? 0m),
+            "tax" => desc ? filtered.OrderByDescending(r => r.TaxTotal) : filtered.OrderBy(r => r.TaxTotal),
+            _ => desc
+                ? filtered.OrderByDescending(r => r.Profit.HasValue).ThenByDescending(r => r.Profit ?? 0m)
+                : filtered.OrderByDescending(r => r.Profit.HasValue).ThenBy(r => r.Profit ?? 0m),
+        };
+
+        var orderedList = ordered.ToList();
+        var pageSize = pageRequest?.NormalizedPageSize;
+        var requestedPage = pageRequest?.NormalizedPageNumber ?? 1;
+        var totalPages = pageSize is > 0 && orderedList.Count > 0
+            ? (int)Math.Ceiling(orderedList.Count / (double)pageSize.Value)
+            : 1;
+        var clampedPage = Math.Clamp(requestedPage, 1, totalPages);
+        var pagedRows = pageSize is > 0
+            ? orderedList.Skip((clampedPage - 1) * pageSize.Value).Take(pageSize.Value).ToList()
+            : orderedList;
+
+        return Task.FromResult(new ProfitByProductResultDto(pagedRows, summary, orderedList.Count, clampedPage, pageSize));
+    }
 }
