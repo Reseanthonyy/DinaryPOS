@@ -23,8 +23,8 @@ public sealed partial class DashboardViewModel : PageViewModelBase
 {
     private static readonly CultureInfo EsMxCulture = CultureInfo.GetCultureInfo("es-MX");
 
-    private static readonly SKColor PurchasesLightStroke = SKColor.Parse("#D97706");
-    private static readonly SKColor PurchasesDarkStroke = SKColor.Parse("#F59E0B");
+    private static readonly SKColor CostLightStroke = SKColor.Parse("#D97706");
+    private static readonly SKColor CostDarkStroke = SKColor.Parse("#F59E0B");
 
     private static readonly SKColor AxisLabelLight = SKColor.Parse("#616161");
     private static readonly SKColor AxisLabelDark = SKColor.Parse("#9E9E9E");
@@ -52,6 +52,12 @@ public sealed partial class DashboardViewModel : PageViewModelBase
     private DashboardPeriod _selectedPeriod = DashboardPeriod.Today;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsChartMonthSelected))]
+    [NotifyPropertyChangedFor(nameof(IsChartWeekSelected))]
+    [NotifyPropertyChangedFor(nameof(IsChartTodaySelected))]
+    private DashboardPeriod _selectedChartPeriod = DashboardPeriod.ThisMonth;
+
+    [ObservableProperty]
     private bool _isLoading;
 
     [ObservableProperty]
@@ -62,6 +68,9 @@ public sealed partial class DashboardViewModel : PageViewModelBase
     private string _periodRangeLabel = "Cargando información...";
 
     // KPI 1: Sales
+    [ObservableProperty]
+    private string _salesCardTitle = "Ventas de hoy";
+
     [ObservableProperty]
     private string _salesTotalText = "$0.00";
 
@@ -89,7 +98,10 @@ public sealed partial class DashboardViewModel : PageViewModelBase
     [NotifyPropertyChangedFor(nameof(HasMarginWarning))]
     private string? _marginCostWarningText;
 
-    // KPI 3: Expenses
+    // KPI 3: Expenses (always current calendar month)
+    [ObservableProperty]
+    private string _expensesCardTitle = $"Gastos de {EsMxCulture.DateTimeFormat.GetMonthName(DateTime.Now.Month).ToLower(EsMxCulture)}";
+
     [ObservableProperty]
     private string _expensesTotalText = "$0.00";
 
@@ -103,15 +115,15 @@ public sealed partial class DashboardViewModel : PageViewModelBase
     [ObservableProperty]
     private string _inventorySubtext = "0 productos activos";
 
-    // Chart
+    // Chart: Rentabilidad bruta (Ventas vs. Costo de lo vendido)
     [ObservableProperty]
-    private string _periodPurchasesText = "Compras concluidas: $0.00";
+    private string _chartSummaryText = "Ventas: $0.00 · Costo: $0.00 · Utilidad: $0.00";
 
     [ObservableProperty]
     private bool _hasChartActivity;
 
     [ObservableProperty]
-    private ISeries[] _cashFlowSeries = [];
+    private ISeries[] _profitabilitySeries = [];
 
     [ObservableProperty]
     private ICartesianAxis[] _xAxes = [];
@@ -171,6 +183,12 @@ public sealed partial class DashboardViewModel : PageViewModelBase
 
     public bool IsMonthSelected => SelectedPeriod == DashboardPeriod.ThisMonth;
 
+    public bool IsChartMonthSelected => SelectedChartPeriod == DashboardPeriod.ThisMonth;
+
+    public bool IsChartWeekSelected => SelectedChartPeriod == DashboardPeriod.Last7Days;
+
+    public bool IsChartTodaySelected => SelectedChartPeriod == DashboardPeriod.Today;
+
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
 
     public bool HasSalesTrend => !string.IsNullOrWhiteSpace(SalesTrendText);
@@ -197,19 +215,26 @@ public sealed partial class DashboardViewModel : PageViewModelBase
     [RelayCommand]
     private Task SelectPeriodAsync(string periodKey)
     {
-        var nextPeriod = periodKey switch
-        {
-            "week" => DashboardPeriod.Last7Days,
-            "month" => DashboardPeriod.ThisMonth,
-            _ => DashboardPeriod.Today,
-        };
-
-        if (nextPeriod == SelectedPeriod && _lastSummary is not null)
+        var nextPeriod = ParsePeriod(periodKey);
+        if (nextPeriod == SelectedPeriod)
         {
             return Task.CompletedTask;
         }
 
         SelectedPeriod = nextPeriod;
+        return LoadAsync();
+    }
+
+    [RelayCommand]
+    private Task SelectChartPeriodAsync(string periodKey)
+    {
+        var nextPeriod = ParsePeriod(periodKey);
+        if (nextPeriod == SelectedChartPeriod)
+        {
+            return Task.CompletedTask;
+        }
+
+        SelectedChartPeriod = nextPeriod;
         return LoadAsync();
     }
 
@@ -228,25 +253,21 @@ public sealed partial class DashboardViewModel : PageViewModelBase
     [RelayCommand]
     private void NavigateToExpenses() => _navigationService.NavigateTo<ExpensesHubViewModel>();
 
-    public async Task LoadAsync(CancellationToken cancellationToken = default)
+    public async Task LoadAsync()
     {
-        var requestId = ++_loadSequence;
+        var requestId = Interlocked.Increment(ref _loadSequence);
         IsLoading = true;
         ErrorMessage = null;
 
         try
         {
-            var summary = await _getSummaryHandler.HandleAsync(SelectedPeriod, cancellationToken);
+            var summary = await _getSummaryHandler.HandleAsync(SelectedPeriod, SelectedChartPeriod);
             if (requestId != _loadSequence)
             {
                 return;
             }
 
             ApplySummary(summary);
-        }
-        catch (OperationCanceledException)
-        {
-            // Ignore superseded requests
         }
         catch (InvalidOperationException ex)
         {
@@ -264,12 +285,29 @@ public sealed partial class DashboardViewModel : PageViewModelBase
         }
     }
 
+    private static DashboardPeriod ParsePeriod(string periodKey) => periodKey switch
+    {
+        "week" => DashboardPeriod.Last7Days,
+        "month" => DashboardPeriod.ThisMonth,
+        _ => DashboardPeriod.Today,
+    };
+
     private void ApplySummary(DashboardSummaryDto summary)
     {
         _lastSummary = summary;
         PeriodRangeLabel = summary.PeriodRangeLabel;
 
+        var monthName = string.IsNullOrWhiteSpace(summary.CurrentMonthName)
+            ? EsMxCulture.DateTimeFormat.GetMonthName(DateTime.Now.Month).ToLower(EsMxCulture)
+            : summary.CurrentMonthName;
+
         // KPI 1: Sales
+        SalesCardTitle = summary.Period switch
+        {
+            DashboardPeriod.Today => "Ventas de hoy",
+            DashboardPeriod.Last7Days => "Ventas (7 días)",
+            _ => $"Ventas de {monthName}",
+        };
         SalesTotalText = FormatCurrency(summary.SalesTotal);
         var ticketWord = summary.SalesTicketsCount == 1 ? "ticket" : "tickets";
         SalesSubtext = $"{summary.SalesTicketsCount} {ticketWord} · Promedio {FormatCurrency(summary.AverageTicket)}";
@@ -305,7 +343,8 @@ public sealed partial class DashboardViewModel : PageViewModelBase
             ? $"{summary.ItemsWithoutCostCount} renglón(es) vendidos sin costo registrado"
             : null;
 
-        // KPI 3: Expenses
+        // KPI 3: Expenses (current month)
+        ExpensesCardTitle = $"Gastos de {monthName}";
         ExpensesTotalText = FormatCurrency(summary.ExpensesTotal);
         var expenseWord = summary.ExpensesCount == 1 ? "movimiento" : "movimientos";
         ExpensesSubtext = $"{summary.ExpensesCount} {expenseWord}";
@@ -317,9 +356,13 @@ public sealed partial class DashboardViewModel : PageViewModelBase
             ? $"{summary.ActiveProductsCount} {activeWord}"
             : $"{summary.ActiveProductsCount} activos · {summary.LowStockTotalCount} en alerta";
 
-        // Chart summary
-        PeriodPurchasesText = $"Compras concluidas: {FormatCurrency(summary.PeriodPurchasesTotal)}";
-        HasChartActivity = summary.CashFlowSeries.Any(p => p.SalesTotal > 0m || p.PurchasesTotal > 0m);
+        // Chart summary (Rentabilidad bruta: Ventas vs. Costo de lo vendido)
+        var chartMarginSuffix = summary.ChartGrossMarginPercent.HasValue
+            ? $" ({summary.ChartGrossMarginPercent.Value.ToString("0.0", EsMxCulture)}%)"
+            : string.Empty;
+        ChartSummaryText =
+            $"Ventas: {FormatCurrency(summary.ChartSalesTotal)} · Costo: {FormatCurrency(summary.ChartCostOfGoodsSold)} · Utilidad: {FormatCurrency(summary.ChartGrossProfitTotal)}{chartMarginSuffix}";
+        HasChartActivity = summary.ProfitabilitySeries.Any(p => p.SalesTotal > 0m || p.CostOfGoodsSold > 0m);
         RebuildChart();
 
         // Low stock list
@@ -362,16 +405,16 @@ public sealed partial class DashboardViewModel : PageViewModelBase
 
     private void RebuildChart()
     {
-        var points = _lastSummary?.CashFlowSeries ?? [];
+        var points = _lastSummary?.ProfitabilitySeries ?? [];
         var labels = points.Select(p => p.Label).ToArray();
         var tooltipLabels = points.Select(p => p.TooltipLabel).ToArray();
         var salesValues = points.Select(p => p.SalesTotal).ToArray();
-        var purchaseValues = points.Select(p => p.PurchasesTotal).ToArray();
+        var costValues = points.Select(p => p.CostOfGoodsSold).ToArray();
 
         var palette = _themeService?.CurrentPalette ?? AppAccentPalette.Default;
         var salesStrokeColor = SKColor.Parse(_isDarkTheme ? palette.DarkForeground : palette.LightForeground);
         var salesFillColor = salesStrokeColor.WithAlpha(_isDarkTheme ? (byte)34 : (byte)30);
-        var purchasesStrokeColor = _isDarkTheme ? PurchasesDarkStroke : PurchasesLightStroke;
+        var costStrokeColor = _isDarkTheme ? CostDarkStroke : CostLightStroke;
         var axisLabelColor = _isDarkTheme ? AxisLabelDark : AxisLabelLight;
         var separatorColor = _isDarkTheme ? GridSeparatorDark : GridSeparatorLight;
 
@@ -381,7 +424,7 @@ public sealed partial class DashboardViewModel : PageViewModelBase
         string FormatXTooltip(int index)
             => index >= 0 && index < tooltipLabels.Length ? tooltipLabels[index] : string.Empty;
 
-        CashFlowSeries =
+        ProfitabilitySeries =
         [
             new LineSeries<decimal>
             {
@@ -391,20 +434,20 @@ public sealed partial class DashboardViewModel : PageViewModelBase
                 Fill = new SolidColorPaint(salesFillColor),
                 GeometryStroke = new SolidColorPaint(salesStrokeColor) { StrokeThickness = 2f },
                 GeometryFill = new SolidColorPaint(_isDarkTheme ? TooltipBgDark : TooltipBgLight),
-                GeometrySize = points.Count <= 16 ? 7 : 4,
+                GeometrySize = points.Count <= 16 ? 7 : 4.5,
                 LineSmoothness = 0.25,
                 XToolTipLabelFormatter = point => FormatXTooltip((int)Math.Round(point.Coordinate.SecondaryValue)),
                 YToolTipLabelFormatter = point => FormatCurrency((decimal)point.Coordinate.PrimaryValue),
             },
             new LineSeries<decimal>
             {
-                Name = "Compras",
-                Values = purchaseValues,
-                Stroke = new SolidColorPaint(purchasesStrokeColor) { StrokeThickness = 2f },
+                Name = "Costo",
+                Values = costValues,
+                Stroke = new SolidColorPaint(costStrokeColor) { StrokeThickness = 2f },
                 Fill = null,
-                GeometryStroke = new SolidColorPaint(purchasesStrokeColor) { StrokeThickness = 2f },
+                GeometryStroke = new SolidColorPaint(costStrokeColor) { StrokeThickness = 2f },
                 GeometryFill = new SolidColorPaint(_isDarkTheme ? TooltipBgDark : TooltipBgLight),
-                GeometrySize = points.Count <= 16 ? 6 : 3.5,
+                GeometrySize = points.Count <= 16 ? 6 : 4,
                 LineSmoothness = 0.25,
                 XToolTipLabelFormatter = point => FormatXTooltip((int)Math.Round(point.Coordinate.SecondaryValue)),
                 YToolTipLabelFormatter = point => FormatCurrency((decimal)point.Coordinate.PrimaryValue),
@@ -419,7 +462,7 @@ public sealed partial class DashboardViewModel : PageViewModelBase
                 LabelsPaint = new SolidColorPaint(axisLabelColor),
                 SeparatorsPaint = null,
                 TextSize = 11.5,
-                MinStep = points.Count > 18 ? 2 : 1,
+                MinStep = points.Count > 20 ? 2 : 1,
             },
         ];
 

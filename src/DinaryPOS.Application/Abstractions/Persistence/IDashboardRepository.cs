@@ -6,6 +6,7 @@ public interface IDashboardRepository
 {
     Task<DashboardSummaryDto> GetSummaryAsync(
         DashboardPeriod period,
+        DashboardPeriod chartPeriod,
         DateTimeOffset localNow,
         CancellationToken cancellationToken = default);
 }

@@ -130,6 +130,15 @@ public sealed class DashboardRepositoryIntegrationTests : IAsyncLifetime
         Assert.True(cancelledRes.IsSuccess);
         Assert.True((await cancelSale.CancelTicketAsync(cancelledRes.Value.SaleId)).IsSuccess);
 
+        // Earlier in the same month expense ($80) + Today expense ($120) -> fixed to full month ($200)
+        Assert.True((await saveExpense.HandleAsync(new SaveExpenseRequest(
+            Id: null,
+            Concept: "Agua",
+            CategoryId: null,
+            Amount: 80m,
+            ExpenseDate: new DateOnly(2026, 12, 2),
+            Notes: null))).IsSuccess);
+
         // Today expense ($120)
         Assert.True((await saveExpense.HandleAsync(new SaveExpenseRequest(
             Id: null,
@@ -151,10 +160,18 @@ public sealed class DashboardRepositoryIntegrationTests : IAsyncLifetime
         Assert.Equal(20m, summary.GrossProfitTotal);
         Assert.Equal(50.0m, summary.GrossMarginPercent);
         Assert.Equal(1, summary.ItemsWithoutCostCount);
-        Assert.Equal(120m, summary.ExpensesTotal);
-        Assert.Equal(1, summary.ExpensesCount);
+        Assert.Equal(200m, summary.ExpensesTotal);
+        Assert.Equal(2, summary.ExpensesCount);
+        Assert.Equal("diciembre", summary.CurrentMonthName);
         Assert.Equal(30m, summary.InventoryValueAtCost);
         Assert.Equal(3, summary.ActiveProductsCount);
+        // Default chartPeriod is ThisMonth -> days 01..08 (8 points) including yesterday's ($100) + today's ($70)
+        Assert.Equal(DashboardPeriod.ThisMonth, summary.ChartPeriod);
+        Assert.Equal(8, summary.ProfitabilitySeries.Count);
+        Assert.Equal(170m, summary.ChartSalesTotal);
+        Assert.Equal(70m, summary.ChartCostOfGoodsSold);
+        Assert.Equal(70m, summary.ChartGrossProfitTotal);
+        Assert.Equal(50.0m, summary.ChartGrossMarginPercent);
     }
 
     [Fact]
@@ -242,49 +259,62 @@ public sealed class DashboardRepositoryIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GetSummaryAsync_Last7Days_BuildsDailySalesVsPurchasesSeries()
+    public async Task GetSummaryAsync_IndependentPeriods_BuildsDailyProfitabilitySeriesIgnoringCancelled()
     {
-        var savePurchase = _services.GetRequiredService<SavePurchaseHandler>();
         var completeSale = _services.GetRequiredService<CompleteSaleHandler>();
+        var cancelSale = _services.GetRequiredService<CancelSaleHandler>();
         var dashboard = _services.GetRequiredService<GetDashboardSummaryHandler>();
 
-        var prodId = await CreateProductAsync("Refresco", stock: 20m, minStock: 5m, purchasePrice: 10m, salePrice: 15m);
+        var prodId = await CreateProductAsync("Refresco", stock: 50m, minStock: 5m, purchasePrice: 10m, salePrice: 15m);
 
-        // 3 days ago: completed purchase ($200)
+        // Dec 5 (3 days ago): 10 units ($150 sales, $100 cost, $50 gross profit, 33.3% margin)
         _clock.SetUtcNow(new DateTimeOffset(2026, 12, 5, 11, 0, 0, TimeSpan.Zero));
-        Assert.True((await savePurchase.HandleAsync(new SavePurchaseRequest(
-            PurchaseId: null,
-            SupplierId: null,
-            Notes: null,
-            AveragePurchasePrice: false,
-            CompleteNow: true,
-            Items: [new SavePurchaseItemRequest(prodId, 20m, 0m, false, 10m, 15m)]))).IsSuccess);
-
-        // Today: draft purchase ($500 - must be ignored) + sale ($150)
-        _clock.SetUtcNow(new DateTimeOffset(2026, 12, 8, 16, 0, 0, TimeSpan.Zero));
-        Assert.True((await savePurchase.HandleAsync(new SavePurchaseRequest(
-            PurchaseId: null,
-            SupplierId: null,
-            Notes: null,
-            AveragePurchasePrice: false,
-            CompleteNow: false,
-            Items: [new SavePurchaseItemRequest(prodId, 50m, 0m, false, 10m, 15m)]))).IsSuccess);
-
         Assert.True((await completeSale.HandleAsync(new CompleteSaleRequest(
             Items: [new(prodId, 10m)],
             CashAmount: 150m,
             CardAmount: 0m,
             TransferAmount: 0m))).IsSuccess);
 
-        var summary = await dashboard.HandleAsync(DashboardPeriod.Last7Days);
+        // Dec 8 (Today): 4 units ($60 sales, $40 cost, $20 profit) + cancelled sale (excluded)
+        _clock.SetUtcNow(new DateTimeOffset(2026, 12, 8, 16, 0, 0, TimeSpan.Zero));
+        Assert.True((await completeSale.HandleAsync(new CompleteSaleRequest(
+            Items: [new(prodId, 4m)],
+            CashAmount: 60m,
+            CardAmount: 0m,
+            TransferAmount: 0m))).IsSuccess);
 
-        Assert.Equal(7, summary.CashFlowSeries.Count);
-        Assert.Equal(150m, summary.SalesTotal);
-        Assert.Equal(200m, summary.PeriodPurchasesTotal);
-        Assert.Equal(200m, summary.CashFlowSeries[3].PurchasesTotal);
-        Assert.Equal(0m, summary.CashFlowSeries[3].SalesTotal);
-        Assert.Equal(150m, summary.CashFlowSeries[6].SalesTotal);
-        Assert.Equal(0m, summary.CashFlowSeries[6].PurchasesTotal);
+        var cancelled = await completeSale.HandleAsync(new CompleteSaleRequest(
+            Items: [new(prodId, 5m)],
+            CashAmount: 75m,
+            CardAmount: 0m,
+            TransferAmount: 0m));
+        Assert.True(cancelled.IsSuccess);
+        Assert.True((await cancelSale.CancelTicketAsync(cancelled.Value.SaleId)).IsSuccess);
+
+        // KPIs for Today ($60) while Chart is Last7Days (Dec 2..Dec 8 -> 7 days)
+        var summary = await dashboard.HandleAsync(DashboardPeriod.Today, DashboardPeriod.Last7Days);
+
+        Assert.Equal(DashboardPeriod.Today, summary.Period);
+        Assert.Equal(DashboardPeriod.Last7Days, summary.ChartPeriod);
+        Assert.Equal(60m, summary.SalesTotal);
+        Assert.Equal(7, summary.ProfitabilitySeries.Count);
+
+        var dec5 = summary.ProfitabilitySeries[3];
+        Assert.Equal(150m, dec5.SalesTotal);
+        Assert.Equal(100m, dec5.CostOfGoodsSold);
+        Assert.Equal(50m, dec5.GrossProfit);
+        Assert.Equal(33.3m, dec5.GrossMarginPercent);
+
+        var dec8 = summary.ProfitabilitySeries[6];
+        Assert.Equal(60m, dec8.SalesTotal);
+        Assert.Equal(40m, dec8.CostOfGoodsSold);
+        Assert.Equal(20m, dec8.GrossProfit);
+        Assert.Equal(33.3m, dec8.GrossMarginPercent);
+
+        Assert.Equal(210m, summary.ChartSalesTotal);
+        Assert.Equal(140m, summary.ChartCostOfGoodsSold);
+        Assert.Equal(70m, summary.ChartGrossProfitTotal);
+        Assert.Equal(33.3m, summary.ChartGrossMarginPercent);
     }
 
     private sealed class ManualUtcTimeProvider : TimeProvider

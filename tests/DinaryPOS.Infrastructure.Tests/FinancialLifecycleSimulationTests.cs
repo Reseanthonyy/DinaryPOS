@@ -330,14 +330,14 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
         // (P3 null, P4 $0, P5 stock -2 <= 0 ignored)
         const decimal expectedInventoryValue = 1037.16m;
 
-        // 1) TODAY (2026-12-08)
-        var dashToday = await dashboard.HandleAsync(DashboardPeriod.Today);
+        // 1) TODAY (2026-12-08) - KPIs for Today, Chart explicitly requested for Today (hourly), Expenses fixed to full Dec
+        var dashToday = await dashboard.HandleAsync(DashboardPeriod.Today, DashboardPeriod.Today);
         var reportToday = await getSalesReport.HandleAsync(new SalesReportFilter(
             FromUtc: Local(2026, 12, 8, 0, 0).ToUniversalTime(),
             ToUtc: Local(2026, 12, 9, 0, 0).AddTicks(-1).ToUniversalTime()));
-        var expToday = await getExpenses.HandleAsync(new ExpensesFilter(
-            FromDate: new DateOnly(2026, 12, 8),
-            ToDate: new DateOnly(2026, 12, 8)));
+        var expMonth = await getExpenses.HandleAsync(new ExpensesFilter(
+            FromDate: new DateOnly(2026, 12, 1),
+            ToDate: new DateOnly(2026, 12, 31)));
 
         Assert.Equal(360.00m, dashToday.SalesTotal);
         Assert.Equal(reportToday.Summary.TotalSold, dashToday.SalesTotal);
@@ -348,21 +348,17 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
         Assert.Equal(-6.4m, dashToday.GrossMarginPercent); // -22.86 / 360.00 * 100
         Assert.Equal(reportToday.Summary.ItemsWithoutCostCount, dashToday.ItemsWithoutCostCount);
         Assert.Equal(0, dashToday.ItemsWithoutCostCount);
-        Assert.Equal(85.50m, dashToday.ExpensesTotal);
-        Assert.Equal(expToday.TotalAmount, dashToday.ExpensesTotal);
-        Assert.Equal(21.60m, dashToday.PeriodPurchasesTotal);
+        Assert.Equal(5585.50m, dashToday.ExpensesTotal); // Always full current month (Dec)
+        Assert.Equal(expMonth.TotalAmount, dashToday.ExpensesTotal);
         Assert.Equal(expectedInventoryValue, dashToday.InventoryValueAtCost);
-        Assert.Equal(dashToday.SalesTotal, dashToday.CashFlowSeries.Sum(p => p.SalesTotal));
-        Assert.Equal(dashToday.PeriodPurchasesTotal, dashToday.CashFlowSeries.Sum(p => p.PurchasesTotal));
+        Assert.Equal(dashToday.SalesTotal, dashToday.ProfitabilitySeries.Sum(p => p.SalesTotal));
+        Assert.Equal(dashToday.ChartCostOfGoodsSold, dashToday.ProfitabilitySeries.Sum(p => p.CostOfGoodsSold));
 
         // 2) LAST 7 DAYS (2026-12-02 .. 2026-12-08)
-        var dashWeek = await dashboard.HandleAsync(DashboardPeriod.Last7Days);
+        var dashWeek = await dashboard.HandleAsync(DashboardPeriod.Last7Days, DashboardPeriod.Last7Days);
         var reportWeek = await getSalesReport.HandleAsync(new SalesReportFilter(
             FromUtc: Local(2026, 12, 2, 0, 0).ToUniversalTime(),
             ToUtc: Local(2026, 12, 9, 0, 0).AddTicks(-1).ToUniversalTime()));
-        var expWeek = await getExpenses.HandleAsync(new ExpensesFilter(
-            FromDate: new DateOnly(2026, 12, 2),
-            ToDate: new DateOnly(2026, 12, 8)));
 
         Assert.Equal(400.20m, dashWeek.SalesTotal);
         Assert.Equal(reportWeek.Summary.TotalSold, dashWeek.SalesTotal);
@@ -373,21 +369,17 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
         Assert.Equal(-3.6m, dashWeek.GrossMarginPercent); // -13.66 / (20 + 360) * 100 = -3.5947 -> -3.6%
         Assert.Equal(2, dashWeek.ItemsWithoutCostCount); // P3 (null) + P4 ($0.00)
         Assert.Equal(reportWeek.Summary.ItemsWithoutCostCount, dashWeek.ItemsWithoutCostCount);
-        Assert.Equal(85.50m, dashWeek.ExpensesTotal); // Excludes Dec 1 rent & Dec 15 future expense
-        Assert.Equal(expWeek.TotalAmount, dashWeek.ExpensesTotal);
-        Assert.Equal(201.60m, dashWeek.PeriodPurchasesTotal); // $180.00 + $21.60 (excludes $999 draft)
+        Assert.Equal(5585.50m, dashWeek.ExpensesTotal); // Always full current month (Dec)
+        Assert.Equal(expMonth.TotalAmount, dashWeek.ExpensesTotal);
         Assert.Equal(expectedInventoryValue, dashWeek.InventoryValueAtCost);
-        Assert.Equal(dashWeek.SalesTotal, dashWeek.CashFlowSeries.Sum(p => p.SalesTotal));
-        Assert.Equal(dashWeek.PeriodPurchasesTotal, dashWeek.CashFlowSeries.Sum(p => p.PurchasesTotal));
+        Assert.Equal(dashWeek.SalesTotal, dashWeek.ProfitabilitySeries.Sum(p => p.SalesTotal));
+        Assert.Equal(dashWeek.ChartCostOfGoodsSold, dashWeek.ProfitabilitySeries.Sum(p => p.CostOfGoodsSold));
 
-        // 3) THIS MONTH (2026-12-01..2026-12-08 sales/purchases; 2026-12-01..2026-12-31 expenses!)
-        var dashMonth = await dashboard.HandleAsync(DashboardPeriod.ThisMonth);
+        // 3) THIS MONTH (2026-12-01..2026-12-08 sales; 2026-12-01..2026-12-31 expenses)
+        var dashMonth = await dashboard.HandleAsync(DashboardPeriod.ThisMonth, DashboardPeriod.ThisMonth);
         var reportMonth = await getSalesReport.HandleAsync(new SalesReportFilter(
             FromUtc: Local(2026, 12, 1, 0, 0).ToUniversalTime(),
             ToUtc: Local(2026, 12, 9, 0, 0).AddTicks(-1).ToUniversalTime()));
-        var expMonth = await getExpenses.HandleAsync(new ExpensesFilter(
-            FromDate: new DateOnly(2026, 12, 1),
-            ToDate: new DateOnly(2026, 12, 31)));
 
         Assert.Equal(400.20m, dashMonth.SalesTotal);
         Assert.Equal(reportMonth.Summary.TotalSold, dashMonth.SalesTotal);
@@ -399,10 +391,10 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
         Assert.Equal(5585.50m, dashMonth.ExpensesTotal); // $4,000 + $1,500 + $85.50
         Assert.Equal(expMonth.TotalAmount, dashMonth.ExpensesTotal);
         Assert.Equal(3, dashMonth.ExpensesCount);
-        Assert.Equal(201.60m, dashMonth.PeriodPurchasesTotal);
+        Assert.Equal(393.66m, dashMonth.ChartCostOfGoodsSold);
         Assert.Equal(expectedInventoryValue, dashMonth.InventoryValueAtCost);
-        Assert.Equal(dashMonth.SalesTotal, dashMonth.CashFlowSeries.Sum(p => p.SalesTotal));
-        Assert.Equal(dashMonth.PeriodPurchasesTotal, dashMonth.CashFlowSeries.Sum(p => p.PurchasesTotal));
+        Assert.Equal(dashMonth.SalesTotal, dashMonth.ProfitabilitySeries.Sum(p => p.SalesTotal));
+        Assert.Equal(dashMonth.ChartCostOfGoodsSold, dashMonth.ProfitabilitySeries.Sum(p => p.CostOfGoodsSold));
 
         // 4) UTILIDAD MENSUAL (all 14 months reconciled newest-first)
         var monthly = await getMonthlyProfit.HandleAsync();
@@ -543,9 +535,9 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
 
         // At 23:45 local Dec 8: belongs to Today and bucket 23h
         _clock.SetLocal(Local(2026, 12, 8, 23, 45));
-        var dec8Today = await dashboard.HandleAsync(DashboardPeriod.Today);
+        var dec8Today = await dashboard.HandleAsync(DashboardPeriod.Today, DashboardPeriod.Today);
         Assert.Equal(30m, dec8Today.SalesTotal);
-        Assert.Equal(30m, dec8Today.CashFlowSeries.Single(p => p.Label == "23h").SalesTotal);
+        Assert.Equal(30m, dec8Today.ProfitabilitySeries.Single(p => p.Label == "23h").SalesTotal);
 
         // At 08:00 local Dec 9: Today must be $0, PreviousPeriodSalesTotal must be $30
         _clock.SetLocal(Local(2026, 12, 9, 8, 0));
@@ -746,7 +738,7 @@ public sealed class FinancialLifecycleSimulationTests : IAsyncLifetime
         Assert.Equal(228.56m, dashMonth.SalesTotal);
         Assert.Equal(56.00m, dashMonth.GrossProfitTotal);
         Assert.Equal(25.7m, dashMonth.GrossMarginPercent); // 56 / 218 * 100 = 25.688% -> 25.7%
-        Assert.Equal(760.00m, dashMonth.PeriodPurchasesTotal);
+        Assert.Equal(162.00m, dashMonth.ChartCostOfGoodsSold);
         Assert.Equal(760.00m, Assert.Single(completedPurchases).Total);
         Assert.Equal(2089.50m, dashMonth.ExpensesTotal);
         Assert.Equal(4, dashMonth.ExpensesCount);

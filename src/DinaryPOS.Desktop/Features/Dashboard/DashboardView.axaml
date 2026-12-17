@@ -64,7 +64,7 @@
           <StackPanel Spacing="6">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Grid.Column="0"
-                         Text="Ventas del periodo"
+                         Text="{Binding SalesCardTitle}"
                          FontSize="12"
                          FontWeight="SemiBold"
                          Foreground="{DynamicResource TextMutedBrush}"
@@ -143,12 +143,12 @@
           </StackPanel>
         </Border>
 
-        <!-- KPI 3: Expenses -->
+        <!-- KPI 3: Expenses (current calendar month) -->
         <Border Grid.Column="4" Classes="card" Padding="16,14">
           <StackPanel Spacing="6">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Grid.Column="0"
-                         Text="Gastos del periodo"
+                         Text="{Binding ExpensesCardTitle}"
                          FontSize="12"
                          FontWeight="SemiBold"
                          Foreground="{DynamicResource TextMutedBrush}"
@@ -210,21 +210,22 @@
         </Border>
       </Grid>
 
-      <!-- Main Cash Flow Line Chart: Ventas vs. Compras -->
+      <!-- Main Profitability Line Chart: Ventas vs. Costo de lo vendido -->
       <Border Classes="card" Padding="18,16">
         <StackPanel Spacing="12">
-          <Grid ColumnDefinitions="*,Auto">
-            <StackPanel Grid.Column="0" Spacing="2">
-              <TextBlock Classes="subtitle" Text="Ventas vs. Compras" />
+          <Grid ColumnDefinitions="*,Auto,Auto">
+            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+              <TextBlock Classes="subtitle" Text="Rentabilidad bruta" />
               <TextBlock Classes="numeric"
-                         Text="{Binding PeriodPurchasesText}"
+                         Text="{Binding ChartSummaryText}"
                          FontSize="12"
                          Foreground="{DynamicResource TextMutedBrush}" />
             </StackPanel>
 
             <StackPanel Grid.Column="1"
                         Orientation="Horizontal"
-                        Spacing="16"
+                        Spacing="14"
+                        Margin="0,0,18,0"
                         VerticalAlignment="Center">
               <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                 <Border Width="10"
@@ -241,16 +242,37 @@
                         Height="10"
                         CornerRadius="4"
                         Background="{DynamicResource WarningTextBrush}" />
-                <TextBlock Text="Compras"
+                <TextBlock Text="Costo de lo vendido"
                            FontSize="12"
                            FontWeight="Medium"
                            Foreground="{DynamicResource TextSecondaryBrush}" />
               </StackPanel>
             </StackPanel>
+
+            <StackPanel Grid.Column="2"
+                        Orientation="Horizontal"
+                        Spacing="6"
+                        VerticalAlignment="Center">
+              <Button Classes="filter-chip"
+                      Classes.active="{Binding IsChartMonthSelected}"
+                      Command="{Binding SelectChartPeriodCommand}"
+                      CommandParameter="month"
+                      Content="Este mes" />
+              <Button Classes="filter-chip"
+                      Classes.active="{Binding IsChartWeekSelected}"
+                      Command="{Binding SelectChartPeriodCommand}"
+                      CommandParameter="week"
+                      Content="7 días" />
+              <Button Classes="filter-chip"
+                      Classes.active="{Binding IsChartTodaySelected}"
+                      Command="{Binding SelectChartPeriodCommand}"
+                      CommandParameter="today"
+                      Content="Hoy" />
+            </StackPanel>
           </Grid>
 
           <Grid Height="245">
-            <lvc:CartesianChart Series="{Binding CashFlowSeries}"
+            <lvc:CartesianChart Series="{Binding ProfitabilitySeries}"
                                 XAxes="{Binding XAxes}"
                                 YAxes="{Binding YAxes}"
                                 LegendPosition="Hidden"
@@ -265,7 +287,7 @@
                     Padding="14,8"
                     Background="{DynamicResource SurfaceMutedBrush}"
                     IsHitTestVisible="False">
-              <TextBlock Text="Sin ventas ni compras registradas en este periodo."
+              <TextBlock Text="Sin ventas registradas en este periodo."
                          FontSize="12.5"
                          Foreground="{DynamicResource TextMutedBrush}" />
             </Border>

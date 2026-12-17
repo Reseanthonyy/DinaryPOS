@@ -9,11 +9,13 @@ public enum DashboardPeriod
     ThisMonth,
 }
 
-public sealed record DashboardCashFlowPointDto(
+public sealed record DashboardProfitabilityPointDto(
     string Label,
     string TooltipLabel,
     decimal SalesTotal,
-    decimal PurchasesTotal);
+    decimal CostOfGoodsSold,
+    decimal GrossProfit,
+    decimal? GrossMarginPercent);
 
 public sealed record DashboardLowStockItemDto(
     Guid ProductId,
@@ -36,7 +38,9 @@ public sealed record DashboardTopProductDto(
 
 public sealed record DashboardSummaryDto(
     DashboardPeriod Period,
+    DashboardPeriod ChartPeriod,
     string PeriodRangeLabel,
+    string CurrentMonthName,
     decimal SalesTotal,
     decimal PreviousPeriodSalesTotal,
     decimal? SalesChangePercent,
@@ -50,8 +54,11 @@ public sealed record DashboardSummaryDto(
     decimal InventoryValueAtCost,
     int ActiveProductsCount,
     int LowStockTotalCount,
-    decimal PeriodPurchasesTotal,
-    IReadOnlyList<DashboardCashFlowPointDto> CashFlowSeries,
+    decimal ChartSalesTotal,
+    decimal ChartCostOfGoodsSold,
+    decimal ChartGrossProfitTotal,
+    decimal? ChartGrossMarginPercent,
+    IReadOnlyList<DashboardProfitabilityPointDto> ProfitabilitySeries,
     IReadOnlyList<DashboardLowStockItemDto> LowStockItems,
     IReadOnlyList<DashboardTopProductDto> TopProducts);
 
@@ -70,6 +77,7 @@ public sealed class GetDashboardSummaryHandler
 
     public Task<DashboardSummaryDto> HandleAsync(
         DashboardPeriod period,
+        DashboardPeriod chartPeriod = DashboardPeriod.ThisMonth,
         CancellationToken cancellationToken = default)
-        => _repository.GetSummaryAsync(period, _timeProvider.GetLocalNow(), cancellationToken);
+        => _repository.GetSummaryAsync(period, chartPeriod, _timeProvider.GetLocalNow(), cancellationToken);
 }

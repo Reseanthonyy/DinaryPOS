@@ -1,7 +1,6 @@
 using System.Globalization;
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Features.Dashboard.GetDashboardSummary;
-using DinaryPOS.Domain.Purchases;
 using DinaryPOS.Domain.Sales;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,24 +19,35 @@ internal sealed class DashboardRepository : IDashboardRepository
 
     public async Task<DashboardSummaryDto> GetSummaryAsync(
         DashboardPeriod period,
+        DashboardPeriod chartPeriod,
         DateTimeOffset localNow,
         CancellationToken cancellationToken = default)
     {
         var offset = localNow.Offset;
         var todayDate = localNow.Date;
-        var (fromLocal, toLocalExclusive, prevFromLocal, prevToLocalExclusive, fromDate, toDate, rangeLabel) =
+        var (fromLocal, toLocalExclusive, prevFromLocal, prevToLocalExclusive, rangeLabel) =
             ResolvePeriodRanges(period, todayDate);
+        var (chartFromLocal, chartToLocalExclusive, _, _, _) =
+            ResolvePeriodRanges(chartPeriod, todayDate);
 
         var fromUtc = ToUtc(fromLocal, offset);
         var toUtc = ToUtc(toLocalExclusive, offset);
         var prevFromUtc = ToUtc(prevFromLocal, offset);
         var prevToUtc = ToUtc(prevToLocalExclusive, offset);
+        var chartFromUtc = ToUtc(chartFromLocal, offset);
+        var chartToUtc = ToUtc(chartToLocalExclusive, offset);
+
+        var queryFromUtc = prevFromUtc < chartFromUtc ? prevFromUtc : chartFromUtc;
+        if (fromUtc < queryFromUtc)
+        {
+            queryFromUtc = fromUtc;
+        }
 
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         var rawSales = await db.Sales
             .AsNoTracking()
-            .Where(s => s.Status == SaleStatus.Completed && s.SoldAtUtc >= prevFromUtc && s.SoldAtUtc < toUtc)
+            .Where(s => s.Status == SaleStatus.Completed && s.SoldAtUtc >= queryFromUtc && s.SoldAtUtc < toUtc)
             .Select(s => new
             {
                 s.SoldAtUtc,
@@ -59,69 +69,92 @@ internal sealed class DashboardRepository : IDashboardRepository
             })
             .ToListAsync(cancellationToken);
 
-        var currentSales = new List<(DateTimeOffset LocalAt, decimal Total)>();
+        var salesTotal = 0m;
+        var salesTicketsCount = 0;
         var previousSalesTotal = 0m;
         var grossProfitTotal = 0m;
         var subtotalWithCost = 0m;
         var itemsWithoutCostCount = 0;
         var topProductsAccumulator = new Dictionary<Guid, TopProductAccumulator>();
 
+        var chartSalesTotal = 0m;
+        var chartCostOfGoodsSold = 0m;
+        var chartGrossProfitTotal = 0m;
+        var chartSubtotalWithCost = 0m;
+        var chartEntries = new List<ChartSaleEntry>();
+
         foreach (var sale in rawSales)
         {
             var saleUtc = sale.SoldAtUtc.ToUniversalTime();
-            if (saleUtc >= fromUtc && saleUtc < toUtc)
+            if (saleUtc >= prevFromUtc && saleUtc < prevToUtc)
             {
-                var saleLocal = saleUtc.ToOffset(offset);
-                currentSales.Add((saleLocal, sale.Total));
+                previousSalesTotal += sale.Total;
+            }
 
-                foreach (var item in sale.Items)
+            var inPeriod = saleUtc >= fromUtc && saleUtc < toUtc;
+            var inChart = saleUtc >= chartFromUtc && saleUtc < chartToUtc;
+
+            if (!inPeriod && !inChart)
+            {
+                continue;
+            }
+
+            var saleLocal = saleUtc.ToOffset(offset);
+            var saleCost = 0m;
+            var saleProfit = 0m;
+            var saleSubtotalWithCost = 0m;
+
+            foreach (var item in sale.Items)
+            {
+                var activeQty = Math.Max(0m, item.Quantity - item.ReturnedQuantity);
+                if (activeQty <= 0m)
                 {
-                    var activeQty = Math.Max(0m, item.Quantity - item.ReturnedQuantity);
-                    if (activeQty <= 0m)
-                    {
-                        continue;
-                    }
+                    continue;
+                }
 
-                    decimal lineSubtotal;
-                    decimal lineTotal;
-                    if (item.ReturnedQuantity > 0m)
-                    {
-                        var activeAmounts = SalePricingCalculator.CalculateLine(
-                            activeQty,
-                            item.UnitPrice,
-                            item.DiscountPercent,
-                            item.TaxRate);
-                        lineSubtotal = activeAmounts.Subtotal;
-                        lineTotal = activeAmounts.LineTotal;
-                    }
-                    else
-                    {
-                        lineSubtotal = item.Subtotal;
-                        var originalAmounts = SalePricingCalculator.CalculateLine(
-                            item.Quantity,
-                            item.UnitPrice,
-                            item.DiscountPercent,
-                            item.TaxRate);
-                        lineTotal = originalAmounts.LineTotal;
-                    }
+                decimal lineSubtotal;
+                decimal lineTotal;
+                if (item.ReturnedQuantity > 0m)
+                {
+                    var activeAmounts = SalePricingCalculator.CalculateLine(
+                        activeQty,
+                        item.UnitPrice,
+                        item.DiscountPercent,
+                        item.TaxRate);
+                    lineSubtotal = activeAmounts.Subtotal;
+                    lineTotal = activeAmounts.LineTotal;
+                }
+                else
+                {
+                    lineSubtotal = item.Subtotal;
+                    var originalAmounts = SalePricingCalculator.CalculateLine(
+                        item.Quantity,
+                        item.UnitPrice,
+                        item.DiscountPercent,
+                        item.TaxRate);
+                    lineTotal = originalAmounts.LineTotal;
+                }
 
-                    decimal? activeProfit = null;
-                    if (item.PurchasePriceSnapshot is > 0m)
-                    {
-                        var lineProfit = item.ReturnedQuantity > 0m || !item.Profit.HasValue
-                            ? SalePricingCalculator.RoundCurrency(
-                                lineSubtotal - SalePricingCalculator.RoundCurrency(item.PurchasePriceSnapshot.Value * activeQty))
-                            : item.Profit.Value;
+                decimal? activeProfit = null;
+                if (item.PurchasePriceSnapshot is > 0m)
+                {
+                    var lineCost = SalePricingCalculator.RoundCurrency(item.PurchasePriceSnapshot.Value * activeQty);
+                    var lineProfit = item.ReturnedQuantity > 0m || !item.Profit.HasValue
+                        ? SalePricingCalculator.RoundCurrency(lineSubtotal - lineCost)
+                        : item.Profit.Value;
 
-                        activeProfit = lineProfit;
-                        grossProfitTotal += lineProfit;
-                        subtotalWithCost += lineSubtotal;
-                    }
-                    else
-                    {
-                        itemsWithoutCostCount++;
-                    }
+                    activeProfit = lineProfit;
+                    saleCost += lineCost;
+                    saleProfit += lineProfit;
+                    saleSubtotalWithCost += lineSubtotal;
+                }
+                else if (inPeriod)
+                {
+                    itemsWithoutCostCount++;
+                }
 
+                if (inPeriod)
+                {
                     if (!topProductsAccumulator.TryGetValue(item.ProductId, out var acc))
                     {
                         acc = new TopProductAccumulator(item.ProductId, item.ProductName, item.UnitSymbol);
@@ -137,15 +170,27 @@ internal sealed class DashboardRepository : IDashboardRepository
                     }
                 }
             }
-            else if (saleUtc >= prevFromUtc && saleUtc < prevToUtc)
+
+            if (inPeriod)
             {
-                previousSalesTotal += sale.Total;
+                salesTotal += sale.Total;
+                salesTicketsCount++;
+                grossProfitTotal += saleProfit;
+                subtotalWithCost += saleSubtotalWithCost;
+            }
+
+            if (inChart)
+            {
+                chartSalesTotal += sale.Total;
+                chartCostOfGoodsSold += saleCost;
+                chartGrossProfitTotal += saleProfit;
+                chartSubtotalWithCost += saleSubtotalWithCost;
+                chartEntries.Add(new ChartSaleEntry(saleLocal, sale.Total, saleCost, saleProfit, saleSubtotalWithCost));
             }
         }
 
-        var salesTotal = SalePricingCalculator.RoundCurrency(currentSales.Sum(s => s.Total));
+        salesTotal = SalePricingCalculator.RoundCurrency(salesTotal);
         previousSalesTotal = SalePricingCalculator.RoundCurrency(previousSalesTotal);
-        var salesTicketsCount = currentSales.Count;
         var averageTicket = salesTicketsCount > 0
             ? SalePricingCalculator.RoundCurrency(salesTotal / salesTicketsCount)
             : 0m;
@@ -160,26 +205,22 @@ internal sealed class DashboardRepository : IDashboardRepository
             ? Math.Round((grossProfitTotal / subtotalWithCost) * 100m, 1, MidpointRounding.AwayFromZero)
             : null;
 
-        var rawPurchases = await db.Purchases
-            .AsNoTracking()
-            .Where(p => p.Status == PurchaseStatus.Completed &&
-                (p.CompletedAtUtc ?? p.UpdatedAtUtc) >= fromUtc &&
-                (p.CompletedAtUtc ?? p.UpdatedAtUtc) < toUtc)
-            .Select(p => new
-            {
-                OccurredAtUtc = p.CompletedAtUtc ?? p.UpdatedAtUtc,
-                p.Total,
-            })
-            .ToListAsync(cancellationToken);
+        chartSalesTotal = SalePricingCalculator.RoundCurrency(chartSalesTotal);
+        chartCostOfGoodsSold = SalePricingCalculator.RoundCurrency(chartCostOfGoodsSold);
+        chartGrossProfitTotal = SalePricingCalculator.RoundCurrency(chartGrossProfitTotal);
+        chartSubtotalWithCost = SalePricingCalculator.RoundCurrency(chartSubtotalWithCost);
+        decimal? chartGrossMarginPercent = chartSubtotalWithCost > 0m
+            ? Math.Round((chartGrossProfitTotal / chartSubtotalWithCost) * 100m, 1, MidpointRounding.AwayFromZero)
+            : null;
 
-        var currentPurchases = rawPurchases
-            .Select(p => (LocalAt: p.OccurredAtUtc.ToUniversalTime().ToOffset(offset), p.Total))
-            .ToList();
-        var periodPurchasesTotal = SalePricingCalculator.RoundCurrency(currentPurchases.Sum(p => p.Total));
+        // Expenses card is always anchored to the full current local calendar month
+        var monthFromDate = new DateOnly(todayDate.Year, todayDate.Month, 1);
+        var monthToDate = new DateOnly(todayDate.Year, todayDate.Month, DateTime.DaysInMonth(todayDate.Year, todayDate.Month));
+        var currentMonthName = EsMxCulture.DateTimeFormat.GetMonthName(todayDate.Month).ToLower(EsMxCulture);
 
         var rawExpenses = await db.Expenses
             .AsNoTracking()
-            .Where(e => e.ExpenseDate >= fromDate && e.ExpenseDate <= toDate)
+            .Where(e => e.ExpenseDate >= monthFromDate && e.ExpenseDate <= monthToDate)
             .Select(e => e.Amount)
             .ToListAsync(cancellationToken);
 
@@ -270,16 +311,17 @@ internal sealed class DashboardRepository : IDashboardRepository
             .Take(8)
             .ToList();
 
-        var cashFlowSeries = BuildCashFlowSeries(
-            period,
-            fromLocal,
-            toLocalExclusive,
-            currentSales,
-            currentPurchases);
+        var profitabilitySeries = BuildProfitabilitySeries(
+            chartPeriod,
+            chartFromLocal,
+            chartToLocalExclusive,
+            chartEntries);
 
         return new DashboardSummaryDto(
             Period: period,
+            ChartPeriod: chartPeriod,
             PeriodRangeLabel: rangeLabel,
+            CurrentMonthName: currentMonthName,
             SalesTotal: salesTotal,
             PreviousPeriodSalesTotal: previousSalesTotal,
             SalesChangePercent: salesChangePercent,
@@ -293,8 +335,11 @@ internal sealed class DashboardRepository : IDashboardRepository
             InventoryValueAtCost: inventoryValueAtCost,
             ActiveProductsCount: activeProducts.Count,
             LowStockTotalCount: lowStockCandidates.Count,
-            PeriodPurchasesTotal: periodPurchasesTotal,
-            CashFlowSeries: cashFlowSeries,
+            ChartSalesTotal: chartSalesTotal,
+            ChartCostOfGoodsSold: chartCostOfGoodsSold,
+            ChartGrossProfitTotal: chartGrossProfitTotal,
+            ChartGrossMarginPercent: chartGrossMarginPercent,
+            ProfitabilitySeries: profitabilitySeries,
             LowStockItems: lowStockItems,
             TopProducts: topProducts);
     }
@@ -304,8 +349,6 @@ internal sealed class DashboardRepository : IDashboardRepository
         DateTime ToLocalExclusive,
         DateTime PrevFromLocal,
         DateTime PrevToLocalExclusive,
-        DateOnly FromDate,
-        DateOnly ToDate,
         string RangeLabel) ResolvePeriodRanges(DashboardPeriod period, DateTime todayDate)
     {
         switch (period)
@@ -317,7 +360,7 @@ internal sealed class DashboardRepository : IDashboardRepository
                 var fromDate = DateOnly.FromDateTime(from);
                 var toDate = DateOnly.FromDateTime(todayDate);
                 var label = $"Últimos 7 días · {fromDate.ToString("dd MMM", EsMxCulture)} – {toDate.ToString("dd MMM yyyy", EsMxCulture)}";
-                return (from, toExcl, todayDate.AddDays(-13), from, fromDate, toDate, label);
+                return (from, toExcl, todayDate.AddDays(-13), from, label);
             }
 
             case DashboardPeriod.ThisMonth:
@@ -327,10 +370,9 @@ internal sealed class DashboardRepository : IDashboardRepository
                 var prevMonthStart = from.AddMonths(-1);
                 var prevDays = Math.Min(todayDate.Day, DateTime.DaysInMonth(prevMonthStart.Year, prevMonthStart.Month));
                 var fromDate = DateOnly.FromDateTime(from);
-                var toDate = new DateOnly(todayDate.Year, todayDate.Month, DateTime.DaysInMonth(todayDate.Year, todayDate.Month));
                 var monthName = EsMxCulture.TextInfo.ToTitleCase(fromDate.ToString("MMMM yyyy", EsMxCulture));
                 var label = $"Este mes · {monthName}";
-                return (from, toExcl, prevMonthStart, prevMonthStart.AddDays(prevDays), fromDate, toDate, label);
+                return (from, toExcl, prevMonthStart, prevMonthStart.AddDays(prevDays), label);
             }
 
             case DashboardPeriod.Today:
@@ -340,31 +382,32 @@ internal sealed class DashboardRepository : IDashboardRepository
                 var toExcl = todayDate.AddDays(1);
                 var fromDate = DateOnly.FromDateTime(todayDate);
                 var label = $"Hoy · {fromDate.ToString("dd MMM yyyy", EsMxCulture)}";
-                return (from, toExcl, todayDate.AddDays(-1), from, fromDate, fromDate, label);
+                return (from, toExcl, todayDate.AddDays(-1), from, label);
             }
         }
     }
 
-    private static List<DashboardCashFlowPointDto> BuildCashFlowSeries(
-        DashboardPeriod period,
+    private static List<DashboardProfitabilityPointDto> BuildProfitabilitySeries(
+        DashboardPeriod chartPeriod,
         DateTime fromLocal,
         DateTime toLocalExclusive,
-        IReadOnlyList<(DateTimeOffset LocalAt, decimal Total)> sales,
-        IReadOnlyList<(DateTimeOffset LocalAt, decimal Total)> purchases)
+        IReadOnlyList<ChartSaleEntry> entries)
     {
-        if (period == DashboardPeriod.Today)
+        if (chartPeriod == DashboardPeriod.Today)
         {
-            var salesByHour = sales
-                .GroupBy(s => s.LocalAt.Hour)
-                .ToDictionary(g => g.Key, g => SalePricingCalculator.RoundCurrency(g.Sum(x => x.Total)));
-
-            var purchasesByHour = purchases
-                .GroupBy(p => p.LocalAt.Hour)
-                .ToDictionary(g => g.Key, g => SalePricingCalculator.RoundCurrency(g.Sum(x => x.Total)));
+            var byHour = entries
+                .GroupBy(e => e.LocalAt.Hour)
+                .ToDictionary(
+                    g => g.Key,
+                    g => new BucketTotals(
+                        SalePricingCalculator.RoundCurrency(g.Sum(x => x.SalesTotal)),
+                        SalePricingCalculator.RoundCurrency(g.Sum(x => x.CostOfGoodsSold)),
+                        SalePricingCalculator.RoundCurrency(g.Sum(x => x.GrossProfit)),
+                        SalePricingCalculator.RoundCurrency(g.Sum(x => x.SubtotalWithCost))));
 
             var startHour = 7;
             var endHour = 21;
-            foreach (var h in salesByHour.Keys.Concat(purchasesByHour.Keys))
+            foreach (var h in byHour.Keys)
             {
                 if (h < startHour)
                 {
@@ -377,47 +420,83 @@ internal sealed class DashboardRepository : IDashboardRepository
                 }
             }
 
-            var points = new List<DashboardCashFlowPointDto>(endHour - startHour + 1);
+            var points = new List<DashboardProfitabilityPointDto>(endHour - startHour + 1);
             for (var hour = startHour; hour <= endHour; hour++)
             {
-                points.Add(new DashboardCashFlowPointDto(
-                    Label: $"{hour:00}h",
-                    TooltipLabel: $"{hour:00}:00 – {hour:00}:59",
-                    SalesTotal: salesByHour.GetValueOrDefault(hour, 0m),
-                    PurchasesTotal: purchasesByHour.GetValueOrDefault(hour, 0m)));
+                points.Add(CreatePoint(
+                    label: $"{hour:00}h",
+                    tooltipLabel: $"{hour:00}:00 – {hour:00}:59",
+                    byHour.GetValueOrDefault(hour)));
             }
 
             return points;
         }
 
-        var salesByDay = sales
-            .GroupBy(s => DateOnly.FromDateTime(s.LocalAt.Date))
-            .ToDictionary(g => g.Key, g => SalePricingCalculator.RoundCurrency(g.Sum(x => x.Total)));
+        var byDay = entries
+            .GroupBy(e => DateOnly.FromDateTime(e.LocalAt.Date))
+            .ToDictionary(
+                g => g.Key,
+                g => new BucketTotals(
+                    SalePricingCalculator.RoundCurrency(g.Sum(x => x.SalesTotal)),
+                    SalePricingCalculator.RoundCurrency(g.Sum(x => x.CostOfGoodsSold)),
+                    SalePricingCalculator.RoundCurrency(g.Sum(x => x.GrossProfit)),
+                    SalePricingCalculator.RoundCurrency(g.Sum(x => x.SubtotalWithCost))));
 
-        var purchasesByDay = purchases
-            .GroupBy(p => DateOnly.FromDateTime(p.LocalAt.Date))
-            .ToDictionary(g => g.Key, g => SalePricingCalculator.RoundCurrency(g.Sum(x => x.Total)));
-
-        var dayPoints = new List<DashboardCashFlowPointDto>();
+        var dayPoints = new List<DashboardProfitabilityPointDto>();
         for (var day = fromLocal.Date; day < toLocalExclusive.Date; day = day.AddDays(1))
         {
             var date = DateOnly.FromDateTime(day);
-            var shortLabel = period == DashboardPeriod.Last7Days
+            var shortLabel = chartPeriod == DashboardPeriod.Last7Days
                 ? date.ToString("ddd dd", EsMxCulture)
                 : date.ToString("dd", EsMxCulture);
 
-            dayPoints.Add(new DashboardCashFlowPointDto(
-                Label: shortLabel,
-                TooltipLabel: date.ToString("dd MMM yyyy", EsMxCulture),
-                SalesTotal: salesByDay.GetValueOrDefault(date, 0m),
-                PurchasesTotal: purchasesByDay.GetValueOrDefault(date, 0m)));
+            dayPoints.Add(CreatePoint(
+                label: shortLabel,
+                tooltipLabel: date.ToString("dd MMM yyyy", EsMxCulture),
+                byDay.GetValueOrDefault(date)));
         }
 
         return dayPoints;
     }
 
+    private static DashboardProfitabilityPointDto CreatePoint(
+        string label,
+        string tooltipLabel,
+        BucketTotals? bucket)
+    {
+        if (bucket is null)
+        {
+            return new DashboardProfitabilityPointDto(label, tooltipLabel, 0m, 0m, 0m, null);
+        }
+
+        decimal? margin = bucket.SubtotalWithCost > 0m
+            ? Math.Round((bucket.GrossProfit / bucket.SubtotalWithCost) * 100m, 1, MidpointRounding.AwayFromZero)
+            : null;
+
+        return new DashboardProfitabilityPointDto(
+            Label: label,
+            TooltipLabel: tooltipLabel,
+            SalesTotal: bucket.SalesTotal,
+            CostOfGoodsSold: bucket.CostOfGoodsSold,
+            GrossProfit: bucket.GrossProfit,
+            GrossMarginPercent: margin);
+    }
+
     private static DateTimeOffset ToUtc(DateTime localDateTime, TimeSpan offset)
         => new DateTimeOffset(localDateTime, offset).ToUniversalTime();
+
+    private sealed record ChartSaleEntry(
+        DateTimeOffset LocalAt,
+        decimal SalesTotal,
+        decimal CostOfGoodsSold,
+        decimal GrossProfit,
+        decimal SubtotalWithCost);
+
+    private sealed record BucketTotals(
+        decimal SalesTotal,
+        decimal CostOfGoodsSold,
+        decimal GrossProfit,
+        decimal SubtotalWithCost);
 
     private sealed class TopProductAccumulator
     {

@@ -17,18 +17,22 @@ public sealed class DashboardViewModelTests
     {
         public DashboardPeriod? LastRequestedPeriod { get; private set; }
 
+        public DashboardPeriod? LastRequestedChartPeriod { get; private set; }
+
         public int CallCount { get; private set; }
 
-        public Func<DashboardPeriod, DashboardSummaryDto> Builder { get; set; } = CreateSampleSummary;
+        public Func<DashboardPeriod, DashboardPeriod, DashboardSummaryDto> Builder { get; set; } = CreateSampleSummary;
 
         public Task<DashboardSummaryDto> GetSummaryAsync(
             DashboardPeriod period,
+            DashboardPeriod chartPeriod,
             DateTimeOffset localNow,
             CancellationToken cancellationToken = default)
         {
             LastRequestedPeriod = period;
+            LastRequestedChartPeriod = chartPeriod;
             CallCount++;
-            return Task.FromResult(Builder(period));
+            return Task.FromResult(Builder(period, chartPeriod));
         }
     }
 
@@ -50,9 +54,11 @@ public sealed class DashboardViewModelTests
             => NavigateTo(typeof(TViewModel));
     }
 
-    private static DashboardSummaryDto CreateSampleSummary(DashboardPeriod period) => new(
+    private static DashboardSummaryDto CreateSampleSummary(DashboardPeriod period, DashboardPeriod chartPeriod) => new(
         Period: period,
+        ChartPeriod: chartPeriod,
         PeriodRangeLabel: period == DashboardPeriod.Last7Days ? "Últimos 7 días" : "Hoy · 08 dic 2026",
+        CurrentMonthName: "diciembre",
         SalesTotal: 2540.50m,
         PreviousPeriodSalesTotal: 2000.00m,
         SalesChangePercent: 27.0m,
@@ -66,11 +72,14 @@ public sealed class DashboardViewModelTests
         InventoryValueAtCost: 18420.00m,
         ActiveProductsCount: 120,
         LowStockTotalCount: 2,
-        PeriodPurchasesTotal: 1100.00m,
-        CashFlowSeries:
+        ChartSalesTotal: 1371.00m,
+        ChartCostOfGoodsSold: 1058.00m,
+        ChartGrossProfitTotal: 313.00m,
+        ChartGrossMarginPercent: 22.8m,
+        ProfitabilitySeries:
         [
-            new DashboardCashFlowPointDto("08h", "08:00 – 08:59", 540.50m, 0m),
-            new DashboardCashFlowPointDto("12h", "12:00 – 12:59", 2000.00m, 1100.00m),
+            new DashboardProfitabilityPointDto("01", "01 dic 2026", 540.50m, 400.00m, 140.50m, 26.0m),
+            new DashboardProfitabilityPointDto("02", "02 dic 2026", 830.50m, 658.00m, 172.50m, 20.8m),
         ],
         LowStockItems:
         [
@@ -92,13 +101,22 @@ public sealed class DashboardViewModelTests
     }
 
     [Fact]
-    public async Task LoadAsync_PopulatesKpisChartSeriesAndActionableLists()
+    public async Task LoadAsync_DefaultsToTodayKpisAndThisMonthChart_PopulatesCardsAndSeries()
     {
         var (vm, repo, _) = CreateHarness();
+
+        Assert.Equal(DashboardPeriod.Today, vm.SelectedPeriod);
+        Assert.Equal(DashboardPeriod.ThisMonth, vm.SelectedChartPeriod);
+        Assert.True(vm.IsTodaySelected);
+        Assert.True(vm.IsChartMonthSelected);
 
         await vm.LoadAsync();
 
         Assert.Equal(1, repo.CallCount);
+        Assert.Equal(DashboardPeriod.Today, repo.LastRequestedPeriod);
+        Assert.Equal(DashboardPeriod.ThisMonth, repo.LastRequestedChartPeriod);
+        Assert.Equal("Ventas de hoy", vm.SalesCardTitle);
+        Assert.Equal("Gastos de diciembre", vm.ExpensesCardTitle);
         Assert.Equal("$2,540.50", vm.SalesTotalText);
         Assert.Contains("+27.0%", vm.SalesTrendText);
         Assert.True(vm.IsSalesTrendPositive);
@@ -106,8 +124,9 @@ public sealed class DashboardViewModelTests
         Assert.True(vm.HasMarginWarning);
         Assert.Equal("$350.00", vm.ExpensesTotalText);
         Assert.Equal("$18,420.00", vm.InventoryValueText);
+        Assert.Equal("Ventas: $1,371.00 · Costo: $1,058.00 · Utilidad: $313.00 (22.8%)", vm.ChartSummaryText);
         Assert.True(vm.HasChartActivity);
-        Assert.Equal(2, vm.CashFlowSeries.Length);
+        Assert.Equal(2, vm.ProfitabilitySeries.Length);
         Assert.Equal(2, vm.LowStockItems.Count);
         Assert.Equal("Agotado", vm.LowStockItems[0].StatusBadgeText);
         Assert.Equal("Stock bajo", vm.LowStockItems[1].StatusBadgeText);
@@ -116,7 +135,7 @@ public sealed class DashboardViewModelTests
     }
 
     [Fact]
-    public async Task SelectPeriodCommand_UpdatesActivePeriodAndReloads()
+    public async Task SelectPeriodAndSelectChartPeriod_OperateIndependently()
     {
         var (vm, repo, _) = CreateHarness();
         await vm.LoadAsync();
@@ -124,10 +143,21 @@ public sealed class DashboardViewModelTests
         await vm.SelectPeriodCommand.ExecuteAsync("week");
 
         Assert.Equal(DashboardPeriod.Last7Days, vm.SelectedPeriod);
+        Assert.Equal(DashboardPeriod.ThisMonth, vm.SelectedChartPeriod);
+        Assert.Equal("Ventas (7 días)", vm.SalesCardTitle);
         Assert.True(vm.IsWeekSelected);
-        Assert.False(vm.IsTodaySelected);
+        Assert.True(vm.IsChartMonthSelected);
         Assert.Equal(DashboardPeriod.Last7Days, repo.LastRequestedPeriod);
-        Assert.Equal(2, repo.CallCount);
+        Assert.Equal(DashboardPeriod.ThisMonth, repo.LastRequestedChartPeriod);
+
+        await vm.SelectChartPeriodCommand.ExecuteAsync("today");
+
+        Assert.Equal(DashboardPeriod.Last7Days, vm.SelectedPeriod);
+        Assert.Equal(DashboardPeriod.Today, vm.SelectedChartPeriod);
+        Assert.True(vm.IsChartTodaySelected);
+        Assert.Equal(DashboardPeriod.Last7Days, repo.LastRequestedPeriod);
+        Assert.Equal(DashboardPeriod.Today, repo.LastRequestedChartPeriod);
+        Assert.Equal(3, repo.CallCount);
     }
 
     [Fact]
@@ -157,11 +187,9 @@ public sealed class DashboardViewModelTests
         await vm.LoadAsync();
 
         vm.ApplyThemeColors(isDarkTheme: true);
-        Assert.Equal(2, vm.CashFlowSeries.Length);
-        Assert.Single(vm.XAxes);
-        Assert.Single(vm.YAxes);
+        Assert.Equal(2, vm.ProfitabilitySeries.Length);
 
         vm.ApplyThemeColors(isDarkTheme: false);
-        Assert.Equal(2, vm.CashFlowSeries.Length);
+        Assert.Equal(2, vm.ProfitabilitySeries.Length);
     }
 }
