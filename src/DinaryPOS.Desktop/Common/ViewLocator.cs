@@ -13,6 +13,7 @@ using DinaryPOS.Desktop.Features.Purchases;
 using DinaryPOS.Desktop.Features.Reports;
 using DinaryPOS.Desktop.Features.SalesGroups;
 using DinaryPOS.Desktop.Features.Settings;
+using DinaryPOS.Desktop.Features.Shrinkages;
 using DinaryPOS.Desktop.Features.Suppliers;
 using DinaryPOS.Desktop.Features.Users;
 
@@ -43,6 +44,7 @@ public sealed class ViewLocator : IDataTemplate
         [typeof(ProfitByProductReportViewModel)] = () => new ProfitByProductReportView(),
         [typeof(ProfitByCustomerReportViewModel)] = () => new ReportsView(),
         [typeof(MonthlyProfitReportViewModel)] = () => new MonthlyProfitReportView(),
+        [typeof(ShrinkageReportViewModel)] = () => new ShrinkageReportView(),
         [typeof(PurchasesHubViewModel)] = () => new PurchasesHubView(),
         [typeof(PurchaseDraftsViewModel)] = () => new PurchaseDraftsView(),
         [typeof(PurchaseCreateViewModel)] = () => new PurchaseCreateView(),
@@ -51,6 +53,10 @@ public sealed class ViewLocator : IDataTemplate
         [typeof(InventoryCountDraftsViewModel)] = () => new InventoryCountDraftsView(),
         [typeof(InventoryCountCreateViewModel)] = () => new InventoryCountCreateView(),
         [typeof(CompletedInventoryCountsViewModel)] = () => new CompletedInventoryCountsView(),
+        [typeof(ShrinkagesHubViewModel)] = () => new ShrinkagesHubView(),
+        [typeof(ShrinkageDraftsViewModel)] = () => new ShrinkageDraftsView(),
+        [typeof(ShrinkageCreateViewModel)] = () => new ShrinkageCreateView(),
+        [typeof(CompletedShrinkagesViewModel)] = () => new CompletedShrinkagesView(),
         [typeof(ExpensesHubViewModel)] = () => new ExpensesHubView(),
         [typeof(ExpenseHistoryViewModel)] = () => new ExpenseHistoryView(),
         [typeof(ExpenseCategoriesViewModel)] = () => new ExpenseCategoriesView(),

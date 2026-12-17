@@ -98,6 +98,7 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
     [NotifyPropertyChangedFor(nameof(IsTodaySelected))]
     [NotifyPropertyChangedFor(nameof(IsWeekSelected))]
     [NotifyPropertyChangedFor(nameof(IsMonthSelected))]
+    [NotifyPropertyChangedFor(nameof(IsYearSelected))]
     [NotifyPropertyChangedFor(nameof(IsAllSelected))]
     [NotifyPropertyChangedFor(nameof(IsCustomSelected))]
     private string _datePreset = "month";
@@ -218,6 +219,7 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
     public bool IsTodaySelected => DatePreset == "today";
     public bool IsWeekSelected => DatePreset == "week";
     public bool IsMonthSelected => DatePreset == "month";
+    public bool IsYearSelected => DatePreset == "year";
     public bool IsAllSelected => DatePreset == "all";
     public bool IsCustomSelected => DatePreset == "custom";
 
@@ -494,6 +496,9 @@ public sealed partial class ExpenseHistoryViewModel : PageViewModelBase
             "month" => (
                 new DateOnly(today.Year, today.Month, 1),
                 new DateOnly(today.Year, today.Month, DateTime.DaysInMonth(today.Year, today.Month))),
+            "year" => (
+                new DateOnly(today.Year, 1, 1),
+                new DateOnly(today.Year, 12, 31)),
             "custom" => (
                 CustomFromDate.HasValue ? DateOnly.FromDateTime(CustomFromDate.Value) : null,
                 CustomToDate.HasValue ? DateOnly.FromDateTime(CustomToDate.Value) : null),

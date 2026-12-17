@@ -64,6 +64,7 @@
           <Button Classes="filter-chip" Classes.active="{Binding IsTodaySelected}" Command="{Binding SetDatePresetCommand}" CommandParameter="today" Content="Hoy" />
           <Button Classes="filter-chip" Classes.active="{Binding IsWeekSelected}" Command="{Binding SetDatePresetCommand}" CommandParameter="week" Content="7 días" />
           <Button Classes="filter-chip" Classes.active="{Binding IsMonthSelected}" Command="{Binding SetDatePresetCommand}" CommandParameter="month" Content="Este mes" />
+          <Button Classes="filter-chip" Classes.active="{Binding IsYearSelected}" Command="{Binding SetDatePresetCommand}" CommandParameter="year" Content="Este año" />
           <Button Classes="filter-chip" Classes.active="{Binding IsAllSelected}" Command="{Binding SetDatePresetCommand}" CommandParameter="all" Content="Todas" />
           <Button Classes="filter-chip" Classes.active="{Binding IsCustomSelected}" Command="{Binding SetDatePresetCommand}" CommandParameter="custom" Content="Personalizada" />
         </StackPanel>

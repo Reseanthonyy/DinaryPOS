@@ -43,9 +43,11 @@ using DinaryPOS.Application.Features.Purchases.SavePurchase;
 using DinaryPOS.Application.Features.Reports.CancelSale;
 using DinaryPOS.Application.Features.Reports.GetMonthlyExpenseDetails;
 using DinaryPOS.Application.Features.Reports.GetMonthlyProfit;
+using DinaryPOS.Application.Features.Reports.GetMonthlyShrinkageDetails;
 using DinaryPOS.Application.Features.Reports.GetProfitByProduct;
 using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
+using DinaryPOS.Application.Features.Reports.GetShrinkageReport;
 using DinaryPOS.Application.Features.Reports.ReturnSaleItem;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
@@ -53,6 +55,12 @@ using DinaryPOS.Application.Features.Sales.PosCustomers;
 using DinaryPOS.Application.Features.SalesGroups.DeleteSalesGroup;
 using DinaryPOS.Application.Features.SalesGroups.GetSalesGroups;
 using DinaryPOS.Application.Features.SalesGroups.SaveSalesGroup;
+using DinaryPOS.Application.Features.Shrinkages.CompleteShrinkageDraft;
+using DinaryPOS.Application.Features.Shrinkages.DeleteShrinkageDraft;
+using DinaryPOS.Application.Features.Shrinkages.GetShrinkageCatalog;
+using DinaryPOS.Application.Features.Shrinkages.GetShrinkageDetail;
+using DinaryPOS.Application.Features.Shrinkages.GetShrinkages;
+using DinaryPOS.Application.Features.Shrinkages.SaveShrinkage;
 using DinaryPOS.Application.Features.Suppliers.DeleteSupplier;
 using DinaryPOS.Application.Features.Suppliers.GetSuppliers;
 using DinaryPOS.Application.Features.Suppliers.SaveSupplier;
@@ -94,6 +102,14 @@ public static class DependencyInjection
         services.AddTransient<CompleteInventoryCountDraftHandler>();
         services.AddTransient<DeleteInventoryCountDraftHandler>();
 
+        // Shrinkages
+        services.AddTransient<GetShrinkageCatalogHandler>();
+        services.AddTransient<GetShrinkagesHandler>();
+        services.AddTransient<GetShrinkageDetailHandler>();
+        services.AddTransient<SaveShrinkageHandler>();
+        services.AddTransient<CompleteShrinkageDraftHandler>();
+        services.AddTransient<DeleteShrinkageDraftHandler>();
+
         // Categories
         services.AddTransient<GetCategoriesHandler>();
         services.AddTransient<SaveCategoryHandler>();
@@ -134,7 +150,9 @@ public static class DependencyInjection
         services.AddTransient<GetSaleDetailHandler>();
         services.AddTransient<GetMonthlyProfitHandler>();
         services.AddTransient<GetMonthlyExpenseDetailsHandler>();
+        services.AddTransient<GetMonthlyShrinkageDetailsHandler>();
         services.AddTransient<GetProfitByProductHandler>();
+        services.AddTransient<GetShrinkageReportHandler>();
         services.AddTransient<CancelSaleHandler>();
         services.AddTransient<ReturnSaleItemHandler>();
 

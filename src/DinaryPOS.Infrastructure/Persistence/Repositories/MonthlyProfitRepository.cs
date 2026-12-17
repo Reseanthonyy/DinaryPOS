@@ -2,7 +2,9 @@ using System.Globalization;
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Features.Reports.GetMonthlyExpenseDetails;
 using DinaryPOS.Application.Features.Reports.GetMonthlyProfit;
+using DinaryPOS.Application.Features.Reports.GetMonthlyShrinkageDetails;
 using DinaryPOS.Domain.Sales;
+using DinaryPOS.Domain.Shrinkages;
 using Microsoft.EntityFrameworkCore;
 
 namespace DinaryPOS.Infrastructure.Persistence.Repositories;
@@ -68,6 +70,17 @@ internal sealed class MonthlyProfitRepository : IMonthlyProfitRepository
                 })
                 .ToListAsync(cancellationToken);
 
+            var rawShrinkages = await db.Shrinkages
+                .AsNoTracking()
+                .Where(s => s.Status == ShrinkageStatus.Completed)
+                .Select(s => new
+                {
+                    EffectiveAtUtc = s.CompletedAtUtc ?? s.UpdatedAtUtc,
+                    s.TotalCost,
+                    s.ItemsWithoutCostCount,
+                })
+                .ToListAsync(cancellationToken);
+
             var buckets = new Dictionary<(int Year, int Month), MonthAccumulator>();
 
             foreach (var sale in rawSales)
@@ -121,6 +134,15 @@ internal sealed class MonthlyProfitRepository : IMonthlyProfitRepository
                 acc.ExpensesCount += expenseMonth.Count;
             }
 
+            foreach (var shrinkage in rawShrinkages)
+            {
+                var localCompletedAt = shrinkage.EffectiveAtUtc.ToUniversalTime().ToOffset(localOffset);
+                var acc = GetOrCreateBucket(buckets, localCompletedAt.Year, localCompletedAt.Month);
+                acc.ShrinkagesTotal += shrinkage.TotalCost;
+                acc.ShrinkagesCount++;
+                acc.ShrinkageItemsWithoutCostCount += shrinkage.ItemsWithoutCostCount;
+            }
+
             var rows = buckets
                 .OrderByDescending(kvp => kvp.Key.Year)
                 .ThenByDescending(kvp => kvp.Key.Month)
@@ -131,9 +153,10 @@ internal sealed class MonthlyProfitRepository : IMonthlyProfitRepository
                     var revenue = SalePricingCalculator.RoundCurrency(acc.RevenueTotal);
                     var cost = SalePricingCalculator.RoundCurrency(acc.CostOfGoodsSold);
                     var expenses = SalePricingCalculator.RoundCurrency(acc.ExpensesTotal);
+                    var shrinkages = SalePricingCalculator.RoundCurrency(acc.ShrinkagesTotal);
                     var tax = SalePricingCalculator.RoundCurrency(acc.TaxTotal);
                     var grossProfit = SalePricingCalculator.RoundCurrency(acc.RegisteredGrossProfit);
-                    var netProfit = SalePricingCalculator.RoundCurrency(grossProfit - expenses);
+                    var netProfit = SalePricingCalculator.RoundCurrency(grossProfit - expenses - shrinkages);
                     var label = string.Create(CultureInfo.InvariantCulture, $"{year:D4}-{month:D2}");
 
                     return new MonthlyProfitRowDto(
@@ -148,7 +171,10 @@ internal sealed class MonthlyProfitRepository : IMonthlyProfitRepository
                         RegisteredGrossProfit: grossProfit,
                         NetProfit: netProfit,
                         SalesTicketsCount: acc.SalesTicketsCount,
-                        ItemsWithoutCostCount: acc.ItemsWithoutCostCount);
+                        ItemsWithoutCostCount: acc.ItemsWithoutCostCount,
+                        ShrinkagesTotal: shrinkages,
+                        ShrinkagesCount: acc.ShrinkagesCount,
+                        ShrinkageItemsWithoutCostCount: acc.ShrinkageItemsWithoutCostCount);
                 })
                 .ToList();
 
@@ -159,7 +185,9 @@ internal sealed class MonthlyProfitRepository : IMonthlyProfitRepository
                 ExpensesTotal: SalePricingCalculator.RoundCurrency(rows.Sum(r => r.ExpensesTotal)),
                 TaxTotal: SalePricingCalculator.RoundCurrency(rows.Sum(r => r.TaxTotal)),
                 NetProfit: SalePricingCalculator.RoundCurrency(rows.Sum(r => r.NetProfit)),
-                ItemsWithoutCostCount: rows.Sum(r => r.ItemsWithoutCostCount));
+                ItemsWithoutCostCount: rows.Sum(r => r.ItemsWithoutCostCount),
+                ShrinkagesTotal: SalePricingCalculator.RoundCurrency(rows.Sum(r => r.ShrinkagesTotal)),
+                ShrinkageItemsWithoutCostCount: rows.Sum(r => r.ShrinkageItemsWithoutCostCount));
 
             return new MonthlyProfitResultDto(rows, summary);
         }, cancellationToken);
@@ -204,6 +232,69 @@ internal sealed class MonthlyProfitRepository : IMonthlyProfitRepository
         }, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<MonthlyShrinkageDetailDto>> GetMonthlyShrinkageDetailsAsync(
+        int year,
+        int month,
+        TimeSpan localOffset,
+        CancellationToken cancellationToken = default)
+    {
+        if (year < 1 || month is < 1 or > 12)
+        {
+            return [];
+        }
+
+        return await Task.Run(async () =>
+        {
+            await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+            var localStart = new DateTimeOffset(year, month, 1, 0, 0, 0, localOffset);
+            var localEnd = new DateTimeOffset(year, month, DateTime.DaysInMonth(year, month), 23, 59, 59, 999, localOffset)
+                .AddTicks(9999);
+            var queryFromUtc = localStart.ToUniversalTime().AddDays(-1);
+            var queryToUtc = localEnd.ToUniversalTime().AddDays(1);
+
+            var candidates = await db.Shrinkages
+                .AsNoTracking()
+                .Where(s => s.Status == ShrinkageStatus.Completed)
+                .Where(s => (s.CompletedAtUtc ?? s.UpdatedAtUtc) >= queryFromUtc &&
+                            (s.CompletedAtUtc ?? s.UpdatedAtUtc) <= queryToUtc)
+                .OrderByDescending(s => s.CompletedAtUtc ?? s.UpdatedAtUtc)
+                .ThenByDescending(s => s.Folio)
+                .ThenByDescending(s => s.Id)
+                .Select(s => new
+                {
+                    s.Id,
+                    s.Folio,
+                    EffectiveAtUtc = s.CompletedAtUtc ?? s.UpdatedAtUtc,
+                    s.Notes,
+                    s.UserNameSnapshot,
+                    ItemsCount = s.Items.Count(),
+                    s.TotalUnits,
+                    s.TotalCost,
+                    s.ItemsWithoutCostCount,
+                })
+                .ToListAsync(cancellationToken);
+
+            return candidates
+                .Where(c =>
+                {
+                    var localDt = c.EffectiveAtUtc.ToUniversalTime().ToOffset(localOffset);
+                    return localDt.Year == year && localDt.Month == month;
+                })
+                .Select(c => new MonthlyShrinkageDetailDto(
+                    ShrinkageId: c.Id,
+                    FolioDisplay: $"#M{c.Folio:D5}",
+                    CompletedAtUtc: c.EffectiveAtUtc,
+                    Notes: c.Notes,
+                    UserName: c.UserNameSnapshot,
+                    ItemsCount: c.ItemsCount,
+                    TotalUnits: c.TotalUnits,
+                    TotalCost: c.TotalCost,
+                    ItemsWithoutCostCount: c.ItemsWithoutCostCount))
+                .ToList();
+        }, cancellationToken);
+    }
+
     private static MonthAccumulator GetOrCreateBucket(
         Dictionary<(int Year, int Month), MonthAccumulator> buckets,
         int year,
@@ -225,6 +316,9 @@ internal sealed class MonthlyProfitRepository : IMonthlyProfitRepository
         public decimal CostOfGoodsSold { get; set; }
         public decimal ExpensesTotal { get; set; }
         public int ExpensesCount { get; set; }
+        public decimal ShrinkagesTotal { get; set; }
+        public int ShrinkagesCount { get; set; }
+        public int ShrinkageItemsWithoutCostCount { get; set; }
         public decimal TaxTotal { get; set; }
         public decimal RegisteredGrossProfit { get; set; }
         public int SalesTicketsCount { get; set; }

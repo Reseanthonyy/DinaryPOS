@@ -11,6 +11,7 @@ using DinaryPOS.Desktop.Features.Purchases;
 using DinaryPOS.Desktop.Features.Reports;
 using DinaryPOS.Desktop.Features.SalesGroups;
 using DinaryPOS.Desktop.Features.Settings;
+using DinaryPOS.Desktop.Features.Shrinkages;
 using DinaryPOS.Desktop.Features.Suppliers;
 using DinaryPOS.Desktop.Features.Users;
 using DinaryPOS.Desktop.Navigation;
@@ -55,6 +56,7 @@ public static class DependencyInjection
         services.AddTransient<ProfitByProductReportViewModel>();
         services.AddTransient<ProfitByCustomerReportViewModel>();
         services.AddTransient<MonthlyProfitReportViewModel>();
+        services.AddTransient<ShrinkageReportViewModel>();
         services.AddSingleton<PurchasesHubViewModel>();
         services.AddSingleton<PurchaseDraftsViewModel>();
         services.AddSingleton<PurchaseCreateViewModel>();
@@ -63,6 +65,10 @@ public static class DependencyInjection
         services.AddSingleton<InventoryCountDraftsViewModel>();
         services.AddSingleton<InventoryCountCreateViewModel>();
         services.AddSingleton<CompletedInventoryCountsViewModel>();
+        services.AddSingleton<ShrinkagesHubViewModel>();
+        services.AddSingleton<ShrinkageDraftsViewModel>();
+        services.AddSingleton<ShrinkageCreateViewModel>();
+        services.AddSingleton<CompletedShrinkagesViewModel>();
         services.AddTransient<ExpensesHubViewModel>();
         services.AddTransient<ExpenseHistoryViewModel>();
         services.AddTransient<ExpenseCategoriesViewModel>();

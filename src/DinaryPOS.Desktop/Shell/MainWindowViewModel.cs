@@ -14,6 +14,7 @@ using DinaryPOS.Desktop.Features.Pos;
 using DinaryPOS.Desktop.Features.Purchases;
 using DinaryPOS.Desktop.Features.Reports;
 using DinaryPOS.Desktop.Features.Settings;
+using DinaryPOS.Desktop.Features.Shrinkages;
 using DinaryPOS.Desktop.Features.Suppliers;
 using DinaryPOS.Desktop.Features.Users;
 using DinaryPOS.Desktop.Navigation;
@@ -29,6 +30,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private readonly IAppThemeService _themeService;
     private readonly PurchasesHubViewModel _purchasesHub;
     private readonly InventoryCountsHubViewModel _inventoryCountsHub;
+    private readonly ShrinkagesHubViewModel? _shrinkagesHub;
     private readonly LogoutHandler _logoutHandler;
     private readonly ICurrentUserService _currentUserService;
     private readonly IReadOnlyList<NavigationItem> _allNodes;
@@ -73,12 +75,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         InventoryCountsHubViewModel inventoryCountsHub,
         LogoutHandler logoutHandler,
         ICurrentUserService currentUserService,
-        IAppThemeService? themeService = null)
+        IAppThemeService? themeService = null,
+        ShrinkagesHubViewModel? shrinkagesHub = null)
     {
         _navigationService = navigationService;
         _themeService = themeService ?? new AppThemeService(preferencesStorage);
         _purchasesHub = purchasesHub;
         _inventoryCountsHub = inventoryCountsHub;
+        _shrinkagesHub = shrinkagesHub;
         _logoutHandler = logoutHandler;
         _currentUserService = currentUserService;
         Toast = toastService;
@@ -173,6 +177,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                         TargetViewModelType = typeof(InventoryCountsHubViewModel),
                         OnSelected = HandleNavigationItemClick,
                     },
+                    new NavigationItem
+                    {
+                        ModuleKey = "shrinkages",
+                        Label = "Mermas",
+                        TargetViewModelType = typeof(ShrinkagesHubViewModel),
+                        OnSelected = HandleNavigationItemClick,
+                    },
                 ],
             },
             new NavigationItem
@@ -257,6 +268,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                                 TargetViewModelType = typeof(CashRegisterViewModel),
                                 OnSelected = HandleNavigationItemClick,
                             },
+                            new NavigationItem
+                            {
+                                ModuleKey = "reports-shrinkages",
+                                Label = "Mermas",
+                                TargetViewModelType = typeof(ShrinkageReportViewModel),
+                                OnSelected = HandleNavigationItemClick,
+                            },
                         ],
                     },
                 ],
@@ -288,7 +306,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     public bool HasPendingInventoryCountAutoSave => _inventoryCountsHub.HasPendingAutoSaveDraft;
 
-    public bool HasPendingAutoSave => HasPendingPurchaseAutoSave || HasPendingInventoryCountAutoSave;
+    public bool HasPendingShrinkageAutoSave => _shrinkagesHub?.HasPendingAutoSaveDraft ?? false;
+
+    public bool HasPendingAutoSave => HasPendingPurchaseAutoSave || HasPendingInventoryCountAutoSave || HasPendingShrinkageAutoSave;
 
     public double SidebarWidth => IsSidebarExpanded ? 244 : 56;
 
@@ -335,6 +355,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         if (HasPendingInventoryCountAutoSave)
         {
             await _inventoryCountsHub.AutoSavePendingDraftAsync();
+        }
+
+        if (HasPendingShrinkageAutoSave && _shrinkagesHub is not null)
+        {
+            await _shrinkagesHub.AutoSavePendingDraftAsync();
         }
     }
 

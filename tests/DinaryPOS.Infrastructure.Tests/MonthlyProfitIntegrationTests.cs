@@ -6,9 +6,11 @@ using DinaryPOS.Application.Features.Inventory.SaveProduct;
 using DinaryPOS.Application.Features.Reports.CancelSale;
 using DinaryPOS.Application.Features.Reports.GetMonthlyExpenseDetails;
 using DinaryPOS.Application.Features.Reports.GetMonthlyProfit;
+using DinaryPOS.Application.Features.Reports.GetMonthlyShrinkageDetails;
 using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Application.Features.Reports.ReturnSaleItem;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
+using DinaryPOS.Application.Features.Shrinkages.SaveShrinkage;
 using DinaryPOS.Application.Features.Users;
 using DinaryPOS.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
@@ -76,6 +78,8 @@ public sealed class MonthlyProfitIntegrationTests : IAsyncLifetime
         var saveExpense = _services.GetRequiredService<SaveExpenseHandler>();
         var getMonthlyProfit = _services.GetRequiredService<GetMonthlyProfitHandler>();
         var getExpenseDetails = _services.GetRequiredService<GetMonthlyExpenseDetailsHandler>();
+        var getShrinkageDetails = _services.GetRequiredService<GetMonthlyShrinkageDetailsHandler>();
+        var saveShrinkage = _services.GetRequiredService<SaveShrinkageHandler>();
 
         await setupAdmin.HandleAsync(new SetupInitialAdminRequest("Rosa Admin", "rosa", null, "1234"));
 
@@ -124,6 +128,13 @@ public sealed class MonthlyProfitIntegrationTests : IAsyncLifetime
         Assert.True((await saveExpense.HandleAsync(new SaveExpenseRequest(
             null, "Escalera", null, 50m, new DateOnly(2026, 12, 6), null))).IsSuccess);
 
+        // Dec Completed Shrinkage: 1*pTax ($10 cost) + 1*pNoCost ($0 cost, 1 missing cost); draft must be ignored
+        _clock.SetLocal(Local(2026, 12, 7, 18, 0));
+        Assert.True((await saveShrinkage.HandleAsync(new SaveShrinkageRequest(
+            null, "Lata abollada", true, [new(pTax, 1m), new(pNoCost, 1m)]))).IsSuccess);
+        Assert.True((await saveShrinkage.HandleAsync(new SaveShrinkageRequest(
+            null, "Borrador ignorado", false, [new(pTax, 2m)]))).IsSuccess);
+
         var result = await getMonthlyProfit.HandleAsync();
 
         // Descending order: 2026-12, 2026-11, 2026-10
@@ -137,15 +148,19 @@ public sealed class MonthlyProfitIntegrationTests : IAsyncLifetime
         Assert.Equal(10.00m, dec.CostOfGoodsSold);
         Assert.Equal(200.00m, dec.ExpensesTotal);
         Assert.Equal(2, dec.ExpensesCount);
+        Assert.Equal(10.00m, dec.ShrinkagesTotal);
+        Assert.Equal(1, dec.ShrinkagesCount);
+        Assert.Equal(1, dec.ShrinkageItemsWithoutCostCount);
         Assert.Equal(3.20m, dec.TaxTotal);
         Assert.Equal(10.00m, dec.RegisteredGrossProfit);
-        Assert.Equal(-190.00m, dec.NetProfit); // 10 - 200
+        Assert.Equal(-200.00m, dec.NetProfit); // 10 - 200 - 10
         Assert.Equal(1, dec.ItemsWithoutCostCount);
 
         var nov = result.Rows[1];
         Assert.Equal(46.40m, nov.RevenueTotal);
         Assert.Equal(20.00m, nov.CostOfGoodsSold);
         Assert.Equal(0.00m, nov.ExpensesTotal);
+        Assert.Equal(0.00m, nov.ShrinkagesTotal);
         Assert.Equal(6.40m, nov.TaxTotal);
         Assert.Equal(20.00m, nov.RegisteredGrossProfit);
         Assert.Equal(20.00m, nov.NetProfit);
@@ -161,9 +176,20 @@ public sealed class MonthlyProfitIntegrationTests : IAsyncLifetime
         Assert.Equal(84.60m, result.Summary.RevenueTotal);
         Assert.Equal(30.00m, result.Summary.CostOfGoodsSold);
         Assert.Equal(700.00m, result.Summary.ExpensesTotal);
+        Assert.Equal(10.00m, result.Summary.ShrinkagesTotal);
+        Assert.Equal(1, result.Summary.ShrinkageItemsWithoutCostCount);
         Assert.Equal(9.60m, result.Summary.TaxTotal);
-        Assert.Equal(-670.00m, result.Summary.NetProfit);
+        Assert.Equal(-680.00m, result.Summary.NetProfit);
         Assert.Equal(1, result.Summary.ItemsWithoutCostCount);
+
+        // Shrinkage breakdown modal query for 2026-12
+        var decShrinkages = await getShrinkageDetails.HandleAsync(2026, 12);
+        var decShrink = Assert.Single(decShrinkages);
+        Assert.Equal("#M00001", decShrink.FolioDisplay);
+        Assert.Equal("Lata abollada", decShrink.Notes);
+        Assert.Equal(2m, decShrink.TotalUnits);
+        Assert.Equal(10.00m, decShrink.TotalCost);
+        Assert.Equal(1, decShrink.ItemsWithoutCostCount);
 
         // Expense breakdown modal query for 2026-12
         var decExpenses = await getExpenseDetails.HandleAsync(2026, 12);

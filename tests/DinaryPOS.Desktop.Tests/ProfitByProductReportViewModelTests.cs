@@ -103,6 +103,12 @@ public sealed class ProfitByProductReportViewModelTests
         Assert.True(vm.IsWeekSelected);
         Assert.NotNull(repo.LastFilter?.FromUtc);
 
+        vm.SetDatePresetCommand.Execute("year");
+        await Task.Delay(50);
+        Assert.True(vm.IsYearSelected);
+        Assert.Equal(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), repo.LastFilter?.FromUtc);
+        Assert.Null(repo.LastFilter?.ToUtc);
+
         vm.SetDatePresetCommand.Execute("all");
         await Task.Delay(50);
         Assert.True(vm.IsAllSelected);

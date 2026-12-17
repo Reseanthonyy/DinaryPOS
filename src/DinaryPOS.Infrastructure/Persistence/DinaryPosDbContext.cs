@@ -4,6 +4,7 @@ using DinaryPOS.Domain.Inventory;
 using DinaryPOS.Domain.InventoryCounts;
 using DinaryPOS.Domain.Purchases;
 using DinaryPOS.Domain.Sales;
+using DinaryPOS.Domain.Shrinkages;
 using DinaryPOS.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 
@@ -45,6 +46,10 @@ public sealed class DinaryPosDbContext : DbContext
     public DbSet<InventoryCount> InventoryCounts => Set<InventoryCount>();
 
     public DbSet<InventoryCountItem> InventoryCountItems => Set<InventoryCountItem>();
+
+    public DbSet<Shrinkage> Shrinkages => Set<Shrinkage>();
+
+    public DbSet<ShrinkageItem> ShrinkageItems => Set<ShrinkageItem>();
 
     public DbSet<ExpenseCategory> ExpenseCategories => Set<ExpenseCategory>();
 

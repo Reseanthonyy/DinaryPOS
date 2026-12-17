@@ -15,6 +15,7 @@ internal static class ReportDateRangeHelper
             "today" => (todayStartLocal.ToUniversalTime(), null),
             "week" => (todayStartLocal.AddDays(-6).ToUniversalTime(), null),
             "month" => (new DateTimeOffset(localNow.Year, localNow.Month, 1, 0, 0, 0, localNow.Offset).ToUniversalTime(), null),
+            "year" => (new DateTimeOffset(localNow.Year, 1, 1, 0, 0, 0, localNow.Offset).ToUniversalTime(), null),
             "custom" => ResolveCustom(customFromDate, customToDate, localNow.Offset),
             _ => (null, null),
         };

@@ -42,6 +42,7 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     [NotifyPropertyChangedFor(nameof(IsTodaySelected))]
     [NotifyPropertyChangedFor(nameof(IsWeekSelected))]
     [NotifyPropertyChangedFor(nameof(IsMonthSelected))]
+    [NotifyPropertyChangedFor(nameof(IsYearSelected))]
     [NotifyPropertyChangedFor(nameof(IsAllSelected))]
     [NotifyPropertyChangedFor(nameof(IsCustomSelected))]
     private string _datePreset = "today";
@@ -160,6 +161,8 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
     public bool IsWeekSelected => DatePreset == "week";
 
     public bool IsMonthSelected => DatePreset == "month";
+
+    public bool IsYearSelected => DatePreset == "year";
 
     public bool IsAllSelected => DatePreset == "all";
 

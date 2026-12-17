@@ -296,5 +296,14 @@ public sealed class ExpensesHubViewModelTests
         categoriesVm.SearchText = "telefonia";
         var matchedCat = Assert.Single(categoriesVm.Categories);
         Assert.Equal("Telefonía e Internet", matchedCat.Name);
+
+        // Year date preset ("Este año") includes expenses from Jan..Dec of current year
+        repo.Expenses.Add(Expense.Create("Anualidad enero", null, 50m, new DateOnly(2026, 1, 15), null, FixedUtcNow).Value);
+        hub.SelectTabCommand.Execute("history");
+        history.SetDatePresetCommand.Execute("year");
+        await Task.Delay(50);
+        Assert.True(history.IsYearSelected);
+        Assert.Equal(31, history.ExpensesCount);
+        Assert.Equal("$350.00", history.TotalAmountText);
     }
 }

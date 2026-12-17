@@ -14,7 +14,10 @@ public sealed record MonthlyProfitRowDto(
     decimal RegisteredGrossProfit,
     decimal NetProfit,
     int SalesTicketsCount,
-    int ItemsWithoutCostCount);
+    int ItemsWithoutCostCount,
+    decimal ShrinkagesTotal = 0m,
+    int ShrinkagesCount = 0,
+    int ShrinkageItemsWithoutCostCount = 0);
 
 public sealed record MonthlyProfitSummaryDto(
     int MonthsCount,
@@ -23,7 +26,9 @@ public sealed record MonthlyProfitSummaryDto(
     decimal ExpensesTotal,
     decimal TaxTotal,
     decimal NetProfit,
-    int ItemsWithoutCostCount);
+    int ItemsWithoutCostCount,
+    decimal ShrinkagesTotal = 0m,
+    int ShrinkageItemsWithoutCostCount = 0);
 
 public sealed record MonthlyProfitResultDto(
     IReadOnlyList<MonthlyProfitRowDto> Rows,

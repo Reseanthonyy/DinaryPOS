@@ -1,0 +1,325 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:DinaryPOS.Desktop.Common"
+             xmlns:controls="using:DinaryPOS.Desktop.Controls"
+             xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
+             xmlns:vm="using:DinaryPOS.Desktop.Features.Reports"
+             x:Class="DinaryPOS.Desktop.Features.Reports.ShrinkageReportView"
+             x:DataType="vm:ShrinkageReportViewModel">
+
+  <DockPanel LastChildFill="True">
+    <!-- Top Tab Strip: Gráfica | Tabla mermas -->
+    <Border DockPanel.Dock="Top"
+            Background="{DynamicResource CardBackgroundBrush}"
+            BorderBrush="{DynamicResource BorderSubtleBrush}"
+            BorderThickness="0,0,0,1"
+            Padding="24,0">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <Grid>
+          <Button Classes="subtle-btn"
+                  Padding="12,10"
+                  MinHeight="40"
+                  CornerRadius="0"
+                  Command="{Binding SelectTabCommand}"
+                  CommandParameter="chart">
+            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Reports}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="14"
+                        Height="14" />
+              <TextBlock Text="Gráfica" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Border Height="2.5"
+                  CornerRadius="1.5"
+                  Background="{DynamicResource AccentForegroundBrush}"
+                  VerticalAlignment="Bottom"
+                  IsVisible="{Binding IsChartTab}" />
+        </Grid>
+
+        <Grid>
+          <Button Classes="subtle-btn"
+                  Padding="12,10"
+                  MinHeight="40"
+                  CornerRadius="0"
+                  Command="{Binding SelectTabCommand}"
+                  CommandParameter="table">
+            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Shrinkage}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="14"
+                        Height="14" />
+              <TextBlock Text="Tabla mermas" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Border Height="2.5"
+                  CornerRadius="1.5"
+                  Background="{DynamicResource AccentForegroundBrush}"
+                  VerticalAlignment="Bottom"
+                  IsVisible="{Binding IsTableTab}" />
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <DockPanel Margin="24,18" LastChildFill="True">
+      <!-- Shared Date Presets & Inline Custom Pickers -->
+      <WrapPanel DockPanel.Dock="Top"
+                 Orientation="Horizontal"
+                 Margin="0,0,0,10">
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,14,4" VerticalAlignment="Center">
+          <Button Classes="filter-chip" Classes.active="{Binding IsTodaySelected}" Command="{Binding SetDatePresetCommand}" CommandParameter="today" Content="Hoy" />
+          <Button Classes="filter-chip" Classes.active="{Binding IsWeekSelected}" Command="{Binding SetDatePresetCommand}" CommandParameter="week" Content="7 días" />
+          <Button Classes="filter-chip" Classes.active="{Binding IsMonthSelected}" Command="{Binding SetDatePresetCommand}" CommandParameter="month" Content="Este mes" />
+          <Button Classes="filter-chip" Classes.active="{Binding IsYearSelected}" Command="{Binding SetDatePresetCommand}" CommandParameter="year" Content="Este año" />
+          <Button Classes="filter-chip" Classes.active="{Binding IsAllSelected}" Command="{Binding SetDatePresetCommand}" CommandParameter="all" Content="Todas" />
+          <Button Classes="filter-chip" Classes.active="{Binding IsCustomSelected}" Command="{Binding SetDatePresetCommand}" CommandParameter="custom" Content="Personalizada" />
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding IsCustomSelected}"
+                    Orientation="Horizontal"
+                    Spacing="12"
+                    Margin="0,0,0,4"
+                    VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <TextBlock Text="Desde:" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+            <CalendarDatePicker SelectedDate="{Binding CustomFromDate}"
+                                SelectedDateFormat="Custom"
+                                CustomDateFormatString="dd/MM/yyyy"
+                                PlaceholderText="dd/mm/aaaa"
+                                Width="145"
+                                Height="34" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <TextBlock Text="Hasta:" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+            <CalendarDatePicker SelectedDate="{Binding CustomToDate}"
+                                SelectedDateFormat="Custom"
+                                CustomDateFormatString="dd/MM/yyyy"
+                                PlaceholderText="dd/mm/aaaa"
+                                Width="145"
+                                Height="34" />
+          </StackPanel>
+        </StackPanel>
+      </WrapPanel>
+
+      <!-- Shared Summary Strip -->
+      <WrapPanel DockPanel.Dock="Top"
+                 Orientation="Horizontal"
+                 Margin="0,0,0,12">
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,4">
+          <TextBlock Text="Productos:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
+          <TextBlock Classes="numeric" Text="{Binding ProductsCount}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,4">
+          <TextBlock Text="Unidades mermadas:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
+          <TextBlock Classes="numeric" Text="{Binding TotalUnitsText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,4">
+          <TextBlock Text="Costo total:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
+          <TextBlock Classes="numeric" Text="{Binding TotalCostText}" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource AccentForegroundBrush}" />
+          <TextBlock IsVisible="{Binding HasItemsWithoutCost}"
+                     Text="{Binding ItemsWithoutCostNote}"
+                     FontSize="11.5"
+                     Foreground="{DynamicResource WarningTextBrush}"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+      </WrapPanel>
+
+      <!-- Tab Content -->
+      <Grid>
+        <!-- Tab 1: Gráfica -->
+        <Border IsVisible="{Binding IsChartTab}" Classes="card" Padding="18,16">
+          <DockPanel LastChildFill="True">
+            <!-- Chart Header: Title + Legend + Top Selector -->
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,14">
+              <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Classes="subtitle" Text="Mermas por producto (Costo vs. Cantidad)" />
+                <TextBlock Text="Ordenado de mayor a menor costo perdido en el periodo."
+                           FontSize="12"
+                           Foreground="{DynamicResource TextMutedBrush}" />
+              </StackPanel>
+
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center" Margin="0,0,18,0">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Border Width="10" Height="10" CornerRadius="4" Background="{DynamicResource AccentForegroundBrush}" />
+                  <TextBlock Text="Costo ($)" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Border Width="10" Height="10" CornerRadius="4" Background="{DynamicResource WarningTextBrush}" />
+                  <TextBlock Text="Cantidad" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}" />
+                </StackPanel>
+              </StackPanel>
+
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Button Classes="filter-chip" Classes.active="{Binding IsTop10Selected}" Command="{Binding SetTopChartCountCommand}" CommandParameter="10" Content="Top 10" />
+                <Button Classes="filter-chip" Classes.active="{Binding IsTop15Selected}" Command="{Binding SetTopChartCountCommand}" CommandParameter="15" Content="Top 15" />
+                <Button Classes="filter-chip" Classes.active="{Binding IsTop25Selected}" Command="{Binding SetTopChartCountCommand}" CommandParameter="25" Content="Top 25" />
+              </StackPanel>
+            </Grid>
+
+            <Grid>
+              <lvc:CartesianChart Series="{Binding ShrinkageSeries}"
+                                  XAxes="{Binding XAxes}"
+                                  YAxes="{Binding YAxes}"
+                                  LegendPosition="Hidden"
+                                  TooltipPosition="Top"
+                                  TooltipBackgroundPaint="{Binding ChartTooltipBackgroundPaint}"
+                                  TooltipTextPaint="{Binding ChartTooltipTextPaint}" />
+
+              <Border IsVisible="{Binding IsChartEmpty}"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      CornerRadius="6"
+                      Padding="16,10"
+                      Background="{DynamicResource SurfaceMutedBrush}"
+                      IsHitTestVisible="False">
+                <TextBlock Text="No hay mermas concluidas en este periodo para graficar."
+                           FontSize="12.5"
+                           Foreground="{DynamicResource TextMutedBrush}" />
+              </Border>
+            </Grid>
+          </DockPanel>
+        </Border>
+
+        <!-- Tab 2: Tabla mermas -->
+        <DockPanel IsVisible="{Binding IsTableTab}" LastChildFill="True">
+          <TextBox DockPanel.Dock="Top"
+                   Classes="fluent-input"
+                   Text="{Binding SearchText}"
+                   PlaceholderText="Buscar producto o código..."
+                   Height="34"
+                   Margin="0,0,0,12">
+            <TextBox.InnerLeftContent>
+              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Search}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="14"
+                        Height="14"
+                        Margin="10,0,4,0"
+                        Foreground="{DynamicResource TextMutedBrush}" />
+            </TextBox.InnerLeftContent>
+          </TextBox>
+
+          <Border Classes="card" ClipToBounds="True">
+            <DockPanel LastChildFill="True">
+              <Panel DockPanel.Dock="Bottom" IsVisible="{Binding HasRows}">
+                <controls:PaginationBar DataContext="{Binding Pagination}" />
+              </Panel>
+
+              <Grid>
+                <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                              VerticalScrollBarVisibility="Disabled">
+                  <DockPanel LastChildFill="True" MinWidth="680">
+                    <!-- Sortable Header -->
+                    <Border DockPanel.Dock="Top"
+                            Background="{DynamicResource SurfaceMutedBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="0,0,0,1"
+                            Padding="14,8">
+                      <Grid ColumnDefinitions="60,*,150,150">
+                        <TextBlock Grid.Column="0" Classes="table-header" Text="#" VerticalAlignment="Center" />
+                        <Button Grid.Column="1"
+                                Classes="table-header-btn"
+                                HorizontalAlignment="Left"
+                                Content="{Binding ProductHeader}"
+                                Command="{Binding SortByColumnCommand}"
+                                CommandParameter="product" />
+                        <Button Grid.Column="2"
+                                Classes="table-header-btn"
+                                HorizontalAlignment="Right"
+                                Margin="0,0,12,0"
+                                Content="{Binding QuantityHeader}"
+                                Command="{Binding SortByColumnCommand}"
+                                CommandParameter="quantity" />
+                        <Button Grid.Column="3"
+                                Classes="table-header-btn"
+                                HorizontalAlignment="Right"
+                                Content="{Binding CostHeader}"
+                                Command="{Binding SortByColumnCommand}"
+                                CommandParameter="cost" />
+                      </Grid>
+                    </Border>
+
+                    <!-- Rows -->
+                    <ScrollViewer IsVisible="{Binding HasRows}"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                      <ItemsControl ItemsSource="{Binding Rows}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:ShrinkageReportRowViewModel">
+                            <Border Classes="table-row" Padding="14,10">
+                              <Grid ColumnDefinitions="60,*,150,150">
+                                <TextBlock Grid.Column="0"
+                                           Classes="numeric"
+                                           Text="{Binding RowNumber}"
+                                           FontSize="12.5"
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1" Margin="0,0,12,0">
+                                  <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding ProductName}"
+                                               FontSize="12.5"
+                                               FontWeight="Medium"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <Border IsVisible="{Binding IsInactive}"
+                                            CornerRadius="4"
+                                            Padding="5,1"
+                                            Background="{DynamicResource SurfaceMutedBrush}">
+                                      <TextBlock Text="Inactivo"
+                                                 FontSize="10.5"
+                                                 Foreground="{DynamicResource TextMutedBrush}" />
+                                    </Border>
+                                  </StackPanel>
+                                  <TextBlock Classes="numeric"
+                                             Text="{Binding BarcodeDisplay}"
+                                             FontSize="11"
+                                             Foreground="{DynamicResource TextMutedBrush}" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2"
+                                           Classes="numeric"
+                                           Text="{Binding QuantityText}"
+                                           FontSize="12.5"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           TextAlignment="Right"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,12,0" />
+                                <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="1">
+                                  <TextBlock Classes="numeric"
+                                             Text="{Binding CostText}"
+                                             FontSize="12.5"
+                                             FontWeight="SemiBold"
+                                             Foreground="{DynamicResource TextPrimaryBrush}"
+                                             TextAlignment="Right" />
+                                  <TextBlock IsVisible="{Binding HasMissingCost}"
+                                             Text="Incluye partidas sin costo"
+                                             FontSize="10.5"
+                                             Foreground="{DynamicResource WarningTextBrush}"
+                                             TextAlignment="Right" />
+                                </StackPanel>
+                              </Grid>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </ScrollViewer>
+                  </DockPanel>
+                </ScrollViewer>
+
+                <!-- Empty State -->
+                <Grid IsVisible="{Binding IsTableEmpty}" Margin="32,56,32,32">
+                  <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+                    <TextBlock Text="No hay mermas para mostrar con este filtro"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               HorizontalAlignment="Center" />
+                    <TextBlock Text="Cambia el rango de fechas o limpia el buscador para ver más productos."
+                               FontSize="12.5"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               HorizontalAlignment="Center" />
+                  </StackPanel>
+                </Grid>
+              </Grid>
+            </DockPanel>
+          </Border>
+        </DockPanel>
+      </Grid>
+    </DockPanel>
+  </DockPanel>
+</UserControl>

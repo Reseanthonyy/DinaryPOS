@@ -209,6 +209,11 @@ public sealed class SalesReportViewModelTests
         Assert.True(vm.IsConfirmActionOpen);
         await vm.ConfirmReturnOrCancelCommand.ExecuteAsync(null);
         Assert.Single(repo.ReturnedItems);
+
+        // Year date preset ("Este año")
+        vm.SetDatePresetCommand.Execute("year");
+        await Task.Delay(50);
+        Assert.True(vm.IsYearSelected);
     }
 
     private sealed class FixedReportTimeProvider : TimeProvider
