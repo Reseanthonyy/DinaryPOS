@@ -179,21 +179,11 @@
         <!-- KPI 4: Inventory Value -->
         <Border Grid.Column="6" Classes="card" Padding="16,14">
           <StackPanel Spacing="6">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Grid.Column="0"
-                         Text="Valor del inventario"
-                         FontSize="12"
-                         FontWeight="SemiBold"
-                         Foreground="{DynamicResource TextMutedBrush}"
-                         VerticalAlignment="Center" />
-              <Button Grid.Column="1"
-                      Classes="subtle-btn"
-                      Padding="6,2"
-                      MinHeight="24"
-                      FontSize="12"
-                      Content="Ver catálogo"
-                      Command="{Binding NavigateToInventoryCommand}" />
-            </Grid>
+            <TextBlock Text="Valor del inventario"
+                       FontSize="12"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextMutedBrush}"
+                       VerticalAlignment="Center" />
 
             <TextBlock Classes="numeric"
                        Text="{Binding InventoryValueText}"
@@ -305,7 +295,7 @@
                     Padding="16,12"
                     BorderBrush="{DynamicResource BorderSubtleBrush}"
                     BorderThickness="0,0,0,1">
-              <Grid ColumnDefinitions="*,Auto,Auto">
+              <Grid ColumnDefinitions="*,Auto">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                   <TextBlock Classes="subtitle" Text="Productos en desabasto" />
                   <Border CornerRadius="4"
@@ -313,7 +303,7 @@
                           Background="{DynamicResource SurfaceMutedBrush}">
                     <TextBlock Classes="numeric"
                                Text="{Binding LowStockBadgeText}"
-                               FontSize="11.5"
+                               FontSize="12"
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource TextSecondaryBrush}" />
                   </Border>
@@ -323,18 +313,9 @@
                         Classes="subtle-btn"
                         MinHeight="30"
                         Padding="8,4"
-                        Margin="8,0,4,0"
                         FontSize="12"
-                        Content="Ver catálogo"
-                        Command="{Binding NavigateToInventoryCommand}" />
-
-                <Button Grid.Column="2"
-                        Classes="primary"
-                        Height="30"
-                        Padding="10,4"
-                        FontSize="12"
-                        Content="Ir a compras"
-                        Command="{Binding NavigateToPurchasesCommand}" />
+                        Content="Ver en Inteligencia"
+                        Command="{Binding NavigateToBusinessIntelligenceCommand}" />
               </Grid>
             </Border>
 
@@ -470,7 +451,7 @@
                         Padding="8,4"
                         FontSize="12"
                         Content="Ver reporte"
-                        Command="{Binding NavigateToSalesReportCommand}" />
+                        Command="{Binding NavigateToProfitByProductCommand}" />
               </Grid>
             </Border>
 
@@ -506,8 +487,8 @@
                 <Grid ColumnDefinitions="*,74,88,88">
                   <TextBlock Grid.Column="0" Classes="table-header" Text="Producto" />
                   <TextBlock Grid.Column="1" Classes="table-header" Text="Cant." TextAlignment="Right" Margin="0,0,8,0" />
-                  <TextBlock Grid.Column="2" Classes="table-header" Text="Ventas" TextAlignment="Right" Margin="0,0,8,0" ToolTip.Tip="Ordenado por importe vendido neto" />
-                  <TextBlock Grid.Column="3" Classes="table-header" Text="Utilidad" TextAlignment="Right" />
+                  <TextBlock Grid.Column="2" Classes="table-header" Text="Ventas" TextAlignment="Right" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="3" Classes="table-header" Text="Utilidad" TextAlignment="Right" ToolTip.Tip="Ordenado por mayor utilidad bruta" />
                 </Grid>
               </Border>
 

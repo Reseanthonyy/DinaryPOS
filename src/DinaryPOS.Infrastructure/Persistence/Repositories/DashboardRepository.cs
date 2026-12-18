@@ -305,7 +305,9 @@ internal sealed class DashboardRepository : IDashboardRepository
                 GrossProfit: a.HasProfit && a.GrossProfit.HasValue
                     ? SalePricingCalculator.RoundCurrency(a.GrossProfit.Value)
                     : null))
-            .OrderByDescending(p => p.RevenueTotal)
+            .OrderByDescending(p => p.GrossProfit.HasValue)
+            .ThenByDescending(p => p.GrossProfit ?? 0m)
+            .ThenByDescending(p => p.RevenueTotal)
             .ThenByDescending(p => p.QuantitySold)
             .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
             .Take(8)

@@ -10,6 +10,9 @@ public static class AppIcons
     public const string Dashboard =
         "M3 3h8v9H3V3zm2 2v5h4V5H5zm8-2h8v5h-8V3zm2 2v1h4V5h-4zM3 14h8v7H3v-7zm2 2v3h4v-3H5zm8-6h8v11h-8V10zm2 2v7h4v-7h-4z";
 
+    public const string Intelligence =
+        "M9 21h6v-1.75H9V21zm3-19a7 7 0 0 0-4.38 12.46c.62.5 1.13 1.24 1.38 2.04h6c.25-.8.76-1.54 1.38-2.04A7 7 0 0 0 12 2zm3.26 11.1c-.87.7-1.49 1.61-1.79 2.65h-2.94c-.3-1.04-.92-1.95-1.79-2.65a5.25 5.25 0 1 1 6.52 0zM9.25 17.5h5.5v1.5h-5.5V17.5z";
+
     public const string Pos =
         "M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm0 2v3h16V6H4zm0 5v5h16v-5H4zm2 2h4v2H6v-2zm6 0h6v2h-6v-2z";
 

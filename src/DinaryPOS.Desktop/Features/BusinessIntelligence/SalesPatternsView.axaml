@@ -1,0 +1,117 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
+             xmlns:vm="using:DinaryPOS.Desktop.Features.BusinessIntelligence"
+             x:Class="DinaryPOS.Desktop.Features.BusinessIntelligence.SalesPatternsView"
+             x:DataType="vm:SalesPatternsViewModel">
+
+  <ScrollViewer Padding="24,18" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="14">
+      <!-- Period Chips -->
+      <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+        <TextBlock Text="Periodo:" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+        <Button Classes="filter-chip" Classes.active="{Binding Is30DaysSelected}" Command="{Binding SetPeriodCommand}" CommandParameter="30d" Content="30 días" />
+        <Button Classes="filter-chip" Classes.active="{Binding Is90DaysSelected}" Command="{Binding SetPeriodCommand}" CommandParameter="90d" Content="90 días" />
+        <Button Classes="filter-chip" Classes.active="{Binding IsThisYearSelected}" Command="{Binding SetPeriodCommand}" CommandParameter="year" Content="Este año" />
+        <Button Classes="filter-chip" Classes.active="{Binding IsAllTimeSelected}" Command="{Binding SetPeriodCommand}" CommandParameter="all" Content="Todo" />
+      </StackPanel>
+
+      <!-- Error Banner -->
+      <Border IsVisible="{Binding HasError}"
+              Padding="12,8"
+              CornerRadius="6"
+              Background="{DynamicResource DangerSoftBrush}">
+        <TextBlock Text="{Binding ErrorMessage}" FontSize="12.5" Foreground="{DynamicResource DangerTextBrush}" TextWrapping="Wrap" />
+      </Border>
+
+      <!-- 4 KPI Summary Cards -->
+      <Grid ColumnDefinitions="*,12,*,12,*,12,*">
+        <Border Grid.Column="0" Classes="card" Padding="16,12">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Día más fuerte" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+            <TextBlock Text="{Binding BusiestDayTitle}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AccentForegroundBrush}" />
+            <TextBlock Classes="numeric" Text="{Binding BusiestDaySubtitle}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="2" Classes="card" Padding="16,12">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Hora pico" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+            <TextBlock Classes="numeric" Text="{Binding PeakHourTitle}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+            <TextBlock Classes="numeric" Text="{Binding PeakHourSubtitle}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="4" Classes="card" Padding="16,12">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Ventas del periodo" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+            <TextBlock Classes="numeric" Text="{Binding TotalSalesText}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+            <TextBlock Classes="numeric" Text="{Binding TotalTicketsSubtitle}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="6" Classes="card" Padding="16,12">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Ticket promedio" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+            <TextBlock Classes="numeric" Text="{Binding AverageTicketText}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+            <TextBlock Text="{Binding PeriodLabel}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- Chart 1: Sales by Weekday -->
+      <Border Classes="card" Padding="18,16">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="0" Spacing="2">
+              <TextBlock Classes="subtitle" Text="Ventas por día de la semana (Lun–Dom)" />
+              <TextBlock Text="Total vendido acumulado y número de tickets por día" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+            </StackPanel>
+          </Grid>
+
+          <Panel Height="230">
+            <lvc:CartesianChart Series="{Binding WeekdaySeries}"
+                                XAxes="{Binding WeekdayXAxes}"
+                                YAxes="{Binding WeekdayYAxes}"
+                                TooltipPosition="Top"
+                                TooltipBackgroundPaint="{Binding ChartTooltipBackgroundPaint}"
+                                TooltipTextPaint="{Binding ChartTooltipTextPaint}"
+                                IsVisible="{Binding !IsEmpty}" />
+            <TextBlock IsVisible="{Binding IsEmpty}"
+                       Text="No hay ventas completadas en el periodo seleccionado."
+                       FontSize="13"
+                       Foreground="{DynamicResource TextMutedBrush}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+          </Panel>
+        </StackPanel>
+      </Border>
+
+      <!-- Chart 2: Sales by Hour of Day -->
+      <Border Classes="card" Padding="18,16">
+        <StackPanel Spacing="10">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="subtitle" Text="Ventas por hora del día" />
+            <TextBlock Text="Distribución horaria de ventas para detectar horarios de mayor afluencia" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+          </StackPanel>
+
+          <Panel Height="230">
+            <lvc:CartesianChart Series="{Binding HourSeries}"
+                                XAxes="{Binding HourXAxes}"
+                                YAxes="{Binding HourYAxes}"
+                                TooltipPosition="Top"
+                                TooltipBackgroundPaint="{Binding ChartTooltipBackgroundPaint}"
+                                TooltipTextPaint="{Binding ChartTooltipTextPaint}"
+                                IsVisible="{Binding !IsEmpty}" />
+            <TextBlock IsVisible="{Binding IsEmpty}"
+                       Text="No hay ventas completadas en el periodo seleccionado."
+                       FontSize="13"
+                       Foreground="{DynamicResource TextMutedBrush}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+          </Panel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

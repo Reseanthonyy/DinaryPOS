@@ -1,0 +1,245 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:DinaryPOS.Desktop.Common"
+             xmlns:controls="using:DinaryPOS.Desktop.Controls"
+             xmlns:vm="using:DinaryPOS.Desktop.Features.BusinessIntelligence"
+             x:Class="DinaryPOS.Desktop.Features.BusinessIntelligence.AbcAnalysisView"
+             x:DataType="vm:AbcAnalysisViewModel">
+
+  <DockPanel Margin="24,18" LastChildFill="True">
+    <!-- Toolbar Row 1: Search + Supplier + Category -->
+    <Grid DockPanel.Dock="Top"
+          ColumnDefinitions="*,190,190"
+          Margin="0,0,0,10">
+      <TextBox Grid.Column="0"
+               Classes="fluent-input"
+               Text="{Binding SearchText}"
+               PlaceholderText="Buscar código, producto, proveedor o categoría..."
+               Height="34"
+               Margin="0,0,10,0">
+        <TextBox.InnerLeftContent>
+          <PathIcon Data="{Binding Source={x:Static common:AppIcons.Search}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                    Width="14"
+                    Height="14"
+                    Margin="10,0,4,0"
+                    Foreground="{DynamicResource TextMutedBrush}" />
+        </TextBox.InnerLeftContent>
+      </TextBox>
+
+      <ComboBox Grid.Column="1"
+                Classes="fluent-input"
+                ItemsSource="{Binding SupplierFilterOptions}"
+                SelectedItem="{Binding SelectedSupplierFilter}"
+                Height="34"
+                HorizontalAlignment="Stretch"
+                Margin="0,0,10,0">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:BiLookupOption">
+            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+
+      <ComboBox Grid.Column="2"
+                Classes="fluent-input"
+                ItemsSource="{Binding CategoryFilterOptions}"
+                SelectedItem="{Binding SelectedCategoryFilter}"
+                Height="34"
+                HorizontalAlignment="Stretch">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:BiLookupOption">
+            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </Grid>
+
+    <!-- Toolbar Row 2: Period + Metric Chips -->
+    <WrapPanel DockPanel.Dock="Top"
+               Orientation="Horizontal"
+               Margin="0,0,0,12">
+      <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,4" VerticalAlignment="Center">
+        <TextBlock Text="Periodo:" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+        <Button Classes="filter-chip" Classes.active="{Binding Is30DaysSelected}" Command="{Binding SetPeriodCommand}" CommandParameter="30d" Content="30 días" />
+        <Button Classes="filter-chip" Classes.active="{Binding Is90DaysSelected}" Command="{Binding SetPeriodCommand}" CommandParameter="90d" Content="90 días" />
+        <Button Classes="filter-chip" Classes.active="{Binding IsThisYearSelected}" Command="{Binding SetPeriodCommand}" CommandParameter="year" Content="Este año" />
+        <Button Classes="filter-chip" Classes.active="{Binding IsAllTimeSelected}" Command="{Binding SetPeriodCommand}" CommandParameter="all" Content="Todo" />
+      </StackPanel>
+
+      <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,4" VerticalAlignment="Center">
+        <TextBlock Text="Criterio:" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+        <Button Classes="filter-chip" Classes.active="{Binding IsGrossProfitMetric}" Command="{Binding SetMetricCommand}" CommandParameter="profit" Content="Por utilidad" />
+        <Button Classes="filter-chip" Classes.active="{Binding IsSalesMetric}" Command="{Binding SetMetricCommand}" CommandParameter="sales" Content="Por ventas" />
+      </StackPanel>
+    </WrapPanel>
+
+    <!-- Pareto Class Summary Filter Cards -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,10,*,10,*,10,*" Margin="0,0,0,12">
+      <Button Grid.Column="0"
+              Classes="filter-chip"
+              Classes.active="{Binding IsAllClassSelected}"
+              Command="{Binding SetClassFilterCommand}"
+              CommandParameter="all"
+              Padding="14,10"
+              CornerRadius="8"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Stretch">
+        <StackPanel Spacing="2">
+          <TextBlock Text="Todas las clases" FontSize="12" FontWeight="SemiBold" />
+          <TextBlock Classes="numeric" Text="{Binding AllCountText}" FontSize="15" FontWeight="Bold" />
+          <TextBlock Classes="numeric" Text="{Binding AllTotalText}" FontSize="12" Opacity="0.85" />
+        </StackPanel>
+      </Button>
+
+      <Button Grid.Column="2"
+              Classes="filter-chip"
+              Classes.active="{Binding IsClassASelected}"
+              Command="{Binding SetClassFilterCommand}"
+              CommandParameter="A"
+              Padding="14,10"
+              CornerRadius="8"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Stretch">
+        <StackPanel Spacing="2">
+          <TextBlock Text="Clase A (0–80%)" FontSize="12" FontWeight="SemiBold" />
+          <TextBlock Classes="numeric" Text="{Binding ClassACountText}" FontSize="15" FontWeight="Bold" />
+          <TextBlock Classes="numeric" Text="{Binding ClassASummaryText}" FontSize="12" Opacity="0.85" />
+        </StackPanel>
+      </Button>
+
+      <Button Grid.Column="4"
+              Classes="filter-chip"
+              Classes.active="{Binding IsClassBSelected}"
+              Command="{Binding SetClassFilterCommand}"
+              CommandParameter="B"
+              Padding="14,10"
+              CornerRadius="8"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Stretch">
+        <StackPanel Spacing="2">
+          <TextBlock Text="Clase B (80–95%)" FontSize="12" FontWeight="SemiBold" />
+          <TextBlock Classes="numeric" Text="{Binding ClassBCountText}" FontSize="15" FontWeight="Bold" />
+          <TextBlock Classes="numeric" Text="{Binding ClassBSummaryText}" FontSize="12" Opacity="0.85" />
+        </StackPanel>
+      </Button>
+
+      <Button Grid.Column="6"
+              Classes="filter-chip"
+              Classes.active="{Binding IsClassCSelected}"
+              Command="{Binding SetClassFilterCommand}"
+              CommandParameter="C"
+              Padding="14,10"
+              CornerRadius="8"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Stretch">
+        <StackPanel Spacing="2">
+          <TextBlock Text="Clase C (95–100%)" FontSize="12" FontWeight="SemiBold" />
+          <TextBlock Classes="numeric" Text="{Binding ClassCCountText}" FontSize="15" FontWeight="Bold" />
+          <TextBlock Classes="numeric" Text="{Binding ClassCSummaryText}" FontSize="12" Opacity="0.85" />
+        </StackPanel>
+      </Button>
+    </Grid>
+
+    <!-- Missing Cost Note -->
+    <Border DockPanel.Dock="Top"
+            IsVisible="{Binding ShowMissingCostBanner}"
+            Margin="0,0,0,10"
+            Padding="12,8"
+            CornerRadius="6"
+            Background="{DynamicResource WarningSoftBrush}">
+      <TextBlock Text="{Binding MissingCostBannerText}" FontSize="12" Foreground="{DynamicResource WarningTextBrush}" TextWrapping="Wrap" />
+    </Border>
+
+    <!-- Error Banner -->
+    <Border DockPanel.Dock="Top"
+            IsVisible="{Binding HasError}"
+            Margin="0,0,0,10"
+            Padding="12,8"
+            CornerRadius="6"
+            Background="{DynamicResource DangerSoftBrush}">
+      <TextBlock Text="{Binding ErrorMessage}" FontSize="12.5" Foreground="{DynamicResource DangerTextBrush}" TextWrapping="Wrap" />
+    </Border>
+
+    <!-- Table Card -->
+    <Border Classes="card" Padding="0">
+      <DockPanel LastChildFill="True">
+        <Panel DockPanel.Dock="Bottom" IsVisible="{Binding HasItems}">
+          <controls:PaginationBar DataContext="{Binding Pagination}" />
+        </Panel>
+
+        <Grid>
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <DockPanel MinWidth="880" LastChildFill="True">
+              <Border DockPanel.Dock="Top"
+                      Background="{DynamicResource SurfaceMutedBrush}"
+                      BorderBrush="{DynamicResource BorderSubtleBrush}"
+                      BorderThickness="0,0,0,1"
+                      Padding="16,10">
+                <Grid ColumnDefinitions="64,*,88,108,108,84,96,90">
+                  <TextBlock Grid.Column="0" Classes="table-header" Text="Clase" TextAlignment="Center" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="1" Classes="table-header" Text="Producto" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="2" Classes="table-header" Text="Unidades" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="3" Classes="table-header" Text="Ventas (subt.)" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="4" Classes="table-header" Text="Utilidad" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="5" Classes="table-header" Text="% Aporte" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="6" Classes="table-header" Text="% Acum." TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="7" Classes="table-header" Text="Existencia" TextAlignment="Right" />
+                </Grid>
+              </Border>
+
+              <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Items}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AbcProductItemViewModel">
+                      <Border Classes="table-row" Padding="16,10">
+                        <Grid ColumnDefinitions="64,*,88,108,108,84,96,90">
+                          <Panel Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,8,0">
+                            <Border IsVisible="{Binding IsClassA}" CornerRadius="4" Padding="10,3" Background="{DynamicResource StatusOkBackgroundBrush}">
+                              <TextBlock Text="A" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource StatusOkForegroundBrush}" />
+                            </Border>
+                            <Border IsVisible="{Binding IsClassB}" CornerRadius="4" Padding="10,3" Background="{DynamicResource WarningSoftBrush}">
+                              <TextBlock Text="B" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource WarningTextBrush}" />
+                            </Border>
+                            <Border IsVisible="{Binding IsClassC}" CornerRadius="4" Padding="10,3" Background="{DynamicResource SurfaceMutedBrush}">
+                              <TextBlock Text="C" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </Border>
+                          </Panel>
+
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" Margin="0,0,10,0">
+                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding MetadataText}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+
+                          <TextBlock Grid.Column="2" Classes="numeric" Text="{Binding UnitsSoldText}" FontSize="12.5" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource TextSecondaryBrush}" />
+                          <TextBlock Grid.Column="3" Classes="numeric" Text="{Binding SalesSubtotalText}" FontSize="12.5" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource TextPrimaryBrush}" />
+                          <TextBlock Grid.Column="4" Classes="numeric" Text="{Binding GrossProfitText}" FontSize="12.5" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource StatusOkForegroundBrush}" />
+                          <TextBlock Grid.Column="5" Classes="numeric" Text="{Binding SharePercentText}" FontSize="12.5" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource TextPrimaryBrush}" />
+                          <TextBlock Grid.Column="6" Classes="numeric" Text="{Binding CumulativePercentText}" FontSize="12.5" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource AccentForegroundBrush}" />
+                          <TextBlock Grid.Column="7" Classes="numeric" Text="{Binding StockText}" FontSize="12.5" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </DockPanel>
+          </ScrollViewer>
+
+          <Grid IsVisible="{Binding IsEmpty}" Margin="32,56,32,32">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+              <TextBlock Text="Sin actividad en este periodo"
+                         FontSize="15"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextPrimaryBrush}"
+                         HorizontalAlignment="Center" />
+              <TextBlock Text="Los productos activos con ventas completadas que coincidan con tus filtros aparecerán aquí."
+                         FontSize="12.5"
+                         Foreground="{DynamicResource TextMutedBrush}"
+                         HorizontalAlignment="Center" />
+            </StackPanel>
+          </Grid>
+        </Grid>
+      </DockPanel>
+    </Border>
+  </DockPanel>
+</UserControl>

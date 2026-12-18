@@ -1,4 +1,5 @@
 using DinaryPOS.Desktop.Features.Auth;
+using DinaryPOS.Desktop.Features.BusinessIntelligence;
 using DinaryPOS.Desktop.Features.CashRegister;
 using DinaryPOS.Desktop.Features.Categories;
 using DinaryPOS.Desktop.Features.Customers;
@@ -38,6 +39,11 @@ public static class DependencyInjection
 
         // Feature ViewModels
         services.AddTransient<DashboardViewModel>();
+        services.AddTransient<BusinessIntelligenceHubViewModel>();
+        services.AddTransient<SmartRestockViewModel>();
+        services.AddTransient<AbcAnalysisViewModel>();
+        services.AddTransient<DeadStockViewModel>();
+        services.AddTransient<SalesPatternsViewModel>();
         services.AddSingleton<PosSessionState>();
         services.AddSingleton<PosViewModel>();
         services.AddTransient<ProductsHubViewModel>();

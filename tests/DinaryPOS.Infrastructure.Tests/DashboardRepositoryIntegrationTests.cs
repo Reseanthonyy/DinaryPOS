@@ -317,6 +317,41 @@ public sealed class DashboardRepositoryIntegrationTests : IAsyncLifetime
         Assert.Equal(33.3m, summary.ChartGrossMarginPercent);
     }
 
+    [Fact]
+    public async Task GetSummaryAsync_TopProducts_SortsByGrossProfitDescendingWithNullProfitLast()
+    {
+        var completeSale = _services.GetRequiredService<CompleteSaleHandler>();
+        var dashboard = _services.GetRequiredService<GetDashboardSummaryHandler>();
+
+        // High revenue ($300), lower profit ($30)
+        var highRevLowProfit = await CreateProductAsync("Alto Volumen", stock: 20m, minStock: 1m, purchasePrice: 90m, salePrice: 100m);
+        // Lower revenue ($150), higher profit ($100)
+        var topProfit = await CreateProductAsync("Mayor Utilidad", stock: 20m, minStock: 1m, purchasePrice: 5m, salePrice: 15m);
+        // No purchase cost -> GrossProfit == null (even with high revenue $400)
+        var noCost = await CreateProductAsync("Sin Costo", stock: 20m, minStock: 1m, purchasePrice: null, salePrice: 100m);
+
+        Assert.True((await completeSale.HandleAsync(new CompleteSaleRequest(
+            Items:
+            [
+                new(highRevLowProfit, 3m),
+                new(topProfit, 10m),
+                new(noCost, 4m),
+            ],
+            CashAmount: 850m,
+            CardAmount: 0m,
+            TransferAmount: 0m))).IsSuccess);
+
+        var summary = await dashboard.HandleAsync(DashboardPeriod.Today);
+
+        Assert.Equal(3, summary.TopProducts.Count);
+        Assert.Equal("Mayor Utilidad", summary.TopProducts[0].Name);
+        Assert.Equal(100m, summary.TopProducts[0].GrossProfit);
+        Assert.Equal("Alto Volumen", summary.TopProducts[1].Name);
+        Assert.Equal(30m, summary.TopProducts[1].GrossProfit);
+        Assert.Equal("Sin Costo", summary.TopProducts[2].Name);
+        Assert.Null(summary.TopProducts[2].GrossProfit);
+    }
+
     private sealed class ManualUtcTimeProvider : TimeProvider
     {
         private DateTimeOffset _utcNow;

@@ -4,9 +4,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DinaryPOS.Application.Features.Dashboard.GetDashboardSummary;
 using DinaryPOS.Desktop.Common;
+using DinaryPOS.Desktop.Features.BusinessIntelligence;
 using DinaryPOS.Desktop.Features.Expenses;
-using DinaryPOS.Desktop.Features.Inventory;
-using DinaryPOS.Desktop.Features.Purchases;
 using DinaryPOS.Desktop.Features.Reports;
 using DinaryPOS.Desktop.Navigation;
 using DinaryPOS.Desktop.Services;
@@ -245,10 +244,10 @@ public sealed partial class DashboardViewModel : PageViewModelBase
     private void NavigateToSalesReport() => _navigationService.NavigateTo<SalesReportViewModel>();
 
     [RelayCommand]
-    private void NavigateToPurchases() => _navigationService.NavigateTo<PurchasesHubViewModel>();
+    private void NavigateToProfitByProduct() => _navigationService.NavigateTo<ProfitByProductReportViewModel>();
 
     [RelayCommand]
-    private void NavigateToInventory() => _navigationService.NavigateTo<ProductsHubViewModel>();
+    private void NavigateToBusinessIntelligence() => _navigationService.NavigateTo<BusinessIntelligenceHubViewModel>();
 
     [RelayCommand]
     private void NavigateToExpenses() => _navigationService.NavigateTo<ExpensesHubViewModel>();

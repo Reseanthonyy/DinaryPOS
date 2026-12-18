@@ -1,0 +1,239 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:DinaryPOS.Desktop.Common"
+             xmlns:controls="using:DinaryPOS.Desktop.Controls"
+             xmlns:vm="using:DinaryPOS.Desktop.Features.BusinessIntelligence"
+             x:Class="DinaryPOS.Desktop.Features.BusinessIntelligence.SmartRestockView"
+             x:DataType="vm:SmartRestockViewModel">
+
+  <DockPanel Margin="24,18" LastChildFill="True">
+    <!-- Toolbar Row 1: Search + Supplier + Category -->
+    <Grid DockPanel.Dock="Top"
+          ColumnDefinitions="*,190,190"
+          Margin="0,0,0,10">
+      <TextBox Grid.Column="0"
+               Classes="fluent-input"
+               Text="{Binding SearchText}"
+               PlaceholderText="Buscar código, producto, proveedor o categoría..."
+               Height="34"
+               Margin="0,0,10,0">
+        <TextBox.InnerLeftContent>
+          <PathIcon Data="{Binding Source={x:Static common:AppIcons.Search}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                    Width="14"
+                    Height="14"
+                    Margin="10,0,4,0"
+                    Foreground="{DynamicResource TextMutedBrush}" />
+        </TextBox.InnerLeftContent>
+      </TextBox>
+
+      <ComboBox Grid.Column="1"
+                Classes="fluent-input"
+                ItemsSource="{Binding SupplierFilterOptions}"
+                SelectedItem="{Binding SelectedSupplierFilter}"
+                Height="34"
+                HorizontalAlignment="Stretch"
+                Margin="0,0,10,0">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:BiLookupOption">
+            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+
+      <ComboBox Grid.Column="2"
+                Classes="fluent-input"
+                ItemsSource="{Binding CategoryFilterOptions}"
+                SelectedItem="{Binding SelectedCategoryFilter}"
+                Height="34"
+                HorizontalAlignment="Stretch">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:BiLookupOption">
+            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </Grid>
+
+    <!-- Toolbar Row 2: Horizon & Status Filter Chips -->
+    <WrapPanel DockPanel.Dock="Top"
+               Orientation="Horizontal"
+               Margin="0,0,0,12">
+      <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,4" VerticalAlignment="Center">
+        <TextBlock Text="Cobertura:" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+        <Button Classes="filter-chip" Classes.active="{Binding Is7DaysSelected}" Command="{Binding SetCoverageDaysCommand}" CommandParameter="7" Content="7 días" />
+        <Button Classes="filter-chip" Classes.active="{Binding Is14DaysSelected}" Command="{Binding SetCoverageDaysCommand}" CommandParameter="14" Content="14 días" />
+        <Button Classes="filter-chip" Classes.active="{Binding Is30DaysSelected}" Command="{Binding SetCoverageDaysCommand}" CommandParameter="30" Content="30 días" />
+      </StackPanel>
+
+      <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,4" VerticalAlignment="Center">
+        <TextBlock Text="Estado:" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+        <Button Classes="filter-chip" Classes.active="{Binding IsAllStatusSelected}" Command="{Binding SetStatusFilterCommand}" CommandParameter="all" Content="{Binding AllStatusChipText}" />
+        <Button Classes="filter-chip" Classes.active="{Binding IsRestockStatusSelected}" Command="{Binding SetStatusFilterCommand}" CommandParameter="restock" Content="{Binding RestockStatusChipText}" />
+        <Button Classes="filter-chip" Classes.active="{Binding IsReviewStatusSelected}" Command="{Binding SetStatusFilterCommand}" CommandParameter="review" Content="{Binding ReviewStatusChipText}" />
+      </StackPanel>
+    </WrapPanel>
+
+    <!-- Summary Strip -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,12,*" Margin="0,0,0,12">
+      <Border Grid.Column="0" Classes="card" Padding="16,12">
+        <StackPanel Spacing="3">
+          <TextBlock Text="Productos por atender" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+          <TextBlock Classes="numeric" Text="{Binding TotalMatchingCount}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Classes="numeric" Text="{Binding RestockSummarySubtext}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Column="2" Classes="card" Padding="16,12">
+        <StackPanel Spacing="3">
+          <TextBlock Text="Inversión estimada de resurtido" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+          <TextBlock Classes="numeric" Text="{Binding TotalEstimatedCostText}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AccentForegroundBrush}" />
+          <TextBlock Text="{Binding HorizonSubtitle}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Error Banner -->
+    <Border DockPanel.Dock="Top"
+            IsVisible="{Binding HasError}"
+            Margin="0,0,0,10"
+            Padding="12,8"
+            CornerRadius="6"
+            Background="{DynamicResource DangerSoftBrush}">
+      <TextBlock Text="{Binding ErrorMessage}" FontSize="12.5" Foreground="{DynamicResource DangerTextBrush}" TextWrapping="Wrap" />
+    </Border>
+
+    <!-- Table Card -->
+    <Border Classes="card" Padding="0">
+      <DockPanel LastChildFill="True">
+        <Panel DockPanel.Dock="Bottom" IsVisible="{Binding HasItems}">
+          <controls:PaginationBar DataContext="{Binding Pagination}" />
+        </Panel>
+
+        <Grid>
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <DockPanel MinWidth="880" LastChildFill="True">
+              <Border DockPanel.Dock="Top"
+                      Background="{DynamicResource SurfaceMutedBrush}"
+                      BorderBrush="{DynamicResource BorderSubtleBrush}"
+                      BorderThickness="0,0,0,1"
+                      Padding="16,10">
+                <Grid ColumnDefinitions="*,90,92,86,98,108,108,118">
+                  <TextBlock Grid.Column="0" Classes="table-header" Text="Producto" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="1" Classes="table-header" Text="Existencia" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="2" Classes="table-header" Text="Venta 30d" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="3" Classes="table-header" Text="Cobertura" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="4" Classes="table-header" Text="Sugerido" TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="5" Classes="table-header" Text="Inversión est." TextAlignment="Right" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="6" Classes="table-header" Text="Utilidad 30d" TextAlignment="Right" Margin="0,0,10,0" ToolTip.Tip="Ordenado por mayor utilidad bruta de los últimos 30 días" />
+                  <TextBlock Grid.Column="7" Classes="table-header" Text="Estado" TextAlignment="Center" />
+                </Grid>
+              </Border>
+
+              <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Items}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SmartRestockItemViewModel">
+                      <Border Classes="table-row" Padding="16,10">
+                        <Grid ColumnDefinitions="*,90,92,86,98,108,108,118">
+                          <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,10,0">
+                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding MetadataText}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+
+                          <TextBlock Grid.Column="1"
+                                     Classes="numeric"
+                                     Text="{Binding StockText}"
+                                     FontSize="12.5"
+                                     FontWeight="SemiBold"
+                                     TextAlignment="Right"
+                                     VerticalAlignment="Center"
+                                     Margin="0,0,10,0"
+                                     Foreground="{DynamicResource TextPrimaryBrush}" />
+
+                          <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1" Margin="0,0,10,0">
+                            <TextBlock Classes="numeric" Text="{Binding Sold30DaysText}" FontSize="12.5" FontWeight="Medium" TextAlignment="Right" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Classes="numeric" Text="{Binding DailyDemandText}" FontSize="12" TextAlignment="Right" Foreground="{DynamicResource TextMutedBrush}" />
+                          </StackPanel>
+
+                          <TextBlock Grid.Column="3"
+                                     Classes="numeric"
+                                     Text="{Binding CoverageText}"
+                                     FontSize="12.5"
+                                     TextAlignment="Right"
+                                     VerticalAlignment="Center"
+                                     Margin="0,0,10,0"
+                                     Foreground="{DynamicResource TextSecondaryBrush}" />
+
+                          <TextBlock Grid.Column="4"
+                                     Classes="numeric"
+                                     Text="{Binding SuggestedQtyText}"
+                                     FontSize="12.5"
+                                     FontWeight="Bold"
+                                     TextAlignment="Right"
+                                     VerticalAlignment="Center"
+                                     Margin="0,0,10,0"
+                                     Foreground="{DynamicResource AccentForegroundBrush}" />
+
+                          <TextBlock Grid.Column="5"
+                                     Classes="numeric"
+                                     Text="{Binding EstimatedCostText}"
+                                     FontSize="12.5"
+                                     TextAlignment="Right"
+                                     VerticalAlignment="Center"
+                                     Margin="0,0,10,0"
+                                     Foreground="{DynamicResource TextSecondaryBrush}" />
+
+                          <TextBlock Grid.Column="6"
+                                     Classes="numeric"
+                                     Text="{Binding GrossProfit30DaysText}"
+                                     FontSize="12.5"
+                                     FontWeight="SemiBold"
+                                     TextAlignment="Right"
+                                     VerticalAlignment="Center"
+                                     Margin="0,0,10,0"
+                                     Foreground="{DynamicResource StatusOkForegroundBrush}" />
+
+                          <Panel Grid.Column="7" VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <Border IsVisible="{Binding IsDesynchronized}" CornerRadius="4" Padding="8,3" Background="{DynamicResource WarningSoftBrush}">
+                              <TextBlock Text="{Binding StatusLabel}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource WarningTextBrush}" />
+                            </Border>
+                            <Border IsVisible="{Binding IsUrgentOrOut}" CornerRadius="4" Padding="8,3" Background="{DynamicResource DangerSoftBrush}">
+                              <TextBlock Text="{Binding StatusLabel}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource DangerTextBrush}" />
+                            </Border>
+                            <Border CornerRadius="4" Padding="8,3" Background="{DynamicResource AccentSoftBrush}">
+                              <Border.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                  <Binding Path="!IsDesynchronized" />
+                                  <Binding Path="!IsUrgentOrOut" />
+                                </MultiBinding>
+                              </Border.IsVisible>
+                              <TextBlock Text="{Binding StatusLabel}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentForegroundBrush}" />
+                            </Border>
+                          </Panel>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </DockPanel>
+          </ScrollViewer>
+
+          <Grid IsVisible="{Binding IsEmpty}" Margin="32,56,32,32">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+              <TextBlock Text="Sin alertas de resurtido con estos filtros"
+                         FontSize="15"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextPrimaryBrush}"
+                         HorizontalAlignment="Center" />
+              <TextBlock Text="Los productos con ventas en los últimos 30 días y baja cobertura aparecerán aquí."
+                         FontSize="12.5"
+                         Foreground="{DynamicResource TextMutedBrush}"
+                         HorizontalAlignment="Center" />
+            </StackPanel>
+          </Grid>
+        </Grid>
+      </DockPanel>
+    </Border>
+  </DockPanel>
+</UserControl>

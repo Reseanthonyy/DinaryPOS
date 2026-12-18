@@ -4,6 +4,7 @@ using DinaryPOS.Application.Abstractions.Security;
 using DinaryPOS.Application.Abstractions.Storage;
 using DinaryPOS.Application.Features.Users;
 using DinaryPOS.Desktop.Common;
+using DinaryPOS.Desktop.Features.BusinessIntelligence;
 using DinaryPOS.Desktop.Features.CashRegister;
 using DinaryPOS.Desktop.Features.Customers;
 using DinaryPOS.Desktop.Features.Dashboard;
@@ -99,6 +100,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 Label = "Tablero",
                 IconData = AppIcons.Dashboard,
                 TargetViewModelType = typeof(DashboardViewModel),
+                OnSelected = HandleNavigationItemClick,
+            },
+            new NavigationItem
+            {
+                ModuleKey = "business-intelligence",
+                Label = "Inteligencia",
+                IconData = AppIcons.Intelligence,
+                TargetViewModelType = typeof(BusinessIntelligenceHubViewModel),
                 OnSelected = HandleNavigationItemClick,
             },
             new NavigationItem

@@ -1,4 +1,8 @@
 using DinaryPOS.Application.Abstractions.Security;
+using DinaryPOS.Application.Features.BusinessIntelligence.GetAbcAnalysis;
+using DinaryPOS.Application.Features.BusinessIntelligence.GetDeadStock;
+using DinaryPOS.Application.Features.BusinessIntelligence.GetSalesPatterns;
+using DinaryPOS.Application.Features.BusinessIntelligence.GetSmartRestock;
 using DinaryPOS.Application.Features.CashRegister.CloseCashRegister;
 using DinaryPOS.Application.Features.CashRegister.DepositCash;
 using DinaryPOS.Application.Features.CashRegister.GetActiveCashRegister;
@@ -173,6 +177,12 @@ public static class DependencyInjection
 
         // Dashboard
         services.AddTransient<GetDashboardSummaryHandler>();
+
+        // Business Intelligence
+        services.AddTransient<GetSmartRestockHandler>();
+        services.AddTransient<GetAbcAnalysisHandler>();
+        services.AddTransient<GetDeadStockHandler>();
+        services.AddTransient<GetSalesPatternsHandler>();
 
         return services;
     }

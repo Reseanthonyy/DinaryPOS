@@ -1,10 +1,9 @@
 using DinaryPOS.Application.Abstractions.Persistence;
 using DinaryPOS.Application.Features.Dashboard.GetDashboardSummary;
 using DinaryPOS.Desktop.Common;
+using DinaryPOS.Desktop.Features.BusinessIntelligence;
 using DinaryPOS.Desktop.Features.Dashboard;
 using DinaryPOS.Desktop.Features.Expenses;
-using DinaryPOS.Desktop.Features.Inventory;
-using DinaryPOS.Desktop.Features.Purchases;
 using DinaryPOS.Desktop.Features.Reports;
 using DinaryPOS.Desktop.Navigation;
 using Xunit;
@@ -166,15 +165,15 @@ public sealed class DashboardViewModelTests
         var (vm, _, nav) = CreateHarness();
 
         vm.NavigateToSalesReportCommand.Execute(null);
-        vm.NavigateToPurchasesCommand.Execute(null);
-        vm.NavigateToInventoryCommand.Execute(null);
+        vm.NavigateToProfitByProductCommand.Execute(null);
+        vm.NavigateToBusinessIntelligenceCommand.Execute(null);
         vm.NavigateToExpensesCommand.Execute(null);
 
         Assert.Equal(
             [
                 typeof(SalesReportViewModel),
-                typeof(PurchasesHubViewModel),
-                typeof(ProductsHubViewModel),
+                typeof(ProfitByProductReportViewModel),
+                typeof(BusinessIntelligenceHubViewModel),
                 typeof(ExpensesHubViewModel),
             ],
             nav.NavigatedTypes);
