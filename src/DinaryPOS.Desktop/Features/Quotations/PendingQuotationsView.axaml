@@ -1,0 +1,159 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:DinaryPOS.Desktop.Common"
+             xmlns:controls="using:DinaryPOS.Desktop.Controls"
+             xmlns:vm="using:DinaryPOS.Desktop.Features.Quotations"
+             x:Class="DinaryPOS.Desktop.Features.Quotations.PendingQuotationsView"
+             x:DataType="vm:PendingQuotationsViewModel">
+
+  <Grid>
+    <DockPanel Margin="24,18" LastChildFill="True">
+      <!-- Search + Count -->
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+        <TextBox Grid.Column="0"
+                 Classes="fluent-input"
+                 Text="{Binding SearchText}"
+                 PlaceholderText="Buscar por folio, cliente o usuario..."
+                 Height="34"
+                 Margin="0,0,14,0">
+          <TextBox.InnerLeftContent>
+            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Search}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                      Width="14"
+                      Height="14"
+                      Margin="10,0,4,0"
+                      Foreground="{DynamicResource TextMutedBrush}" />
+          </TextBox.InnerLeftContent>
+        </TextBox>
+
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <TextBlock Text="Pendientes:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
+          <TextBlock Classes="numeric" Text="{Binding TotalCount}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+        </StackPanel>
+      </Grid>
+
+      <!-- Table Card -->
+      <Border Classes="card" ClipToBounds="True">
+        <DockPanel LastChildFill="True">
+          <Border DockPanel.Dock="Top"
+                  Background="{DynamicResource SurfaceMutedBrush}"
+                  BorderBrush="{DynamicResource BorderSubtleBrush}"
+                  BorderThickness="0,0,0,1"
+                  Padding="14,9">
+            <Grid ColumnDefinitions="42,100,140,130,*,70,110,200">
+              <TextBlock Grid.Column="0" Classes="table-header" Text="#" />
+              <TextBlock Grid.Column="1" Classes="table-header" Text="Folio" />
+              <TextBlock Grid.Column="2" Classes="table-header" Text="Fecha y hora" />
+              <TextBlock Grid.Column="3" Classes="table-header" Text="Usuario" />
+              <TextBlock Grid.Column="4" Classes="table-header" Text="Cliente" />
+              <TextBlock Grid.Column="5" Classes="table-header" Text="Art." TextAlignment="Right" />
+              <TextBlock Grid.Column="6" Classes="table-header" Text="Total" TextAlignment="Right" />
+              <TextBlock Grid.Column="7" Classes="table-header" Text="Acciones" TextAlignment="Right" />
+            </Grid>
+          </Border>
+
+          <controls:PaginationBar DockPanel.Dock="Bottom"
+                                  DataContext="{Binding Pagination}" />
+
+          <Panel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" IsVisible="{Binding HasRows}">
+              <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PendingQuotationRowViewModel">
+                    <Border Classes="table-row" Padding="14,9">
+                      <Grid ColumnDefinitions="42,100,140,130,*,70,110,200">
+                        <TextBlock Grid.Column="0" Classes="numeric" Text="{Binding RowNumber}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Classes="numeric" Text="{Binding FolioDisplay}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AccentForegroundBrush}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Classes="numeric" Text="{Binding DateTimeDisplay}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="3" Text="{Binding UserDisplay}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="4" Text="{Binding CustomerDisplay}" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="5" Classes="numeric" Text="{Binding ItemsCountText}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="6" Classes="numeric" Text="{Binding TotalText}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextAlignment="Right" VerticalAlignment="Center" />
+
+                        <StackPanel Grid.Column="7" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Center">
+                          <Button Classes="icon-btn"
+                                  Width="28"
+                                  Height="28"
+                                  ToolTip.Tip="Ver detalles e imprimir"
+                                  Command="{Binding ViewCommand}">
+                            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Eye}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                      Width="13"
+                                      Height="13" />
+                          </Button>
+                          <Button Classes="secondary"
+                                  MinHeight="28"
+                                  Padding="9,2"
+                                  FontSize="11.5"
+                                  Content="Editar"
+                                  Command="{Binding EditCommand}" />
+                          <Button Classes="primary"
+                                  MinHeight="28"
+                                  Padding="9,2"
+                                  FontSize="11.5"
+                                  Content="Cobrar"
+                                  Command="{Binding ChargeCommand}" />
+                          <Button Classes="icon-btn-danger"
+                                  Width="28"
+                                  Height="28"
+                                  ToolTip.Tip="Eliminar cotización"
+                                  Command="{Binding RequestDeleteCommand}">
+                            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Delete}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                      Width="13"
+                                      Height="13" />
+                          </Button>
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+
+            <StackPanel IsVisible="{Binding IsEmpty}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="6"
+                        Margin="24">
+              <TextBlock Text="No hay cotizaciones pendientes."
+                         FontSize="14.5"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextSecondaryBrush}"
+                         HorizontalAlignment="Center" />
+              <TextBlock Text="Usa el botón Cotizar en Punto de Venta para guardar una cotización sin afectar caja ni inventario."
+                         FontSize="12.5"
+                         Foreground="{DynamicResource TextMutedBrush}"
+                         HorizontalAlignment="Center" />
+            </StackPanel>
+          </Panel>
+        </DockPanel>
+      </Border>
+    </DockPanel>
+
+    <!-- Delete Confirmation Modal -->
+    <Grid IsVisible="{Binding IsDeleteConfirmOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Classes="card"
+              Width="440"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <TextBlock Text="Eliminar cotización"
+                     FontSize="16.5"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Text="{Binding DeleteConfirmMessage}"
+                     FontSize="13"
+                     Foreground="{DynamicResource TextSecondaryBrush}"
+                     TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+            <Button Classes="secondary" Content="Cancelar" Command="{Binding CancelDeleteCommand}" />
+            <Button Classes="danger" Content="Eliminar" Command="{Binding ConfirmDeleteCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Detail Modal -->
+    <vm:QuotationDetailModal DataContext="{Binding DetailModal}" />
+  </Grid>
+</UserControl>

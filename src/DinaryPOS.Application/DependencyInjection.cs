@@ -44,6 +44,11 @@ using DinaryPOS.Application.Features.Purchases.GetPurchaseCatalog;
 using DinaryPOS.Application.Features.Purchases.GetPurchaseDetail;
 using DinaryPOS.Application.Features.Purchases.GetPurchases;
 using DinaryPOS.Application.Features.Purchases.SavePurchase;
+using DinaryPOS.Application.Features.Quotations.DeleteQuotation;
+using DinaryPOS.Application.Features.Quotations.GetQuotationDetail;
+using DinaryPOS.Application.Features.Quotations.GetQuotationForPos;
+using DinaryPOS.Application.Features.Quotations.GetQuotations;
+using DinaryPOS.Application.Features.Quotations.SaveQuotation;
 using DinaryPOS.Application.Features.Reports.CancelSale;
 using DinaryPOS.Application.Features.Reports.GetMonthlyExpenseDetails;
 using DinaryPOS.Application.Features.Reports.GetMonthlyProfit;
@@ -141,6 +146,13 @@ public static class DependencyInjection
         services.AddTransient<GetPosCatalogHandler>();
         services.AddTransient<CompleteSaleHandler>();
         services.AddTransient<PosCustomersHandler>();
+
+        // Quotations
+        services.AddTransient<SaveQuotationHandler>();
+        services.AddTransient<GetQuotationsHandler>();
+        services.AddTransient<GetQuotationDetailHandler>();
+        services.AddTransient<GetQuotationForPosHandler>();
+        services.AddTransient<DeleteQuotationHandler>();
 
         // Cash Register
         services.AddTransient<GetActiveCashRegisterHandler>();

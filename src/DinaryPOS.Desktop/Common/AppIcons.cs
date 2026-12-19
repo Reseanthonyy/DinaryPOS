@@ -149,4 +149,7 @@ public static class AppIcons
 
     public const string Customer =
         "M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0-7.25a2.75 2.75 0 1 1 0 5.5 2.75 2.75 0 0 1 0-5.5zM4 20.25C4 16.58 7.58 14 12 14s8 2.58 8 6.25V21.5H4v-1.25zm1.78-.5h12.44c-.42-2.26-2.97-4-6.22-4s-5.8 1.74-6.22 4z";
+
+    public const string Quotation =
+        "M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm8 1.75V8h4.25L14 3.75zM6 3.75v16.5h12V9.5h-5.5V3.75H6zM8 12h8v1.75H8V12zm0 3.5h5v1.75H8V15.5z";
 }

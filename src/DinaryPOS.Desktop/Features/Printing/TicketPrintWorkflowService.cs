@@ -2,6 +2,7 @@ using DinaryPOS.Application.Abstractions.Printing;
 using DinaryPOS.Application.Abstractions.Storage;
 using DinaryPOS.Application.Features.CashRegister;
 using DinaryPOS.Application.Features.Printing;
+using DinaryPOS.Application.Features.Quotations;
 using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Desktop.Services;
 
@@ -67,6 +68,44 @@ public sealed class TicketPrintWorkflowService : ITicketPrintWorkflowService
         catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or NotSupportedException)
         {
             _toast.ShowError($"No se pudo preparar el ticket: {ex.Message}");
+        }
+    }
+
+    public async Task PrintOrPreviewQuotationAsync(
+        Guid quotationId,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var document = await _buildDocuments.BuildQuotationReceiptAsync(quotationId, cancellationToken);
+            if (document is null)
+            {
+                _toast.ShowError("No se encontró la cotización para generar el ticket.");
+                return;
+            }
+
+            await DispatchAsync(document, overridePreferences: null, cancellationToken);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or NotSupportedException)
+        {
+            _toast.ShowError($"No se pudo preparar la cotización: {ex.Message}");
+        }
+    }
+
+    public async Task PrintOrPreviewQuotationAsync(
+        QuotationDetailDto detail,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(detail);
+
+        try
+        {
+            var document = await _buildDocuments.BuildQuotationReceiptAsync(detail, cancellationToken);
+            await DispatchAsync(document, overridePreferences: null, cancellationToken);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or NotSupportedException)
+        {
+            _toast.ShowError($"No se pudo preparar la cotización: {ex.Message}");
         }
     }
 

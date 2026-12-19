@@ -204,6 +204,18 @@ public sealed partial class PosTicketTab : ObservableObject
     [ObservableProperty]
     private string _receivedCashText = string.Empty;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEditingQuotation))]
+    [NotifyPropertyChangedFor(nameof(Title))]
+    [NotifyPropertyChangedFor(nameof(SaveQuotationButtonText))]
+    [NotifyPropertyChangedFor(nameof(EditingQuotationBannerText))]
+    private Guid? _quotationId;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Title))]
+    [NotifyPropertyChangedFor(nameof(EditingQuotationBannerText))]
+    private string? _quotationFolioDisplay;
+
     public PosTicketTab(
         int number,
         Action<PosTicketTab> onSelect,
@@ -220,7 +232,17 @@ public sealed partial class PosTicketTab : ObservableObject
 
     public int Number { get; }
 
-    public string Title => $"Ticket {Number}";
+    public bool IsEditingQuotation => QuotationId.HasValue;
+
+    public string Title => IsEditingQuotation && !string.IsNullOrWhiteSpace(QuotationFolioDisplay)
+        ? $"Cot. {QuotationFolioDisplay}"
+        : $"Ticket {Number}";
+
+    public string SaveQuotationButtonText => IsEditingQuotation ? "Guardar cotización" : "Cotizar";
+
+    public string EditingQuotationBannerText => IsEditingQuotation
+        ? $"Editando cotización {QuotationFolioDisplay}"
+        : string.Empty;
 
     public ObservableCollection<PosCartLine> Lines { get; } = [];
 
@@ -329,6 +351,39 @@ public sealed partial class PosTicketTab : ObservableObject
         AssignedCustomer = null;
         Notes = null;
         ReceivedCashText = string.Empty;
+        ClearQuotationLink();
+        NotifyTotalsChanged();
+    }
+
+    public void AttachQuotation(Guid quotationId, string folioDisplay)
+    {
+        QuotationId = quotationId;
+        QuotationFolioDisplay = folioDisplay;
+    }
+
+    public void ClearQuotationLink()
+    {
+        QuotationId = null;
+        QuotationFolioDisplay = null;
+    }
+
+    public void LoadQuotationLine(
+        PosProductDto product,
+        decimal quantity,
+        decimal? customUnitPrice,
+        decimal? discountPercent)
+    {
+        var line = new PosCartLine(
+            product,
+            quantity,
+            onChanged: _ => NotifyTotalsChanged(),
+            onRemove: RemoveLine,
+            onEditQuantity: _onEditLineQuantity,
+            onEditPrice: _onEditLinePrice);
+
+        line.SetPriceAdjustment(customUnitPrice, discountPercent);
+        Lines.Add(line);
+        MarkAsMostRecent(line);
         NotifyTotalsChanged();
     }
 

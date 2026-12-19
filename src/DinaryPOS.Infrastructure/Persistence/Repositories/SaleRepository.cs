@@ -321,6 +321,23 @@ internal sealed class SaleRepository : ISaleRepository
         var sale = saleResult.Value;
         db.Sales.Add(sale);
 
+        if (request.SourceQuotationId.HasValue)
+        {
+            var sourceQuotation = await db.Quotations
+                .FirstOrDefaultAsync(q => q.Id == request.SourceQuotationId.Value, cancellationToken);
+            if (sourceQuotation is null)
+            {
+                return Result.Failure<CompletedSaleDto>(
+                    DomainError.NotFound("Quotation.NotFound", "La cotización de origen ya no existe."));
+            }
+
+            var completeQuotationResult = sourceQuotation.MarkCompleted(sale.Id, sale.FolioDisplay, utcNow);
+            if (completeQuotationResult.IsFailure)
+            {
+                return Result.Failure<CompletedSaleDto>(completeQuotationResult.Error);
+            }
+        }
+
         foreach (var (productId, qty) in deductions)
         {
             trackedProducts[productId].AdjustStockBy(-qty, utcNow);

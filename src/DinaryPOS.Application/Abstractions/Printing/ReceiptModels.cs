@@ -12,6 +12,7 @@ public sealed record ReceiptHeaderInfo(
 public enum ReceiptDocumentKind
 {
     Sale,
+    Quotation,
     CashCut,
     CashMovement,
     Test,
@@ -122,4 +123,24 @@ public sealed record TestReceiptDocument(
         ReceiptDocumentKind.Test,
         "Ticket de prueba",
         "ticket_prueba",
+        Business);
+
+public sealed record QuotationReceiptDocument(
+    ReceiptHeaderInfo Business,
+    string FolioDisplay,
+    DateTimeOffset CreatedAtUtc,
+    string CashierName,
+    string CustomerName,
+    string StatusText,
+    string? ConvertedSaleFolio,
+    IReadOnlyList<SaleReceiptItem> Items,
+    decimal Subtotal,
+    decimal DiscountTotal,
+    decimal TaxTotal,
+    decimal Total,
+    string? Notes)
+    : ReceiptDocument(
+        ReceiptDocumentKind.Quotation,
+        $"Cotización {FolioDisplay}",
+        $"cotizacion_{SaleReceiptDocument.SanitizeFileToken(FolioDisplay)}",
         Business);

@@ -1,0 +1,176 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:DinaryPOS.Desktop.Common"
+             xmlns:controls="using:DinaryPOS.Desktop.Controls"
+             xmlns:reports="using:DinaryPOS.Desktop.Features.Reports"
+             xmlns:vm="using:DinaryPOS.Desktop.Features.Quotations"
+             x:Class="DinaryPOS.Desktop.Features.Quotations.CompletedQuotationsView"
+             x:DataType="vm:CompletedQuotationsViewModel">
+
+  <Grid>
+    <DockPanel Margin="24,18" LastChildFill="True">
+      <!-- Date Presets & Custom Range -->
+      <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,14,4" VerticalAlignment="Center">
+          <Button Classes="filter-chip" Classes.active="{Binding IsTodaySelected}" Command="{Binding SetDatePresetCommand}" CommandParameter="today" Content="Hoy" />
+          <Button Classes="filter-chip" Classes.active="{Binding IsWeekSelected}" Command="{Binding SetDatePresetCommand}" CommandParameter="week" Content="7 días" />
+          <Button Classes="filter-chip" Classes.active="{Binding IsMonthSelected}" Command="{Binding SetDatePresetCommand}" CommandParameter="month" Content="Este mes" />
+          <Button Classes="filter-chip" Classes.active="{Binding IsYearSelected}" Command="{Binding SetDatePresetCommand}" CommandParameter="year" Content="Este año" />
+          <Button Classes="filter-chip" Classes.active="{Binding IsAllSelected}" Command="{Binding SetDatePresetCommand}" CommandParameter="all" Content="Todas" />
+          <Button Classes="filter-chip" Classes.active="{Binding IsCustomSelected}" Command="{Binding SetDatePresetCommand}" CommandParameter="custom" Content="Personalizada" />
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding IsCustomSelected}"
+                    Orientation="Horizontal"
+                    Spacing="12"
+                    Margin="0,0,0,4"
+                    VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <TextBlock Text="Desde:" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+            <CalendarDatePicker SelectedDate="{Binding CustomFromDate}"
+                                SelectedDateFormat="Custom"
+                                CustomDateFormatString="dd/MM/yyyy"
+                                PlaceholderText="dd/mm/aaaa"
+                                Width="145"
+                                Height="34" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <TextBlock Text="Hasta:" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+            <CalendarDatePicker SelectedDate="{Binding CustomToDate}"
+                                SelectedDateFormat="Custom"
+                                CustomDateFormatString="dd/MM/yyyy"
+                                PlaceholderText="dd/mm/aaaa"
+                                Width="145"
+                                Height="34" />
+          </StackPanel>
+        </StackPanel>
+      </WrapPanel>
+
+      <!-- Search + Summary -->
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+        <TextBox Grid.Column="0"
+                 Classes="fluent-input"
+                 Text="{Binding SearchText}"
+                 PlaceholderText="Buscar por folio, venta o cliente..."
+                 Height="34"
+                 Margin="0,0,14,0">
+          <TextBox.InnerLeftContent>
+            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Search}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                      Width="14"
+                      Height="14"
+                      Margin="10,0,4,0"
+                      Foreground="{DynamicResource TextMutedBrush}" />
+          </TextBox.InnerLeftContent>
+        </TextBox>
+
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="Concluidas:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
+            <TextBlock Classes="numeric" Text="{Binding CompletedCount}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="Página:" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" />
+            <TextBlock Classes="numeric" Text="{Binding TotalAmountText}" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource AccentForegroundBrush}" />
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+
+      <!-- Table Card -->
+      <Border Classes="card" ClipToBounds="True">
+        <DockPanel LastChildFill="True">
+          <Border DockPanel.Dock="Top"
+                  Background="{DynamicResource SurfaceMutedBrush}"
+                  BorderBrush="{DynamicResource BorderSubtleBrush}"
+                  BorderThickness="0,0,0,1"
+                  Padding="14,9">
+            <Grid ColumnDefinitions="42,100,140,130,*,105,115,64">
+              <TextBlock Grid.Column="0" Classes="table-header" Text="#" />
+              <TextBlock Grid.Column="1" Classes="table-header" Text="Folio" />
+              <TextBlock Grid.Column="2" Classes="table-header" Text="Concluida" />
+              <TextBlock Grid.Column="3" Classes="table-header" Text="Usuario" />
+              <TextBlock Grid.Column="4" Classes="table-header" Text="Cliente" />
+              <TextBlock Grid.Column="5" Classes="table-header" Text="Venta" />
+              <TextBlock Grid.Column="6" Classes="table-header" Text="Total" TextAlignment="Right" />
+              <TextBlock Grid.Column="7" Classes="table-header" Text="Ver" TextAlignment="Right" />
+            </Grid>
+          </Border>
+
+          <controls:PaginationBar DockPanel.Dock="Bottom"
+                                  DataContext="{Binding Pagination}" />
+
+          <Panel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" IsVisible="{Binding HasRows}">
+              <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:CompletedQuotationRowViewModel">
+                    <Border Classes="table-row" Padding="14,9">
+                      <Grid ColumnDefinitions="42,100,140,130,*,105,115,64">
+                        <TextBlock Grid.Column="0" Classes="numeric" Text="{Binding RowNumber}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Classes="numeric" Text="{Binding FolioDisplay}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Classes="numeric" Text="{Binding CompletedAtDisplay}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="3" Text="{Binding UserDisplay}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="4" Text="{Binding CustomerDisplay}" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" VerticalAlignment="Center" />
+                        <Panel Grid.Column="5" HorizontalAlignment="Left" VerticalAlignment="Center">
+                          <Button Classes="subtle-btn"
+                                  MinHeight="24"
+                                  Padding="6,1"
+                                  IsVisible="{Binding CanOpenSale}"
+                                  ToolTip.Tip="Ver ticket de venta generado"
+                                  Command="{Binding ViewSaleCommand}">
+                            <TextBlock Classes="numeric"
+                                       Text="{Binding SaleFolioDisplay}"
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AccentForegroundBrush}" />
+                          </Button>
+                          <TextBlock IsVisible="{Binding !CanOpenSale}"
+                                     Text="{Binding SaleFolioDisplay}"
+                                     FontSize="12.5"
+                                     Foreground="{DynamicResource TextMutedBrush}" />
+                        </Panel>
+                        <TextBlock Grid.Column="6" Classes="numeric" Text="{Binding TotalText}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextAlignment="Right" VerticalAlignment="Center" />
+                        <Button Grid.Column="7"
+                                Classes="icon-btn"
+                                Width="28"
+                                Height="28"
+                                HorizontalAlignment="Right"
+                                ToolTip.Tip="Ver detalles de la cotización"
+                                Command="{Binding ViewCommand}">
+                          <PathIcon Data="{Binding Source={x:Static common:AppIcons.Eye}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                                    Width="13"
+                                    Height="13" />
+                        </Button>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+
+            <StackPanel IsVisible="{Binding IsEmpty}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="6"
+                        Margin="24">
+              <TextBlock Text="No hay cotizaciones concluidas en este periodo."
+                         FontSize="14.5"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextSecondaryBrush}"
+                         HorizontalAlignment="Center" />
+              <TextBlock Text="Cuando cobres una cotización pendiente, aparecerá aquí con el enlace a su ticket de venta."
+                         FontSize="12.5"
+                         Foreground="{DynamicResource TextMutedBrush}"
+                         HorizontalAlignment="Center" />
+            </StackPanel>
+          </Panel>
+        </DockPanel>
+      </Border>
+    </DockPanel>
+
+    <!-- Quotation Detail Modal -->
+    <vm:QuotationDetailModal DataContext="{Binding DetailModal}" />
+
+    <!-- Linked Sale Detail Modal -->
+    <reports:SaleDetailModal DataContext="{Binding SaleDetailModal}" />
+  </Grid>
+</UserControl>

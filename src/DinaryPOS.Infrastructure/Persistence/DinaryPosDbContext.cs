@@ -3,6 +3,7 @@ using DinaryPOS.Domain.Expenses;
 using DinaryPOS.Domain.Inventory;
 using DinaryPOS.Domain.InventoryCounts;
 using DinaryPOS.Domain.Purchases;
+using DinaryPOS.Domain.Quotations;
 using DinaryPOS.Domain.Sales;
 using DinaryPOS.Domain.Settings;
 using DinaryPOS.Domain.Shrinkages;
@@ -33,6 +34,10 @@ public sealed class DinaryPosDbContext : DbContext
     public DbSet<Sale> Sales => Set<Sale>();
 
     public DbSet<SaleItem> SaleItems => Set<SaleItem>();
+
+    public DbSet<Quotation> Quotations => Set<Quotation>();
+
+    public DbSet<QuotationItem> QuotationItems => Set<QuotationItem>();
 
     public DbSet<Customer> Customers => Set<Customer>();
 

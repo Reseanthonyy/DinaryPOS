@@ -181,6 +181,31 @@
               </Grid>
             </Border>
 
+            <!-- Editing Quotation Banner -->
+            <Border DockPanel.Dock="Top"
+                    IsVisible="{Binding IsEditingQuotation}"
+                    Background="{DynamicResource AccentSoftBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="12,6">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0"
+                           Text="{Binding EditingQuotationBannerText}"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource AccentForegroundBrush}"
+                           VerticalAlignment="Center" />
+                <Button Grid.Column="1"
+                        Classes="subtle-btn"
+                        MinHeight="24"
+                        Padding="8,2"
+                        FontSize="11.5"
+                        Content="Salir"
+                        ToolTip.Tip="Desvincular este ticket de la cotización sin borrarla"
+                        Command="{Binding $parent[UserControl].((vm:PosViewModel)DataContext).UnlinkQuotationCommand}" />
+              </Grid>
+            </Border>
+
             <!-- Ticket Column Headers -->
             <Border DockPanel.Dock="Top"
                     BorderBrush="{DynamicResource BorderSubtleBrush}"
@@ -313,10 +338,10 @@
                           Classes="secondary"
                           Height="40"
                           HorizontalAlignment="Stretch"
-                          IsEnabled="False"
-                          ToolTip.ShowOnDisabled="True"
-                          ToolTip.Tip="Próximamente"
-                          Content="Cotizar" />
+                          IsEnabled="{Binding HasLines}"
+                          Command="{Binding $parent[UserControl].((vm:PosViewModel)DataContext).OpenQuotationModalCommand}"
+                          ToolTip.Tip="Guardar ticket como cotización sin afectar caja ni inventario"
+                          Content="{Binding SaveQuotationButtonText}" />
 
                   <Button Grid.Row="0"
                           Grid.Column="2"
@@ -1582,5 +1607,161 @@
 
     <!-- 10. SHARED CASH CUT / CLOSE MODAL -->
     <cash:CashRegisterCutModal DataContext="{Binding CutModal}" />
+
+    <!-- 11. QUICK SAVE QUOTATION MODAL ("Guardar cotización") -->
+    <Grid IsVisible="{Binding IsQuotationModalOpen}"
+          Background="{DynamicResource OverlayBackdropBrush}">
+      <Border Classes="card"
+              Width="500"
+              MaxHeight="640"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+              <TextBlock Text="{Binding QuotationModalTitle}"
+                         FontSize="17"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextPrimaryBrush}" />
+              <TextBlock Classes="numeric"
+                         Text="{Binding QuotationSummaryText}"
+                         FontSize="12.5"
+                         FontWeight="Medium"
+                         Foreground="{DynamicResource AccentForegroundBrush}" />
+            </StackPanel>
+            <Button Grid.Column="1"
+                    Classes="icon-btn"
+                    VerticalAlignment="Top"
+                    Command="{Binding CancelQuotationModalCommand}">
+              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="12"
+                        Height="12" />
+            </Button>
+          </Grid>
+
+          <Border CornerRadius="6"
+                  Padding="10,8"
+                  Background="{DynamicResource SurfaceMutedBrush}">
+            <TextBlock Text="Se guardará sin afectar caja, inventario ni reportes de ventas."
+                       FontSize="12"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
+                       TextWrapping="Wrap" />
+          </Border>
+
+          <!-- Customer Selection -->
+          <StackPanel Spacing="6">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock Classes="field-label" Text="Cliente" Margin="0" VerticalAlignment="Center" />
+                <Border CornerRadius="4"
+                        Padding="7,2"
+                        Background="{DynamicResource AccentSoftBrush}">
+                  <TextBlock Text="{Binding QuotationCustomerDisplay}"
+                             FontSize="11.5"
+                             FontWeight="SemiBold"
+                             Foreground="{DynamicResource AccentForegroundBrush}" />
+                </Border>
+              </StackPanel>
+              <Button Grid.Column="1"
+                      Classes="subtle-btn"
+                      MinHeight="24"
+                      Padding="8,2"
+                      FontSize="11.5"
+                      IsVisible="{Binding HasQuotationCustomer}"
+                      Content="Público en general"
+                      Command="{Binding ClearQuotationCustomerCommand}" />
+            </Grid>
+
+            <TextBox Classes="fluent-input"
+                     Text="{Binding QuotationCustomerSearchText}"
+                     PlaceholderText="Buscar cliente (opcional)..." />
+
+            <Border IsVisible="{Binding HasQuotationCustomerOptions}"
+                    CornerRadius="6"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                    BorderThickness="1"
+                    MaxHeight="130"
+                    ClipToBounds="True">
+              <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding QuotationCustomerOptions}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PosCustomerOptionViewModel">
+                      <Button Classes="subtle-btn"
+                              HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="Stretch"
+                              Padding="10,6"
+                              CornerRadius="0"
+                              Command="{Binding SelectCommand}">
+                        <StackPanel>
+                          <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" />
+                          <TextBlock IsVisible="{Binding HasSecondaryText}" Text="{Binding SecondaryText}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Border>
+
+            <TextBlock IsVisible="{Binding ShowNoQuotationCustomerMatches}"
+                       Text="No se encontraron clientes con esa búsqueda."
+                       FontSize="11.5"
+                       Foreground="{DynamicResource TextMutedBrush}" />
+          </StackPanel>
+
+          <!-- Notes -->
+          <StackPanel Spacing="5">
+            <TextBlock Classes="field-label" Text="Nota (opcional)" Margin="0" />
+            <TextBox Classes="fluent-input"
+                     MaxLength="500"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     Height="72"
+                     VerticalContentAlignment="Top"
+                     Padding="10,8"
+                     Text="{Binding QuotationNotesInput}"
+                     PlaceholderText="Ej. Pasa a recoger por la tarde..." />
+          </StackPanel>
+
+          <Border IsVisible="{Binding HasQuotationError}"
+                  CornerRadius="6"
+                  Padding="10,8"
+                  Background="{DynamicResource DangerSoftBrush}">
+            <TextBlock Text="{Binding QuotationError}"
+                       FontSize="12"
+                       Foreground="{DynamicResource DangerTextBrush}"
+                       TextWrapping="Wrap" />
+          </Border>
+
+          <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,4,0,0">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Printer}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="13"
+                        Height="13"
+                        Foreground="{DynamicResource TextSecondaryBrush}" />
+              <TextBlock Text="Imprimir ticket"
+                         FontSize="12.5"
+                         Foreground="{DynamicResource TextSecondaryBrush}"
+                         VerticalAlignment="Center" />
+              <ToggleSwitch IsChecked="{Binding PrintTicketOnSale}"
+                            OnContent="Sí"
+                            OffContent="No"
+                            VerticalAlignment="Center" />
+            </StackPanel>
+            <Button Grid.Column="1"
+                    Classes="secondary"
+                    Margin="0,0,8,0"
+                    Content="Cancelar"
+                    Command="{Binding CancelQuotationModalCommand}" />
+            <Button Grid.Column="2"
+                    Classes="primary"
+                    Content="Guardar cotización"
+                    IsEnabled="{Binding !IsSavingQuotation}"
+                    Command="{Binding ConfirmSaveQuotationCommand}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Grid>
   </Grid>
 </UserControl>

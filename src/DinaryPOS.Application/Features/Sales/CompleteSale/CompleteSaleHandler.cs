@@ -21,7 +21,8 @@ public sealed record CompleteSaleRequest(
     bool IsQuickPayExact = false,
     Guid? UserId = null,
     string? UserNameSnapshot = null,
-    Guid? CashRegisterShiftId = null);
+    Guid? CashRegisterShiftId = null,
+    Guid? SourceQuotationId = null);
 
 public sealed record CompletedSaleDto(
     Guid SaleId,

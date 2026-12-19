@@ -11,6 +11,7 @@ using DinaryPOS.Desktop.Features.Inventory;
 using DinaryPOS.Desktop.Features.InventoryCounts;
 using DinaryPOS.Desktop.Features.Pos;
 using DinaryPOS.Desktop.Features.Purchases;
+using DinaryPOS.Desktop.Features.Quotations;
 using DinaryPOS.Desktop.Features.Reports;
 using DinaryPOS.Desktop.Features.SalesGroups;
 using DinaryPOS.Desktop.Features.Settings;
@@ -63,6 +64,9 @@ public sealed class ViewLocator : IDataTemplate
         [typeof(ShrinkageDraftsViewModel)] = () => new ShrinkageDraftsView(),
         [typeof(ShrinkageCreateViewModel)] = () => new ShrinkageCreateView(),
         [typeof(CompletedShrinkagesViewModel)] = () => new CompletedShrinkagesView(),
+        [typeof(QuotationsHubViewModel)] = () => new QuotationsHubView(),
+        [typeof(PendingQuotationsViewModel)] = () => new PendingQuotationsView(),
+        [typeof(CompletedQuotationsViewModel)] = () => new CompletedQuotationsView(),
         [typeof(ExpensesHubViewModel)] = () => new ExpensesHubView(),
         [typeof(ExpenseHistoryViewModel)] = () => new ExpenseHistoryView(),
         [typeof(ExpenseCategoriesViewModel)] = () => new ExpenseCategoriesView(),

@@ -10,6 +10,7 @@ using DinaryPOS.Desktop.Features.InventoryCounts;
 using DinaryPOS.Desktop.Features.Pos;
 using DinaryPOS.Desktop.Features.Printing;
 using DinaryPOS.Desktop.Features.Purchases;
+using DinaryPOS.Desktop.Features.Quotations;
 using DinaryPOS.Desktop.Features.Reports;
 using DinaryPOS.Desktop.Features.SalesGroups;
 using DinaryPOS.Desktop.Features.Settings;
@@ -79,6 +80,9 @@ public static class DependencyInjection
         services.AddSingleton<ShrinkageDraftsViewModel>();
         services.AddSingleton<ShrinkageCreateViewModel>();
         services.AddSingleton<CompletedShrinkagesViewModel>();
+        services.AddTransient<QuotationsHubViewModel>();
+        services.AddTransient<PendingQuotationsViewModel>();
+        services.AddTransient<CompletedQuotationsViewModel>();
         services.AddTransient<ExpensesHubViewModel>();
         services.AddTransient<ExpenseHistoryViewModel>();
         services.AddTransient<ExpenseCategoriesViewModel>();

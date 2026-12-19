@@ -71,6 +71,9 @@ public sealed class EscPosReceiptFormatter : IReceiptFormatter
             case SaleReceiptDocument sale:
                 FormatSaleBody(preview, bytes, cols, sale);
                 break;
+            case QuotationReceiptDocument quotation:
+                FormatQuotationBody(preview, bytes, cols, quotation);
+                break;
             case CashCutReceiptDocument cut:
                 FormatCashCutBody(preview, bytes, cols, cut);
                 break;
@@ -209,6 +212,69 @@ public sealed class EscPosReceiptFormatter : IReceiptFormatter
         {
             WriteSeparator(preview, bytes, cols, '-');
             WriteLeft(preview, bytes, cols, $"Nota: {sale.Notes}");
+        }
+    }
+
+    private static void FormatQuotationBody(
+        StringBuilder preview,
+        List<byte> bytes,
+        int cols,
+        QuotationReceiptDocument quotation)
+    {
+        WriteCentered(preview, bytes, cols, "*** COTIZACIÓN ***", bold: true);
+        WriteCentered(preview, bytes, cols, "NO ES COMPROBANTE DE PAGO");
+
+        WriteKeyValue(preview, bytes, cols, "Folio:", quotation.FolioDisplay, bold: true);
+        WriteKeyValue(preview, bytes, cols, "Estado:", quotation.StatusText);
+        if (!string.IsNullOrWhiteSpace(quotation.ConvertedSaleFolio))
+        {
+            WriteKeyValue(preview, bytes, cols, "Venta:", quotation.ConvertedSaleFolio);
+        }
+
+        WriteKeyValue(preview, bytes, cols, "Fecha:", FormatDateTime(quotation.CreatedAtUtc));
+        WriteKeyValue(preview, bytes, cols, "Atendió:", quotation.CashierName);
+        WriteKeyValue(preview, bytes, cols, "Cliente:", quotation.CustomerName);
+
+        WriteSeparator(preview, bytes, cols, '-');
+        WritePairLine(preview, bytes, cols, "Cant. Descripción", "Importe", bold: true);
+        WriteSeparator(preview, bytes, cols, '-');
+
+        foreach (var item in quotation.Items)
+        {
+            var qtyText = item.Quantity.ToString("0.####", CultureInfo.InvariantCulture);
+            var left = $"{qtyText} {item.UnitSymbol} {item.ProductName}";
+            WriteItemRow(preview, bytes, cols, left, FormatMoney(item.LineTotal));
+
+            var detailParts = new List<string> { $"@ {FormatMoney(item.UnitPrice)}" };
+            if (item.DiscountAmount > 0m)
+            {
+                var pct = item.DiscountPercent.HasValue
+                    ? $"{item.DiscountPercent.Value.ToString("0.##", CultureInfo.InvariantCulture)}% "
+                    : string.Empty;
+                detailParts.Add($"Desc. {pct}-{FormatMoney(item.DiscountAmount)}");
+            }
+
+            WriteLeft(preview, bytes, cols, "  " + string.Join(" · ", detailParts));
+        }
+
+        WriteSeparator(preview, bytes, cols, '-');
+        WritePairLine(preview, bytes, cols, "Subtotal:", FormatMoney(quotation.Subtotal));
+        if (quotation.DiscountTotal > 0m)
+        {
+            WritePairLine(preview, bytes, cols, "Descuentos:", $"-{FormatMoney(quotation.DiscountTotal)}");
+        }
+
+        if (quotation.TaxTotal > 0m)
+        {
+            WritePairLine(preview, bytes, cols, "IVA:", FormatMoney(quotation.TaxTotal));
+        }
+
+        WritePairLine(preview, bytes, cols, "TOTAL:", FormatMoney(quotation.Total), bold: true, doubleHeight: true);
+
+        if (!string.IsNullOrWhiteSpace(quotation.Notes))
+        {
+            WriteSeparator(preview, bytes, cols, '-');
+            WriteLeft(preview, bytes, cols, $"Nota: {quotation.Notes}");
         }
     }
 

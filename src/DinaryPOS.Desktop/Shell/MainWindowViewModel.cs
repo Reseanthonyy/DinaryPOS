@@ -14,6 +14,7 @@ using DinaryPOS.Desktop.Features.InventoryCounts;
 using DinaryPOS.Desktop.Features.Pos;
 using DinaryPOS.Desktop.Features.Printing;
 using DinaryPOS.Desktop.Features.Purchases;
+using DinaryPOS.Desktop.Features.Quotations;
 using DinaryPOS.Desktop.Features.Reports;
 using DinaryPOS.Desktop.Features.Settings;
 using DinaryPOS.Desktop.Features.Shrinkages;
@@ -194,6 +195,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                         ModuleKey = "shrinkages",
                         Label = "Mermas",
                         TargetViewModelType = typeof(ShrinkagesHubViewModel),
+                        OnSelected = HandleNavigationItemClick,
+                    },
+                    new NavigationItem
+                    {
+                        ModuleKey = "quotations",
+                        Label = "Cotizaciones",
+                        TargetViewModelType = typeof(QuotationsHubViewModel),
                         OnSelected = HandleNavigationItemClick,
                     },
                 ],

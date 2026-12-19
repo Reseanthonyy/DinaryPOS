@@ -96,6 +96,9 @@ public sealed class QuestPdfReceiptExporter : IReceiptPdfExporter
                             case SaleReceiptDocument sale:
                                 ComposeSale(col, sale, baseFontSize);
                                 break;
+                            case QuotationReceiptDocument quotation:
+                                ComposeQuotation(col, quotation, baseFontSize);
+                                break;
                             case CashCutReceiptDocument cut:
                                 ComposeCashCut(col, cut, baseFontSize);
                                 break;
@@ -231,6 +234,83 @@ public sealed class QuestPdfReceiptExporter : IReceiptPdfExporter
         {
             col.Item().PaddingVertical(1.5f).LineHorizontal(0.5f).LineColor(Colors.Grey.Darken1);
             col.Item().Text($"Nota: {sale.Notes}");
+        }
+    }
+
+    private static void ComposeQuotation(ColumnDescriptor col, QuotationReceiptDocument quotation, float baseFontSize)
+    {
+        col.Item().AlignCenter().Text("*** COTIZACIÓN ***").Bold().FontSize(baseFontSize + 1f);
+        col.Item().AlignCenter().Text("NO ES COMPROBANTE DE PAGO")
+            .FontSize(Math.Max(5.8f, baseFontSize - 1f))
+            .FontColor(Colors.Grey.Darken2);
+
+        AddMetaRow(col, "Folio:", quotation.FolioDisplay, bold: true);
+        AddMetaRow(col, "Estado:", quotation.StatusText);
+        if (!string.IsNullOrWhiteSpace(quotation.ConvertedSaleFolio))
+        {
+            AddMetaRow(col, "Venta:", quotation.ConvertedSaleFolio);
+        }
+
+        AddMetaRow(col, "Fecha:", FormatDateTime(quotation.CreatedAtUtc));
+        AddMetaRow(col, "Atendió:", quotation.CashierName);
+        AddMetaRow(col, "Cliente:", quotation.CustomerName);
+
+        col.Item().PaddingVertical(1.5f).LineHorizontal(0.5f).LineColor(Colors.Grey.Darken1);
+
+        col.Item().Row(row =>
+        {
+            row.RelativeItem().Text("Cant. Descripción").Bold();
+            row.ConstantItem(52f).AlignRight().Text("Importe").Bold();
+        });
+
+        col.Item().PaddingVertical(1f).LineHorizontal(0.5f).LineColor(Colors.Grey.Darken1);
+
+        foreach (var item in quotation.Items)
+        {
+            var qtyText = item.Quantity.ToString("0.####", CultureInfo.InvariantCulture);
+            col.Item().Row(row =>
+            {
+                row.RelativeItem().Text($"{qtyText} {item.UnitSymbol} {item.ProductName}");
+                row.ConstantItem(52f).AlignRight().Text(FormatMoney(item.LineTotal));
+            });
+
+            var parts = new List<string> { $"@ {FormatMoney(item.UnitPrice)}" };
+            if (item.DiscountAmount > 0m)
+            {
+                var pct = item.DiscountPercent.HasValue
+                    ? $"{item.DiscountPercent.Value.ToString("0.##", CultureInfo.InvariantCulture)}% "
+                    : string.Empty;
+                parts.Add($"Desc. {pct}-{FormatMoney(item.DiscountAmount)}");
+            }
+
+            col.Item().PaddingLeft(6f).Text(string.Join(" · ", parts))
+                .FontSize(Math.Max(6f, baseFontSize - 1f))
+                .FontColor(Colors.Grey.Darken2);
+        }
+
+        col.Item().PaddingVertical(1.5f).LineHorizontal(0.5f).LineColor(Colors.Grey.Darken1);
+
+        AddPairRow(col, "Subtotal:", FormatMoney(quotation.Subtotal));
+        if (quotation.DiscountTotal > 0m)
+        {
+            AddPairRow(col, "Descuentos:", $"-{FormatMoney(quotation.DiscountTotal)}");
+        }
+
+        if (quotation.TaxTotal > 0m)
+        {
+            AddPairRow(col, "IVA:", FormatMoney(quotation.TaxTotal));
+        }
+
+        col.Item().PaddingTop(1f).Row(row =>
+        {
+            row.RelativeItem().Text("TOTAL:").Bold().FontSize(baseFontSize + 2f);
+            row.ConstantItem(64f).AlignRight().Text(FormatMoney(quotation.Total)).Bold().FontSize(baseFontSize + 2f);
+        });
+
+        if (!string.IsNullOrWhiteSpace(quotation.Notes))
+        {
+            col.Item().PaddingVertical(1.5f).LineHorizontal(0.5f).LineColor(Colors.Grey.Darken1);
+            col.Item().Text($"Nota: {quotation.Notes}");
         }
     }
 

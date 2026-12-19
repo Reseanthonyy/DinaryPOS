@@ -12,6 +12,7 @@ using DinaryPOS.Application.Features.CashRegister.OpenCashRegister;
 using DinaryPOS.Application.Features.CashRegister.WithdrawCash;
 using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
+using DinaryPOS.Application.Features.Quotations;
 using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
@@ -68,6 +69,12 @@ public sealed class TicketPrintingViewModelTests
             SalePrints.Add((detail.Id, detail, isReprint));
             return Task.CompletedTask;
         }
+
+        public Task PrintOrPreviewQuotationAsync(Guid quotationId, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
+        public Task PrintOrPreviewQuotationAsync(QuotationDetailDto detail, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
 
         public Task PrintOrPreviewCashCutAsync(CashRegisterCutDetailDto cutDetail, CancellationToken cancellationToken = default)
         {

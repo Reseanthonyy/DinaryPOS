@@ -13,6 +13,9 @@ using DinaryPOS.Application.Features.CashRegister.WithdrawCash;
 using DinaryPOS.Application.Features.Expenses.GetExpenseCategories;
 using DinaryPOS.Application.Features.Inventory.GetInventoryLookups;
 using DinaryPOS.Application.Features.Purchases.GetPurchaseDetail;
+using DinaryPOS.Application.Features.Quotations;
+using DinaryPOS.Application.Features.Quotations.GetQuotationForPos;
+using DinaryPOS.Application.Features.Quotations.SaveQuotation;
 using DinaryPOS.Application.Features.Reports.CancelSale;
 using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Application.Features.Reports.ReturnSaleItem;
@@ -49,6 +52,12 @@ public sealed partial class PosViewModel : PageViewModelBase
     private readonly GetExpenseCategoriesHandler _getExpenseCategories;
     private readonly IToastService _toast;
     private readonly ITicketPrintWorkflowService? _ticketPrintWorkflow;
+    private readonly SaveQuotationHandler? _saveQuotation;
+    private readonly GetQuotationForPosHandler? _getQuotationForPos;
+
+    private bool _suppressNextOpenShiftPrompt;
+    private int _quotationCustomerSearchVersion;
+    private CancellationTokenSource? _quotationCustomerSearchCts;
 
     private Guid? _selectedGroupId;
     private bool _suppressSearchReload;
@@ -283,6 +292,28 @@ public sealed partial class PosViewModel : PageViewModelBase
     [ObservableProperty]
     private bool _printWithdrawReceipt;
 
+    // 9. Quick Save Quotation modal ("Guardar cotización")
+    [ObservableProperty]
+    private bool _isQuotationModalOpen;
+
+    [ObservableProperty]
+    private bool _isSavingQuotation;
+
+    [ObservableProperty]
+    private string _quotationNotesInput = string.Empty;
+
+    [ObservableProperty]
+    private string _quotationCustomerSearchText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasQuotationCustomer))]
+    [NotifyPropertyChangedFor(nameof(QuotationCustomerDisplay))]
+    private CustomerLookupDto? _selectedQuotationCustomer;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasQuotationError))]
+    private string? _quotationError;
+
     public PosViewModel(
         PosSessionState session,
         GetPosCatalogHandler getCatalog,
@@ -301,7 +332,9 @@ public sealed partial class PosViewModel : PageViewModelBase
         CancelSaleHandler? cancelSale = null,
         ReturnSaleItemHandler? returnSaleItem = null,
         GetPurchaseDetailHandler? getPurchaseDetail = null,
-        ITicketPrintWorkflowService? ticketPrintWorkflow = null)
+        ITicketPrintWorkflowService? ticketPrintWorkflow = null,
+        SaveQuotationHandler? saveQuotation = null,
+        GetQuotationForPosHandler? getQuotationForPos = null)
     {
         _session = session;
         _getCatalog = getCatalog;
@@ -316,6 +349,8 @@ public sealed partial class PosViewModel : PageViewModelBase
         _getExpenseCategories = getExpenseCategories;
         _toast = toast;
         _ticketPrintWorkflow = ticketPrintWorkflow;
+        _saveQuotation = saveQuotation;
+        _getQuotationForPos = getQuotationForPos;
 
         CutModal = new CashRegisterCutModalViewModel(
             closeCashRegister,
@@ -394,6 +429,30 @@ public sealed partial class PosViewModel : PageViewModelBase
     public ObservableCollection<PosProductCardViewModel> SearchResults { get; } = [];
 
     public ObservableCollection<PosCustomerOptionViewModel> CustomerOptions { get; } = [];
+
+    public ObservableCollection<PosCustomerOptionViewModel> QuotationCustomerOptions { get; } = [];
+
+    public bool HasQuotationCustomer => SelectedQuotationCustomer is not null;
+
+    public string QuotationCustomerDisplay => SelectedQuotationCustomer?.Name ?? "Público en general";
+
+    public bool HasQuotationCustomerOptions => QuotationCustomerOptions.Count > 0;
+
+    public bool HasQuotationCustomerSearchText => !string.IsNullOrWhiteSpace(QuotationCustomerSearchText);
+
+    public bool ShowNoQuotationCustomerMatches => HasQuotationCustomerSearchText && !HasQuotationCustomerOptions;
+
+    public bool HasQuotationError => !string.IsNullOrWhiteSpace(QuotationError);
+
+    public string QuotationModalTitle => ActiveTicket?.IsEditingQuotation == true
+        ? $"Guardar cambios · {ActiveTicket.QuotationFolioDisplay}"
+        : "Guardar cotización";
+
+    public string QuotationSummaryText => ActiveTicket is null
+        ? string.Empty
+        : $"{ActiveTicket.ItemsCountText} · Total: {ActiveTicket.TotalText}";
+
+    public bool CanSaveQuotations => _saveQuotation is not null;
 
     public bool HasGroupProducts => GroupProducts.Count > 0;
 
@@ -518,6 +577,319 @@ public sealed partial class PosViewModel : PageViewModelBase
     partial void OnCardInputTextChanged(string value) => RecalculatePaymentSummary();
 
     partial void OnTransferInputTextChanged(string value) => RecalculatePaymentSummary();
+
+    partial void OnQuotationCustomerSearchTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasQuotationCustomerSearchText));
+        OnPropertyChanged(nameof(ShowNoQuotationCustomerMatches));
+
+        if (!IsQuotationModalOpen)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            ClearQuotationCustomerOptions();
+            return;
+        }
+
+        _ = DebouncedLoadQuotationCustomerOptionsAsync();
+    }
+
+    [RelayCommand]
+    private void OpenQuotationModal()
+    {
+        if (ActiveTicket is null || ActiveTicket.IsEmpty)
+        {
+            return;
+        }
+
+        if (_saveQuotation is null)
+        {
+            SetFeedback("El módulo de cotizaciones no está disponible.", isError: true);
+            return;
+        }
+
+        SelectedQuotationCustomer = ActiveTicket.AssignedCustomer;
+        QuotationNotesInput = ActiveTicket.Notes ?? string.Empty;
+        QuotationCustomerSearchText = string.Empty;
+        QuotationError = null;
+        ClearQuotationCustomerOptions();
+        OnPropertyChanged(nameof(QuotationModalTitle));
+        OnPropertyChanged(nameof(QuotationSummaryText));
+        IsQuotationModalOpen = true;
+    }
+
+    [RelayCommand]
+    private void CancelQuotationModal()
+    {
+        if (IsSavingQuotation)
+        {
+            return;
+        }
+
+        IsQuotationModalOpen = false;
+        QuotationError = null;
+        ClearQuotationCustomerOptions();
+        RequestSearchFocusIfManual();
+    }
+
+    [RelayCommand]
+    private void ClearQuotationCustomer()
+    {
+        SelectedQuotationCustomer = null;
+        QuotationCustomerSearchText = string.Empty;
+        ClearQuotationCustomerOptions();
+    }
+
+    [RelayCommand]
+    private void UnlinkQuotation()
+    {
+        if (ActiveTicket is null || !ActiveTicket.IsEditingQuotation)
+        {
+            return;
+        }
+
+        var folio = ActiveTicket.QuotationFolioDisplay;
+        ActiveTicket.ClearQuotationLink();
+        SetFeedback($"Se salió de la edición de la cotización {folio}.", isError: false);
+        RequestSearchFocusIfManual();
+    }
+
+    [RelayCommand]
+    private async Task ConfirmSaveQuotationAsync()
+    {
+        if (ActiveTicket is null || ActiveTicket.IsEmpty || _saveQuotation is null || IsSavingQuotation)
+        {
+            return;
+        }
+
+        QuotationError = null;
+        IsSavingQuotation = true;
+        try
+        {
+            var items = ActiveTicket.Lines
+                .Select(l => new SaveQuotationItemRequest(
+                    ProductId: l.ProductId,
+                    Quantity: l.Quantity,
+                    CustomUnitPrice: l.CustomUnitPrice,
+                    DiscountPercent: l.DiscountPercent))
+                .ToList();
+
+            var result = await _saveQuotation.HandleAsync(new SaveQuotationRequest(
+                Items: items,
+                QuotationId: ActiveTicket.QuotationId,
+                CustomerId: SelectedQuotationCustomer?.Id,
+                Notes: QuotationNotesInput));
+
+            if (result.IsFailure)
+            {
+                QuotationError = result.Error.Message;
+                return;
+            }
+
+            var saved = result.Value;
+            var shouldPrint = PrintTicketOnSale;
+            IsQuotationModalOpen = false;
+            ClearQuotationCustomerOptions();
+
+            if (_session.Tickets.Count > 1)
+            {
+                var finishedTab = ActiveTicket;
+                _session.Tickets.Remove(finishedTab);
+                SelectTicket(_session.Tickets[0]);
+            }
+            else
+            {
+                ActiveTicket.Clear();
+                NotifyAssignedCustomerChanged();
+            }
+
+            var actionText = saved.IsUpdate ? "actualizada" : "guardada";
+            SetFeedback(
+                $"Cotización {saved.FolioDisplay} {actionText} · Total: ${saved.Total.ToString("N2", CultureInfo.InvariantCulture)}",
+                isError: false);
+
+            if (shouldPrint && _ticketPrintWorkflow is not null)
+            {
+                await _ticketPrintWorkflow.PrintOrPreviewQuotationAsync(saved.Id);
+            }
+
+            RequestSearchFocusIfManual();
+        }
+        finally
+        {
+            IsSavingQuotation = false;
+        }
+    }
+
+    public async Task<bool> LoadQuotationAsync(Guid quotationId, bool openPaymentImmediately = false)
+    {
+        if (_getQuotationForPos is null)
+        {
+            SetFeedback("No se pudo cargar la cotización seleccionada.", isError: true);
+            return false;
+        }
+
+        var existingTab = _session.Tickets.FirstOrDefault(t => t.QuotationId == quotationId);
+        if (existingTab is not null)
+        {
+            SelectTicket(existingTab);
+            if (!openPaymentImmediately)
+            {
+                _suppressNextOpenShiftPrompt = true;
+            }
+            else
+            {
+                OpenPaymentModalCommand.Execute(null);
+            }
+
+            return true;
+        }
+
+        var dto = await _getQuotationForPos.HandleAsync(quotationId);
+        if (dto is null)
+        {
+            SetFeedback("La cotización seleccionada ya no está pendiente o no existe.", isError: true);
+            return false;
+        }
+
+        if (dto.ActiveLines.Count == 0)
+        {
+            var deletedList = dto.InactiveProductNames.Count > 0
+                ? string.Join(", ", dto.InactiveProductNames)
+                : "productos eliminados";
+            SetFeedback(
+                $"No se pudo abrir {dto.FolioDisplay} porque todos sus productos fueron eliminados ({deletedList}).",
+                isError: true);
+            return false;
+        }
+
+        PosTicketTab targetTab;
+        if (ActiveTicket is not null && ActiveTicket.IsEmpty && !ActiveTicket.IsEditingQuotation)
+        {
+            targetTab = ActiveTicket;
+        }
+        else
+        {
+            targetTab = CreateTicketTab();
+            _session.Tickets.Add(targetTab);
+        }
+
+        targetTab.Clear();
+        targetTab.AttachQuotation(dto.Id, dto.FolioDisplay);
+        targetTab.AssignedCustomer = dto.Customer;
+        targetTab.Notes = dto.Notes;
+
+        foreach (var line in dto.ActiveLines)
+        {
+            targetTab.LoadQuotationLine(
+                line.Product,
+                line.Quantity,
+                line.CustomUnitPrice,
+                line.DiscountPercent);
+        }
+
+        SelectTicket(targetTab);
+
+        var hasInactive = dto.InactiveProductNames.Count > 0;
+        var priceChanged = targetTab.Total != dto.SavedTotal;
+
+        if (hasInactive && priceChanged)
+        {
+            SetFeedback(
+                $"{dto.FolioDisplay} abierta. Se omitieron eliminados ({string.Join(", ", dto.InactiveProductNames)}) y se actualizaron precios (${dto.SavedTotal:N2} → ${targetTab.Total:N2}).",
+                isError: false);
+        }
+        else if (hasInactive)
+        {
+            SetFeedback(
+                $"{dto.FolioDisplay} abierta. Se omitieron productos eliminados del catálogo: {string.Join(", ", dto.InactiveProductNames)}.",
+                isError: false);
+        }
+        else if (priceChanged)
+        {
+            SetFeedback(
+                $"Precios actualizados al catálogo vigente (${dto.SavedTotal:N2} → ${targetTab.Total:N2}).",
+                isError: false);
+        }
+
+        if (!openPaymentImmediately)
+        {
+            _suppressNextOpenShiftPrompt = true;
+        }
+        else if (!hasInactive && !priceChanged)
+        {
+            await RefreshActiveShiftAsync();
+            if (ActiveShift is null)
+            {
+                BeginOpenShiftPrompt("Abre una caja registradora antes de cobrar la cotización.");
+            }
+            else
+            {
+                OpenPaymentModalCommand.Execute(null);
+            }
+        }
+        else
+        {
+            // Keep cart visible so cashier reviews price/item changes before confirming payment
+            _suppressNextOpenShiftPrompt = true;
+        }
+
+        return true;
+    }
+
+    private async Task DebouncedLoadQuotationCustomerOptionsAsync()
+    {
+        var version = ++_quotationCustomerSearchVersion;
+        var token = ReplaceCts(ref _quotationCustomerSearchCts);
+        try
+        {
+            await Task.Delay(180, token);
+            if (version != _quotationCustomerSearchVersion || !IsQuotationModalOpen || token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            var items = await _customersHandler.SearchAsync(QuotationCustomerSearchText, cancellationToken: token);
+            if (version != _quotationCustomerSearchVersion || token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            QuotationCustomerOptions.Clear();
+            foreach (var item in items)
+            {
+                QuotationCustomerOptions.Add(new PosCustomerOptionViewModel(
+                    item,
+                    isAssigned: SelectedQuotationCustomer?.Id == item.Id,
+                    onSelect: SelectQuotationCustomer));
+            }
+
+            OnPropertyChanged(nameof(HasQuotationCustomerOptions));
+            OnPropertyChanged(nameof(ShowNoQuotationCustomerMatches));
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void SelectQuotationCustomer(CustomerLookupDto customer)
+    {
+        SelectedQuotationCustomer = customer;
+        QuotationCustomerSearchText = string.Empty;
+        ClearQuotationCustomerOptions();
+    }
+
+    private void ClearQuotationCustomerOptions()
+    {
+        _quotationCustomerSearchVersion++;
+        CancelAndDisposeCts(ref _quotationCustomerSearchCts);
+        QuotationCustomerOptions.Clear();
+        OnPropertyChanged(nameof(HasQuotationCustomerOptions));
+        OnPropertyChanged(nameof(ShowNoQuotationCustomerMatches));
+    }
 
     [RelayCommand]
     private void NewTicket()
@@ -1417,8 +1789,11 @@ public sealed partial class PosViewModel : PageViewModelBase
 
     private async Task EnsureActiveShiftOnEntryAsync()
     {
+        var suppressPrompt = _suppressNextOpenShiftPrompt;
+        _suppressNextOpenShiftPrompt = false;
+
         await RefreshActiveShiftAsync();
-        if (ActiveShift is null && !HasOpenModal)
+        if (ActiveShift is null && !HasOpenModal && !suppressPrompt)
         {
             BeginOpenShiftPrompt(errorMessage: null);
         }
@@ -1487,6 +1862,12 @@ public sealed partial class PosViewModel : PageViewModelBase
             return true;
         }
 
+        if (IsQuotationModalOpen)
+        {
+            CancelQuotationModal();
+            return true;
+        }
+
         if (IsSearchDropdownOpen)
         {
             CloseSearchDropdown();
@@ -1511,7 +1892,8 @@ public sealed partial class PosViewModel : PageViewModelBase
         IsBulkModalOpen ||
         IsLinePriceModalOpen ||
         IsNotesModalOpen ||
-        IsAssignModalOpen;
+        IsAssignModalOpen ||
+        IsQuotationModalOpen;
 
     private async Task ExecuteSaleAsync(
         decimal cashAmount,
@@ -1554,7 +1936,8 @@ public sealed partial class PosViewModel : PageViewModelBase
                 CustomerId: ActiveTicket.AssignedCustomer?.Id,
                 Notes: ActiveTicket.Notes,
                 IsQuickPayExact: isQuickPayExact,
-                CashRegisterShiftId: ActiveShift.ShiftId));
+                CashRegisterShiftId: ActiveShift.ShiftId,
+                SourceQuotationId: ActiveTicket.QuotationId));
 
             if (result.IsFailure)
             {

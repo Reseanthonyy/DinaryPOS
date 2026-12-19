@@ -1,9 +1,12 @@
 using DinaryPOS.Application.Abstractions.Printing;
 using DinaryPOS.Application.Abstractions.Storage;
 using DinaryPOS.Application.Features.CashRegister;
+using DinaryPOS.Application.Features.Quotations;
+using DinaryPOS.Application.Features.Quotations.GetQuotationDetail;
 using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Application.Features.Settings.GetBusinessProfile;
 using DinaryPOS.Domain.CashRegister;
+using DinaryPOS.Domain.Quotations;
 using DinaryPOS.Domain.Sales;
 
 namespace DinaryPOS.Application.Features.Printing;
@@ -12,16 +15,19 @@ public sealed class BuildReceiptDocumentsHandler
 {
     private readonly GetBusinessProfileHandler _getBusinessProfile;
     private readonly GetSaleDetailHandler _getSaleDetail;
+    private readonly GetQuotationDetailHandler? _getQuotationDetail;
     private readonly TimeProvider _timeProvider;
 
     public BuildReceiptDocumentsHandler(
         GetBusinessProfileHandler getBusinessProfile,
         GetSaleDetailHandler getSaleDetail,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        GetQuotationDetailHandler? getQuotationDetail = null)
     {
         _getBusinessProfile = getBusinessProfile;
         _getSaleDetail = getSaleDetail;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _getQuotationDetail = getQuotationDetail;
     }
 
     public async Task<SaleReceiptDocument?> BuildSaleReceiptAsync(
@@ -175,6 +181,58 @@ public sealed class BuildReceiptDocumentsHandler
             PaperWidthMm: (int)preferences.PaperWidth,
             PrinterName: preferences.PrinterName,
             AutoCut: preferences.AutoCut);
+    }
+
+    public async Task<QuotationReceiptDocument?> BuildQuotationReceiptAsync(
+        Guid quotationId,
+        CancellationToken cancellationToken = default)
+    {
+        if (_getQuotationDetail is null)
+        {
+            return null;
+        }
+
+        var detail = await _getQuotationDetail.HandleAsync(quotationId, cancellationToken);
+        if (detail is null)
+        {
+            return null;
+        }
+
+        return await BuildQuotationReceiptAsync(detail, cancellationToken);
+    }
+
+    public async Task<QuotationReceiptDocument> BuildQuotationReceiptAsync(
+        QuotationDetailDto detail,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(detail);
+
+        var header = await LoadHeaderAsync(cancellationToken);
+        var items = detail.Items
+            .Select(item => new SaleReceiptItem(
+                Quantity: item.Quantity,
+                UnitSymbol: item.UnitSymbol,
+                ProductName: item.ProductName,
+                UnitPrice: item.UnitPrice,
+                DiscountPercent: item.DiscountPercent,
+                DiscountAmount: item.DiscountAmount,
+                LineTotal: item.LineTotal))
+            .ToList();
+
+        return new QuotationReceiptDocument(
+            Business: header,
+            FolioDisplay: detail.FolioDisplay,
+            CreatedAtUtc: detail.CreatedAtUtc,
+            CashierName: string.IsNullOrWhiteSpace(detail.UserName) ? "—" : detail.UserName,
+            CustomerName: string.IsNullOrWhiteSpace(detail.CustomerName) ? "Público en general" : detail.CustomerName,
+            StatusText: detail.Status == QuotationStatus.Completed ? "Concluida" : "Pendiente",
+            ConvertedSaleFolio: detail.ConvertedSaleFolio,
+            Items: items,
+            Subtotal: detail.Subtotal,
+            DiscountTotal: detail.DiscountTotal,
+            TaxTotal: detail.TaxTotal,
+            Total: detail.Total,
+            Notes: detail.Notes);
     }
 
     private async Task<ReceiptHeaderInfo> LoadHeaderAsync(CancellationToken cancellationToken)
