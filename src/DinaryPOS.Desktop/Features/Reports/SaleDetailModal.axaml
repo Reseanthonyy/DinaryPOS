@@ -40,8 +40,8 @@
             </Button>
           </Grid>
 
-          <!-- Footer Actions: Cancelar ticket + Cerrar -->
-          <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,14,0,0">
+          <!-- Footer Actions: Cancelar ticket + Imprimir ticket + Cerrar -->
+          <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" Margin="0,14,0,0">
             <Button Grid.Column="0"
                     Classes="danger"
                     HorizontalAlignment="Left"
@@ -49,6 +49,18 @@
                     Content="Cancelar ticket"
                     Command="{Binding $parent[UserControl].((vm:SaleDetailModalViewModel)DataContext).RequestCancelTicketCommand}" />
             <Button Grid.Column="1"
+                    Classes="secondary"
+                    Margin="0,0,8,0"
+                    IsVisible="{Binding $parent[UserControl].((vm:SaleDetailModalViewModel)DataContext).CanPrintTicket}"
+                    Command="{Binding $parent[UserControl].((vm:SaleDetailModalViewModel)DataContext).PrintTicketCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <PathIcon Data="{Binding Source={x:Static common:AppIcons.Printer}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                          Width="13"
+                          Height="13" />
+                <TextBlock Text="Imprimir ticket" />
+              </StackPanel>
+            </Button>
+            <Button Grid.Column="2"
                     Classes="secondary"
                     Content="Cerrar"
                     Command="{Binding $parent[UserControl].((vm:SaleDetailModalViewModel)DataContext).CloseDetailCommand}" />

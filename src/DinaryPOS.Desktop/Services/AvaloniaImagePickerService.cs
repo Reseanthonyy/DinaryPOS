@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
 using DinaryPOS.Desktop.Shell;
 
@@ -15,7 +16,9 @@ public sealed class AvaloniaImagePickerService : IImagePickerService
 
     public async Task<string?> PickImageFileAsync()
     {
-        var topLevel = TopLevel.GetTopLevel(_mainWindow);
+        var activeWindow = (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow
+            ?? _mainWindow;
+        var topLevel = TopLevel.GetTopLevel(activeWindow);
         if (topLevel?.StorageProvider is null)
         {
             return null;
@@ -23,7 +26,7 @@ public sealed class AvaloniaImagePickerService : IImagePickerService
 
         var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Seleccionar imagen del producto",
+            Title = "Seleccionar imagen",
             AllowMultiple = false,
             FileTypeFilter =
             [

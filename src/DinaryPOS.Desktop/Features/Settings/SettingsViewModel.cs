@@ -7,8 +7,8 @@ namespace DinaryPOS.Desktop.Features.Settings;
 public sealed partial class SettingsViewModel : PageViewModelBase
 {
     private readonly AppearanceSettingsViewModel _appearanceViewModel;
-    private readonly SettingsPlaceholderTabViewModel _businessViewModel;
-    private readonly SettingsPlaceholderTabViewModel _printingViewModel;
+    private readonly PageViewModelBase _businessViewModel;
+    private readonly PageViewModelBase _printingViewModel;
     private readonly SettingsPlaceholderTabViewModel _licenseViewModel;
 
     [ObservableProperty]
@@ -19,11 +19,14 @@ public sealed partial class SettingsViewModel : PageViewModelBase
     [NotifyPropertyChangedFor(nameof(ActiveTabViewModel))]
     private string _activeTab = "appearance";
 
-    public SettingsViewModel(AppearanceSettingsViewModel appearanceViewModel)
+    public SettingsViewModel(
+        AppearanceSettingsViewModel appearanceViewModel,
+        BusinessSettingsViewModel? businessViewModel = null,
+        PrintingSettingsViewModel? printingViewModel = null)
     {
         _appearanceViewModel = appearanceViewModel;
 
-        _businessViewModel = new SettingsPlaceholderTabViewModel(
+        _businessViewModel = (PageViewModelBase?)businessViewModel ?? new SettingsPlaceholderTabViewModel(
             moduleKey: "settings-business",
             title: "Negocio y tickets",
             subtitle: "Datos fiscales, encabezado/pie de ticket e impuestos por defecto.",
@@ -35,7 +38,7 @@ public sealed partial class SettingsViewModel : PageViewModelBase
                 "Tasa de IVA por defecto, moneda y unidades de medida",
             ]);
 
-        _printingViewModel = new SettingsPlaceholderTabViewModel(
+        _printingViewModel = (PageViewModelBase?)printingViewModel ?? new SettingsPlaceholderTabViewModel(
             moduleKey: "settings-printing",
             title: "Impresión y respaldos",
             subtitle: "Hardware de caja, copias de seguridad locales y sincronización.",

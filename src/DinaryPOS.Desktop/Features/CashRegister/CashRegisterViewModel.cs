@@ -12,6 +12,7 @@ using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Application.Features.Reports.ReturnSaleItem;
 using DinaryPOS.Desktop.Common;
 using DinaryPOS.Desktop.Controls;
+using DinaryPOS.Desktop.Features.Printing;
 using DinaryPOS.Desktop.Services;
 using DinaryPOS.Domain.CashRegister;
 
@@ -108,7 +109,8 @@ public sealed partial class CashRegisterViewModel : PageViewModelBase
         GetSaleDetailHandler? getSaleDetail = null,
         CancelSaleHandler? cancelSale = null,
         ReturnSaleItemHandler? returnSaleItem = null,
-        GetPurchaseDetailHandler? getPurchaseDetail = null)
+        GetPurchaseDetailHandler? getPurchaseDetail = null,
+        ITicketPrintWorkflowService? ticketPrintWorkflow = null)
     {
         _getCuts = getCuts;
         _getCutDetail = getCutDetail;
@@ -123,7 +125,8 @@ public sealed partial class CashRegisterViewModel : PageViewModelBase
             cancelSale: cancelSale,
             returnSaleItem: returnSaleItem,
             getPurchaseDetail: getPurchaseDetail,
-            onShiftDataChangedAsync: LoadActiveTabAsync);
+            onShiftDataChangedAsync: LoadActiveTabAsync,
+            ticketPrintWorkflow: ticketPrintWorkflow);
     }
 
     public override string ModuleKey => "cash-register";

@@ -8,6 +8,7 @@ using DinaryPOS.Desktop.Features.Expenses;
 using DinaryPOS.Desktop.Features.Inventory;
 using DinaryPOS.Desktop.Features.InventoryCounts;
 using DinaryPOS.Desktop.Features.Pos;
+using DinaryPOS.Desktop.Features.Printing;
 using DinaryPOS.Desktop.Features.Purchases;
 using DinaryPOS.Desktop.Features.Reports;
 using DinaryPOS.Desktop.Features.SalesGroups;
@@ -30,8 +31,11 @@ public static class DependencyInjection
         services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<IImagePickerService, AvaloniaImagePickerService>();
         services.AddSingleton<ICatalogFilePickerService, AvaloniaCatalogFilePickerService>();
+        services.AddSingleton<IReceiptPdfPickerService, AvaloniaReceiptPdfPickerService>();
         services.AddSingleton<IToastService, ToastService>();
         services.AddSingleton<IAppThemeService, AppThemeService>();
+        services.AddSingleton<TicketPreviewViewModel>();
+        services.AddSingleton<ITicketPrintWorkflowService, TicketPrintWorkflowService>();
         services.AddSingleton<MainWindowViewModel>();
         services.AddTransient<MainWindow>();
         services.AddTransient<AuthViewModel>();
@@ -79,6 +83,8 @@ public static class DependencyInjection
         services.AddTransient<ExpenseHistoryViewModel>();
         services.AddTransient<ExpenseCategoriesViewModel>();
         services.AddTransient<AppearanceSettingsViewModel>();
+        services.AddTransient<BusinessSettingsViewModel>();
+        services.AddTransient<PrintingSettingsViewModel>();
         services.AddTransient<SettingsViewModel>();
 
         return services;

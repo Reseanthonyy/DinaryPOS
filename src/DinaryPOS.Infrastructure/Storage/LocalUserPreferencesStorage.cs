@@ -76,10 +76,37 @@ public sealed class LocalUserPreferencesStorage : IUserPreferencesStorage
             ? preferences.Accent
             : AppAccentPreference.Teal;
 
+        var printing = preferences.Printing;
+        PrintingPreferences normalizedPrinting;
+        if (printing is null)
+        {
+            normalizedPrinting = new PrintingPreferences();
+        }
+        else
+        {
+            var outputMode = Enum.IsDefined(printing.OutputMode)
+                ? printing.OutputMode
+                : TicketOutputMode.Preview;
+            var paperWidth = Enum.IsDefined(printing.PaperWidth)
+                ? printing.PaperWidth
+                : TicketPaperWidth.Width80Mm;
+            var printerName = string.IsNullOrWhiteSpace(printing.PrinterName)
+                ? null
+                : printing.PrinterName.Trim();
+
+            normalizedPrinting = printing with
+            {
+                OutputMode = outputMode,
+                PaperWidth = paperWidth,
+                PrinterName = printerName,
+            };
+        }
+
         return preferences with
         {
             Theme = theme,
             Accent = accent,
+            Printing = normalizedPrinting,
         };
     }
 }

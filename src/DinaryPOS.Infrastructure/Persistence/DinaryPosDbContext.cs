@@ -4,6 +4,7 @@ using DinaryPOS.Domain.Inventory;
 using DinaryPOS.Domain.InventoryCounts;
 using DinaryPOS.Domain.Purchases;
 using DinaryPOS.Domain.Sales;
+using DinaryPOS.Domain.Settings;
 using DinaryPOS.Domain.Shrinkages;
 using DinaryPOS.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -56,6 +57,8 @@ public sealed class DinaryPosDbContext : DbContext
     public DbSet<Expense> Expenses => Set<Expense>();
 
     public DbSet<User> Users => Set<User>();
+
+    public DbSet<BusinessProfile> BusinessProfiles => Set<BusinessProfile>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

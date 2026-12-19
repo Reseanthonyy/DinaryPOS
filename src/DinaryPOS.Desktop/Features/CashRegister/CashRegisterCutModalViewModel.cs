@@ -10,6 +10,7 @@ using DinaryPOS.Application.Features.Reports.CancelSale;
 using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Application.Features.Reports.ReturnSaleItem;
 using DinaryPOS.Desktop.Common;
+using DinaryPOS.Desktop.Features.Printing;
 using DinaryPOS.Desktop.Features.Purchases;
 using DinaryPOS.Desktop.Features.Reports;
 using DinaryPOS.Desktop.Services;
@@ -153,6 +154,7 @@ public sealed partial class CashRegisterCutModalViewModel : ObservableObject
     private readonly IToastService _toast;
     private readonly Func<CashRegisterCutDetailDto, Task>? _onClosedAsync;
     private readonly Func<Task>? _onShiftDataChangedAsync;
+    private readonly ITicketPrintWorkflowService? _ticketPrintWorkflow;
     private readonly List<CashRegisterSettledSaleRowViewModel> _allSettledSales = [];
 
     private CashRegisterCutDetailDto? _detail;
@@ -237,6 +239,9 @@ public sealed partial class CashRegisterCutModalViewModel : ObservableObject
     [ObservableProperty]
     private string _settledSalesSearchText = string.Empty;
 
+    [ObservableProperty]
+    private bool _printCutOnClose;
+
     public CashRegisterCutModalViewModel(
         CloseCashRegisterHandler closeCashRegister,
         IToastService toast,
@@ -246,7 +251,8 @@ public sealed partial class CashRegisterCutModalViewModel : ObservableObject
         CancelSaleHandler? cancelSale = null,
         ReturnSaleItemHandler? returnSaleItem = null,
         GetPurchaseDetailHandler? getPurchaseDetail = null,
-        Func<Task>? onShiftDataChangedAsync = null)
+        Func<Task>? onShiftDataChangedAsync = null,
+        ITicketPrintWorkflowService? ticketPrintWorkflow = null)
     {
         _closeCashRegister = closeCashRegister;
         _toast = toast;
@@ -254,13 +260,15 @@ public sealed partial class CashRegisterCutModalViewModel : ObservableObject
         _getCutDetail = getCutDetail;
         _getPurchaseDetail = getPurchaseDetail;
         _onShiftDataChangedAsync = onShiftDataChangedAsync;
+        _ticketPrintWorkflow = ticketPrintWorkflow;
 
         SaleDetailModal = new SaleDetailModalViewModel(
             getSaleDetail,
             cancelSale,
             returnSaleItem,
             toast,
-            onMutatedAsync: _ => RefreshCurrentShiftDetailAsync());
+            onMutatedAsync: _ => RefreshCurrentShiftDetailAsync(),
+            ticketPrintWorkflow: ticketPrintWorkflow);
         PurchaseDetailModal = new PurchaseDetailDialogViewModel(getPurchaseDetail, toast);
     }
 
@@ -307,6 +315,8 @@ public sealed partial class CashRegisterCutModalViewModel : ObservableObject
 
     public bool CanSwitchToClose => IsOpenShift && !IsClosingMode;
 
+    public bool CanPrintCut => _ticketPrintWorkflow is not null;
+
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
 
     public string ModalTitle => IsClosingMode
@@ -321,6 +331,7 @@ public sealed partial class CashRegisterCutModalViewModel : ObservableObject
         PurchaseDetailModal.CloseDetail();
 
         IsClosingMode = detail.Status == CashRegisterShiftStatus.Open && startInClosingMode;
+        PrintCutOnClose = false;
         PopulateFromDetail(detail);
 
         CountedCashInputText = detail.ExpectedTotal.Cash.ToString("0.00", CultureInfo.InvariantCulture);
@@ -366,9 +377,21 @@ public sealed partial class CashRegisterCutModalViewModel : ObservableObject
         if (IsOpenShift)
         {
             ErrorMessage = null;
+            PrintCutOnClose = false;
             IsClosingMode = true;
             RecalculateLiveDifferences();
         }
+    }
+
+    [RelayCommand]
+    private async Task PrintCutAsync()
+    {
+        if (_detail is null || _ticketPrintWorkflow is null)
+        {
+            return;
+        }
+
+        await _ticketPrintWorkflow.PrintOrPreviewCashCutAsync(_detail);
     }
 
     [RelayCommand]
@@ -532,11 +555,17 @@ public sealed partial class CashRegisterCutModalViewModel : ObservableObject
                 return;
             }
 
+            var shouldPrint = PrintCutOnClose;
             IsOpen = false;
             _toast.ShowSuccess($"Corte {result.Value.FolioDisplay} cerrado correctamente.");
             if (_onClosedAsync is not null)
             {
                 await _onClosedAsync(result.Value);
+            }
+
+            if (shouldPrint && _ticketPrintWorkflow is not null)
+            {
+                await _ticketPrintWorkflow.PrintOrPreviewCashCutAsync(result.Value);
             }
         }
         finally

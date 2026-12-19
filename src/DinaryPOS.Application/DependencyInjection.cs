@@ -53,12 +53,15 @@ using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Application.Features.Reports.GetSalesReport;
 using DinaryPOS.Application.Features.Reports.GetShrinkageReport;
 using DinaryPOS.Application.Features.Reports.ReturnSaleItem;
+using DinaryPOS.Application.Features.Printing;
 using DinaryPOS.Application.Features.Sales.CompleteSale;
 using DinaryPOS.Application.Features.Sales.GetPosCatalog;
 using DinaryPOS.Application.Features.Sales.PosCustomers;
 using DinaryPOS.Application.Features.SalesGroups.DeleteSalesGroup;
 using DinaryPOS.Application.Features.SalesGroups.GetSalesGroups;
 using DinaryPOS.Application.Features.SalesGroups.SaveSalesGroup;
+using DinaryPOS.Application.Features.Settings.GetBusinessProfile;
+using DinaryPOS.Application.Features.Settings.SaveBusinessProfile;
 using DinaryPOS.Application.Features.Shrinkages.CompleteShrinkageDraft;
 using DinaryPOS.Application.Features.Shrinkages.DeleteShrinkageDraft;
 using DinaryPOS.Application.Features.Shrinkages.GetShrinkageCatalog;
@@ -183,6 +186,11 @@ public static class DependencyInjection
         services.AddTransient<GetAbcAnalysisHandler>();
         services.AddTransient<GetDeadStockHandler>();
         services.AddTransient<GetSalesPatternsHandler>();
+
+        // Settings & Printing
+        services.AddTransient<GetBusinessProfileHandler>();
+        services.AddTransient<SaveBusinessProfileHandler>();
+        services.AddTransient<BuildReceiptDocumentsHandler>();
 
         return services;
     }

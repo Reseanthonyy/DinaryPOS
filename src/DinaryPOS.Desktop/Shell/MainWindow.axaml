@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:common="using:DinaryPOS.Desktop.Common"
         xmlns:nav="using:DinaryPOS.Desktop.Navigation"
+        xmlns:printing="using:DinaryPOS.Desktop.Features.Printing"
         xmlns:shell="using:DinaryPOS.Desktop.Shell"
         x:Class="DinaryPOS.Desktop.Shell.MainWindow"
         x:Name="ShellWindow"
@@ -335,6 +336,10 @@
                       VerticalContentAlignment="Stretch" />
     </DockPanel>
     </Grid>
+
+    <!-- Global Ticket Preview Modal -->
+    <printing:TicketPreviewModal DataContext="{Binding TicketPreview}"
+                                 ZIndex="90" />
 
     <!-- Global Floating Auto-Dismiss Toast Notification -->
     <Border IsVisible="{Binding Toast.IsVisible}"

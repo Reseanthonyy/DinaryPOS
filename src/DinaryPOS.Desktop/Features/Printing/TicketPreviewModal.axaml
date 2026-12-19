@@ -1,0 +1,155 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:DinaryPOS.Desktop.Common"
+             xmlns:vm="using:DinaryPOS.Desktop.Features.Printing"
+             x:Class="DinaryPOS.Desktop.Features.Printing.TicketPreviewModal"
+             x:DataType="vm:TicketPreviewViewModel">
+
+  <Grid IsVisible="{Binding IsOpen, FallbackValue=False}"
+        Background="{DynamicResource OverlayBackdropBrush}">
+    <Border Classes="card"
+            Width="520"
+            MaxHeight="720"
+            Padding="22"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center">
+      <DockPanel LastChildFill="True">
+        <!-- Header -->
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,12">
+          <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Title}"
+                       FontSize="16.5"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextPrimaryBrush}"
+                       TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="Vista previa del ticket térmico"
+                       FontSize="12"
+                       Foreground="{DynamicResource TextMutedBrush}" />
+          </StackPanel>
+
+          <Border Grid.Column="1"
+                  CornerRadius="4"
+                  Padding="8,3"
+                  Margin="8,0"
+                  VerticalAlignment="Center"
+                  Background="{DynamicResource AccentSoftBrush}">
+            <TextBlock Classes="numeric"
+                       Text="{Binding PaperWidthBadge}"
+                       FontSize="11.5"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource AccentForegroundBrush}" />
+          </Border>
+
+          <Button Grid.Column="2"
+                  Classes="icon-btn"
+                  Command="{Binding CloseCommand}"
+                  ToolTip.Tip="Cerrar">
+            <PathIcon Data="{Binding Source={x:Static common:AppIcons.Close}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                      Width="12"
+                      Height="12" />
+          </Button>
+        </Grid>
+
+        <!-- Optional Notice / Error Banner -->
+        <Border DockPanel.Dock="Top"
+                IsVisible="{Binding HasStatusBanner}"
+                CornerRadius="6"
+                Padding="10,8"
+                Margin="0,0,0,10"
+                Background="{DynamicResource WarningSoftBrush}">
+          <TextBlock Text="{Binding StatusBannerMessage}"
+                     FontSize="12"
+                     Foreground="{DynamicResource WarningTextBrush}"
+                     TextWrapping="Wrap" />
+        </Border>
+
+        <!-- Footer -->
+        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,14,0,0">
+          <TextBlock Grid.Column="0"
+                     VerticalAlignment="Center"
+                     FontSize="11.5"
+                     Foreground="{DynamicResource TextMutedBrush}"
+                     IsVisible="{Binding !CanPrintDirect}"
+                     Text="Sin impresora térmica seleccionada"
+                     TextTrimming="CharacterEllipsis" />
+          <TextBlock Grid.Column="0"
+                     VerticalAlignment="Center"
+                     FontSize="11.5"
+                     Foreground="{DynamicResource TextSecondaryBrush}"
+                     IsVisible="{Binding CanPrintDirect}"
+                     Text="{Binding PrinterName, StringFormat='Impresora: {0}'}"
+                     TextTrimming="CharacterEllipsis" />
+
+          <Button Grid.Column="1"
+                  Classes="secondary"
+                  Margin="8,0,8,0"
+                  IsEnabled="{Binding !IsBusy}"
+                  Command="{Binding SavePdfCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Download}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="13"
+                        Height="13" />
+              <TextBlock Text="Guardar PDF" />
+            </StackPanel>
+          </Button>
+
+          <Button Grid.Column="2"
+                  Classes="primary"
+                  Margin="0,0,8,0"
+                  IsEnabled="{Binding CanPrintDirect}"
+                  Command="{Binding PrintDirectCommand}"
+                  ToolTip.ShowOnDisabled="True"
+                  ToolTip.Tip="Configura una impresora en Configuración > Impresión">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <PathIcon Data="{Binding Source={x:Static common:AppIcons.Printer}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                        Width="13"
+                        Height="13"
+                        Foreground="White" />
+              <TextBlock Text="Imprimir" Foreground="White" />
+            </StackPanel>
+          </Button>
+
+          <Button Grid.Column="3"
+                  Classes="secondary"
+                  Content="Cerrar"
+                  Command="{Binding CloseCommand}" />
+        </Grid>
+
+        <!-- Simulated Thermal Paper Surface (Always white with crisp black monospace ink) -->
+        <Border CornerRadius="8"
+                Background="{DynamicResource SurfaceMutedBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                BorderThickness="1"
+                Padding="16">
+          <ScrollViewer VerticalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Auto">
+            <Border Background="#FFFFFF"
+                    BorderBrush="#D1D5DB"
+                    BorderThickness="1"
+                    CornerRadius="3"
+                    Width="{Binding PaperPixelWidth}"
+                    Padding="14,16"
+                    HorizontalAlignment="Center"
+                    BoxShadow="0 4 12 0 #1F000000">
+              <StackPanel Spacing="8">
+                <Image IsVisible="{Binding HasLogo}"
+                       Source="{Binding LogoAbsolutePath, Converter={x:Static common:FilePathToBitmapConverter.Instance}}"
+                       MaxWidth="160"
+                       MaxHeight="72"
+                       Stretch="Uniform"
+                       HorizontalAlignment="Center" />
+
+                <TextBlock Text="{Binding PlainTextPreview}"
+                           FontFamily="Consolas, Liberation Mono, DejaVu Sans Mono, monospace"
+                           FontSize="{Binding PreviewFontSize}"
+                           LineHeight="16"
+                           Foreground="#111827"
+                           TextWrapping="NoWrap" />
+              </StackPanel>
+            </Border>
+          </ScrollViewer>
+        </Border>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

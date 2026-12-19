@@ -12,6 +12,7 @@ using DinaryPOS.Desktop.Features.Expenses;
 using DinaryPOS.Desktop.Features.Inventory;
 using DinaryPOS.Desktop.Features.InventoryCounts;
 using DinaryPOS.Desktop.Features.Pos;
+using DinaryPOS.Desktop.Features.Printing;
 using DinaryPOS.Desktop.Features.Purchases;
 using DinaryPOS.Desktop.Features.Reports;
 using DinaryPOS.Desktop.Features.Settings;
@@ -77,7 +78,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         LogoutHandler logoutHandler,
         ICurrentUserService currentUserService,
         IAppThemeService? themeService = null,
-        ShrinkagesHubViewModel? shrinkagesHub = null)
+        ShrinkagesHubViewModel? shrinkagesHub = null,
+        TicketPreviewViewModel? ticketPreview = null)
     {
         _navigationService = navigationService;
         _themeService = themeService ?? new AppThemeService(preferencesStorage);
@@ -87,6 +89,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _logoutHandler = logoutHandler;
         _currentUserService = currentUserService;
         Toast = toastService;
+        TicketPreview = ticketPreview;
         _isDarkTheme = _themeService.IsEffectiveDarkTheme;
         _themeService.AppearanceChanged += (_, _) => IsDarkTheme = _themeService.IsEffectiveDarkTheme;
         _navigationService.CurrentPageChanged += OnCurrentPageChanged;
@@ -310,6 +313,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public IReadOnlyList<NavigationItem> NavigationItems { get; }
 
     public IToastService Toast { get; }
+
+    public TicketPreviewViewModel? TicketPreview { get; }
 
     public bool HasPendingPurchaseAutoSave => _purchasesHub.HasPendingAutoSaveDraft;
 

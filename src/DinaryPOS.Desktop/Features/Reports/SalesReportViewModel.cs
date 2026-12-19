@@ -10,6 +10,7 @@ using DinaryPOS.Application.Features.Reports.ReturnSaleItem;
 using DinaryPOS.Application.Features.Users;
 using DinaryPOS.Desktop.Common;
 using DinaryPOS.Desktop.Controls;
+using DinaryPOS.Desktop.Features.Printing;
 using DinaryPOS.Desktop.Services;
 using DinaryPOS.Domain.Sales;
 
@@ -107,7 +108,8 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
         ReturnSaleItemHandler returnSaleItem,
         IToastService toast,
         GetUsersHandler? getUsers = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        ITicketPrintWorkflowService? ticketPrintWorkflow = null)
     {
         _handler = handler;
         _getUsers = getUsers;
@@ -118,7 +120,8 @@ public sealed partial class SalesReportViewModel : PageViewModelBase
             cancelSale,
             returnSaleItem,
             toast,
-            onMutatedAsync: _ => LoadAsync());
+            onMutatedAsync: _ => LoadAsync(),
+            ticketPrintWorkflow: ticketPrintWorkflow);
         DetailModal.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(SaleDetailModalViewModel.SelectedDetail)

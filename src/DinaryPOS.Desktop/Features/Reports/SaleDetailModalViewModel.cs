@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using DinaryPOS.Application.Features.Reports.CancelSale;
 using DinaryPOS.Application.Features.Reports.GetSaleDetail;
 using DinaryPOS.Application.Features.Reports.ReturnSaleItem;
+using DinaryPOS.Desktop.Features.Printing;
 using DinaryPOS.Desktop.Services;
 
 namespace DinaryPOS.Desktop.Features.Reports;
@@ -18,6 +19,7 @@ public sealed partial class SaleDetailModalViewModel : ObservableObject
     private readonly ReturnSaleItemHandler? _returnSaleItem;
     private readonly IToastService _toast;
     private readonly Func<Guid, Task>? _onMutatedAsync;
+    private readonly ITicketPrintWorkflowService? _ticketPrintWorkflow;
 
     private Guid? _pendingActionSaleId;
     private Guid? _pendingReturnItemId;
@@ -27,6 +29,7 @@ public sealed partial class SaleDetailModalViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDetailOpen))]
+    [NotifyPropertyChangedFor(nameof(CanPrintTicket))]
     private SaleDetailViewModel? _selectedDetail;
 
     [ObservableProperty]
@@ -59,16 +62,20 @@ public sealed partial class SaleDetailModalViewModel : ObservableObject
         CancelSaleHandler? cancelSale,
         ReturnSaleItemHandler? returnSaleItem,
         IToastService toast,
-        Func<Guid, Task>? onMutatedAsync = null)
+        Func<Guid, Task>? onMutatedAsync = null,
+        ITicketPrintWorkflowService? ticketPrintWorkflow = null)
     {
         _getSaleDetail = getSaleDetail;
         _cancelSale = cancelSale;
         _returnSaleItem = returnSaleItem;
         _toast = toast;
         _onMutatedAsync = onMutatedAsync;
+        _ticketPrintWorkflow = ticketPrintWorkflow;
     }
 
     public bool IsDetailOpen => SelectedDetail is not null;
+
+    public bool CanPrintTicket => _ticketPrintWorkflow is not null && SelectedDetail is not null;
 
     public bool HasConfirmActionError => !string.IsNullOrWhiteSpace(ConfirmActionError);
 
@@ -95,6 +102,17 @@ public sealed partial class SaleDetailModalViewModel : ObservableObject
     {
         SelectedDetail = null;
         CancelConfirmAction();
+    }
+
+    [RelayCommand]
+    private async Task PrintTicketAsync()
+    {
+        if (SelectedDetail is null || _ticketPrintWorkflow is null)
+        {
+            return;
+        }
+
+        await _ticketPrintWorkflow.PrintOrPreviewSaleAsync(SelectedDetail.Dto, isReprint: true);
     }
 
     [RelayCommand]

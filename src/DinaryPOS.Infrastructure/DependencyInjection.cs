@@ -1,12 +1,14 @@
 using DinaryPOS.Application.Abstractions.Export;
 using DinaryPOS.Application.Abstractions.Import;
 using DinaryPOS.Application.Abstractions.Persistence;
+using DinaryPOS.Application.Abstractions.Printing;
 using DinaryPOS.Application.Abstractions.Security;
 using DinaryPOS.Application.Abstractions.Storage;
 using DinaryPOS.Infrastructure.Export;
 using DinaryPOS.Infrastructure.Import;
 using DinaryPOS.Infrastructure.Persistence;
 using DinaryPOS.Infrastructure.Persistence.Repositories;
+using DinaryPOS.Infrastructure.Printing;
 using DinaryPOS.Infrastructure.Security;
 using DinaryPOS.Infrastructure.Storage;
 using Microsoft.Data.Sqlite;
@@ -35,9 +37,16 @@ public static class DependencyInjection
 
         services.AddSingleton<IDatabaseInitializer, DatabaseInitializer>();
         services.AddSingleton<IProductImageStorage>(_ => new LocalProductImageStorage(dataDirectory));
+        services.AddSingleton<IBusinessLogoStorage>(_ => new LocalBusinessLogoStorage(dataDirectory));
         services.AddSingleton<IUserPreferencesStorage>(_ => new LocalUserPreferencesStorage(dataDirectory));
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
+        services.AddSingleton<IReceiptFormatter, EscPosReceiptFormatter>();
+        services.AddSingleton<IRawPrinterTransport, OsRawPrinterTransport>();
+        services.AddSingleton<ISystemPrinterDiscovery, SystemPrinterDiscovery>();
+        services.AddSingleton<IReceiptPdfExporter, QuestPdfReceiptExporter>();
+        services.AddSingleton<ITicketPrinterService, TicketPrinterService>();
         services.AddTransient<IUserRepository, UserRepository>();
+        services.AddTransient<IBusinessProfileRepository, BusinessProfileRepository>();
         services.AddTransient<IInventoryRepository, InventoryRepository>();
         services.AddTransient<ICategoryRepository, CategoryRepository>();
         services.AddTransient<ISupplierRepository, SupplierRepository>();

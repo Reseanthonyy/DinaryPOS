@@ -68,6 +68,8 @@ public sealed class ViewLocator : IDataTemplate
         [typeof(ExpenseCategoriesViewModel)] = () => new ExpenseCategoriesView(),
         [typeof(SettingsViewModel)] = () => new SettingsView(),
         [typeof(AppearanceSettingsViewModel)] = () => new AppearanceSettingsView(),
+        [typeof(BusinessSettingsViewModel)] = () => new BusinessSettingsView(),
+        [typeof(PrintingSettingsViewModel)] = () => new PrintingSettingsView(),
         [typeof(SettingsPlaceholderTabViewModel)] = () => new ModulePlaceholderView(),
     };
 

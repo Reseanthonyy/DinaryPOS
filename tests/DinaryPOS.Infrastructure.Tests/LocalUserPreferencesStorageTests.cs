@@ -86,6 +86,39 @@ public sealed class LocalUserPreferencesStorageTests : IDisposable
         Assert.Equal(AppAccentPreference.Teal, invalidAccentLoaded.Accent);
     }
 
+    [Fact]
+    public void SaveAndLoad_WhenPrintingPreferencesSet_PersistsAndNormalizesDefaults()
+    {
+        _storage.Save(new UserPreferences(
+            AppThemePreference.Dark,
+            "admin",
+            AppAccentPreference.Emerald,
+            new PrintingPreferences(
+                OutputMode: TicketOutputMode.DirectPrinter,
+                PrinterName: "  EPSON-TM-T20  ",
+                PaperWidth: TicketPaperWidth.Width58Mm,
+                AutoCut: false)));
+
+        var loaded = _storage.Load();
+        Assert.Equal(AppThemePreference.Dark, loaded.Theme);
+        Assert.Equal("admin", loaded.RememberedUsername);
+        Assert.Equal(AppAccentPreference.Emerald, loaded.Accent);
+        Assert.Equal(TicketOutputMode.DirectPrinter, loaded.GetPrintingPreferences().OutputMode);
+        Assert.Equal("EPSON-TM-T20", loaded.GetPrintingPreferences().PrinterName);
+        Assert.Equal(TicketPaperWidth.Width58Mm, loaded.GetPrintingPreferences().PaperWidth);
+        Assert.False(loaded.GetPrintingPreferences().AutoCut);
+
+        File.WriteAllText(
+            Path.Combine(_tempDir, "preferences.json"),
+            """{"theme":"Light","printing":{"outputMode":999,"paperWidth":999,"printerName":"   ","autoCut":true}}""");
+
+        var normalized = _storage.Load().GetPrintingPreferences();
+        Assert.Equal(TicketOutputMode.Preview, normalized.OutputMode);
+        Assert.Equal(TicketPaperWidth.Width80Mm, normalized.PaperWidth);
+        Assert.Null(normalized.PrinterName);
+        Assert.True(normalized.AutoCut);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempDir))

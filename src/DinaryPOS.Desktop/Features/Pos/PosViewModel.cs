@@ -21,6 +21,7 @@ using DinaryPOS.Application.Features.Sales.GetPosCatalog;
 using DinaryPOS.Application.Features.Sales.PosCustomers;
 using DinaryPOS.Desktop.Common;
 using DinaryPOS.Desktop.Features.CashRegister;
+using DinaryPOS.Desktop.Features.Printing;
 using DinaryPOS.Desktop.Services;
 using DinaryPOS.Domain.CashRegister;
 
@@ -47,6 +48,7 @@ public sealed partial class PosViewModel : PageViewModelBase
     private readonly GetUnpaidPurchasesForCashHandler _getUnpaidPurchases;
     private readonly GetExpenseCategoriesHandler _getExpenseCategories;
     private readonly IToastService _toast;
+    private readonly ITicketPrintWorkflowService? _ticketPrintWorkflow;
 
     private Guid? _selectedGroupId;
     private bool _suppressSearchReload;
@@ -271,6 +273,16 @@ public sealed partial class PosViewModel : PageViewModelBase
     [NotifyPropertyChangedFor(nameof(HasWithdrawError))]
     private string? _withdrawError;
 
+    // 8. Ticket printing toggles
+    [ObservableProperty]
+    private bool _printTicketOnSale;
+
+    [ObservableProperty]
+    private bool _printDepositReceipt;
+
+    [ObservableProperty]
+    private bool _printWithdrawReceipt;
+
     public PosViewModel(
         PosSessionState session,
         GetPosCatalogHandler getCatalog,
@@ -288,7 +300,8 @@ public sealed partial class PosViewModel : PageViewModelBase
         GetSaleDetailHandler? getSaleDetail = null,
         CancelSaleHandler? cancelSale = null,
         ReturnSaleItemHandler? returnSaleItem = null,
-        GetPurchaseDetailHandler? getPurchaseDetail = null)
+        GetPurchaseDetailHandler? getPurchaseDetail = null,
+        ITicketPrintWorkflowService? ticketPrintWorkflow = null)
     {
         _session = session;
         _getCatalog = getCatalog;
@@ -302,6 +315,7 @@ public sealed partial class PosViewModel : PageViewModelBase
         _getUnpaidPurchases = getUnpaidPurchases;
         _getExpenseCategories = getExpenseCategories;
         _toast = toast;
+        _ticketPrintWorkflow = ticketPrintWorkflow;
 
         CutModal = new CashRegisterCutModalViewModel(
             closeCashRegister,
@@ -316,7 +330,8 @@ public sealed partial class PosViewModel : PageViewModelBase
             cancelSale: cancelSale,
             returnSaleItem: returnSaleItem,
             getPurchaseDetail: getPurchaseDetail,
-            onShiftDataChangedAsync: RefreshActiveShiftAsync);
+            onShiftDataChangedAsync: RefreshActiveShiftAsync,
+            ticketPrintWorkflow: ticketPrintWorkflow);
 
         EnsureAtLeastOneTicket();
         SelectTicket(_session.ActiveTicket ?? _session.Tickets[0]);
@@ -1145,6 +1160,7 @@ public sealed partial class PosViewModel : PageViewModelBase
         DepositAmountText = string.Empty;
         DepositConceptText = string.Empty;
         DepositNotesText = string.Empty;
+        PrintDepositReceipt = false;
         DepositError = null;
         IsDepositModalOpen = true;
     }
@@ -1196,9 +1212,16 @@ public sealed partial class PosViewModel : PageViewModelBase
                 return;
             }
 
+            var shiftFolio = ActiveShift.FolioDisplay;
+            var shouldPrint = PrintDepositReceipt;
             IsDepositModalOpen = false;
             await RefreshActiveShiftAsync();
-            SetFeedback($"Depósito de ${amount.ToString("N2", CultureInfo.InvariantCulture)} registrado en caja {ActiveShift.FolioDisplay}.", isError: false);
+            SetFeedback($"Depósito de ${amount.ToString("N2", CultureInfo.InvariantCulture)} registrado en caja {shiftFolio}.", isError: false);
+            if (shouldPrint && _ticketPrintWorkflow is not null)
+            {
+                await _ticketPrintWorkflow.PrintOrPreviewCashMovementAsync(result.Value, shiftFolio);
+            }
+
             RequestSearchFocusIfManual();
         }
         finally
@@ -1220,6 +1243,7 @@ public sealed partial class PosViewModel : PageViewModelBase
         WithdrawError = null;
         WithdrawNotesText = string.Empty;
         WithdrawConceptText = string.Empty;
+        PrintWithdrawReceipt = false;
 
         var purchases = await _getUnpaidPurchases.HandleAsync();
         UnpaidPurchases.Clear();
@@ -1349,10 +1373,17 @@ public sealed partial class PosViewModel : PageViewModelBase
                 return;
             }
 
+            var shiftFolio = ActiveShift.FolioDisplay;
+            var shouldPrint = PrintWithdrawReceipt;
             IsWithdrawModalOpen = false;
             await RefreshActiveShiftAsync();
             var suffix = IsWithdrawExpenseMode ? " y registrado en Gastos" : string.Empty;
             SetFeedback($"Retiro de ${result.Value.Amount.ToString("N2", CultureInfo.InvariantCulture)} aplicado en caja{suffix}.", isError: false);
+            if (shouldPrint && _ticketPrintWorkflow is not null)
+            {
+                await _ticketPrintWorkflow.PrintOrPreviewCashMovementAsync(result.Value, shiftFolio);
+            }
+
             RequestSearchFocusIfManual();
         }
         finally
@@ -1567,6 +1598,12 @@ public sealed partial class PosViewModel : PageViewModelBase
 
             await RefreshActiveShiftAsync();
             await LoadGroupCatalogAsync();
+
+            if (PrintTicketOnSale && _ticketPrintWorkflow is not null)
+            {
+                await _ticketPrintWorkflow.PrintOrPreviewSaleAsync(completed.SaleId, isReprint: false);
+            }
+
             RequestSearchFocusIfManual();
         }
         finally

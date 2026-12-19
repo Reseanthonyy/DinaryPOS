@@ -1,0 +1,183 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:DinaryPOS.Desktop.Common"
+             xmlns:vm="using:DinaryPOS.Desktop.Features.Settings"
+             x:Class="DinaryPOS.Desktop.Features.Settings.BusinessSettingsView"
+             x:DataType="vm:BusinessSettingsViewModel">
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="24,18"
+                Spacing="16"
+                MaxWidth="860"
+                HorizontalAlignment="Stretch">
+
+      <!-- Read-only notice for Cashier -->
+      <Border IsVisible="{Binding IsReadOnly}"
+              CornerRadius="6"
+              Padding="14,10"
+              Background="{DynamicResource SurfaceMutedBrush}"
+              BorderBrush="{DynamicResource BorderSubtleBrush}"
+              BorderThickness="1">
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <PathIcon Data="{Binding Source={x:Static common:AppIcons.Warning}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                    Width="15"
+                    Height="15"
+                    Foreground="{DynamicResource TextSecondaryBrush}" />
+          <TextBlock Text="Solo un Administrador puede editar los datos del negocio y del ticket."
+                     FontSize="12.5"
+                     Foreground="{DynamicResource TextSecondaryBrush}" />
+        </StackPanel>
+      </Border>
+
+      <!-- Card 1: Logo del negocio -->
+      <Border Classes="card" Padding="20,18">
+        <Grid ColumnDefinitions="Auto,18,*,Auto">
+          <Border Grid.Column="0"
+                  Width="96"
+                  Height="96"
+                  CornerRadius="8"
+                  Background="{DynamicResource SurfaceMutedBrush}"
+                  BorderBrush="{DynamicResource BorderSubtleBrush}"
+                  BorderThickness="1"
+                  ClipToBounds="True">
+            <Panel>
+              <Image IsVisible="{Binding HasLogo}"
+                     Source="{Binding LogoPreviewPath, Converter={x:Static common:FilePathToBitmapConverter.Instance}}"
+                     Stretch="Uniform"
+                     Margin="6" />
+              <StackPanel IsVisible="{Binding !HasLogo}"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"
+                          Spacing="4">
+                <PathIcon Data="{Binding Source={x:Static common:AppIcons.Store}, Converter={x:Static common:PathGeometryConverter.Instance}}"
+                          Width="24"
+                          Height="24"
+                          Foreground="{DynamicResource TextMutedBrush}" />
+                <TextBlock Text="Sin logo"
+                           FontSize="11"
+                           Foreground="{DynamicResource TextMutedBrush}" />
+              </StackPanel>
+            </Panel>
+          </Border>
+
+          <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center">
+            <TextBlock Classes="subtitle" Text="Logotipo del negocio" />
+            <TextBlock Classes="caption"
+                       TextWrapping="Wrap"
+                       Text="Opcional. Se muestra centrado en la vista previa y PDF, y se convierte automáticamente a blanco y negro para impresoras térmicas ESC/POS." />
+          </StackPanel>
+
+          <StackPanel Grid.Column="3" Spacing="8" VerticalAlignment="Center">
+            <Button Classes="secondary"
+                    Height="34"
+                    IsEnabled="{Binding IsAdministrator}"
+                    Command="{Binding PickLogoCommand}"
+                    Content="Elegir logotipo" />
+            <Button Classes="subtle-btn"
+                    Height="30"
+                    HorizontalAlignment="Center"
+                    IsVisible="{Binding HasLogo}"
+                    IsEnabled="{Binding IsAdministrator}"
+                    Command="{Binding RemoveLogoCommand}"
+                    Content="Quitar" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- Card 2: Datos del negocio y mensajes del ticket -->
+      <Border Classes="card" Padding="20,18">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="subtitle" Text="Datos del negocio y encabezado" />
+            <TextBlock Classes="caption" Text="Esta información se comparte en toda la tienda y aparece en tickets de venta, cortes y vales." />
+          </StackPanel>
+
+          <Grid ColumnDefinitions="*,14,*">
+            <StackPanel Grid.Column="0" Spacing="5">
+              <TextBlock Classes="field-label" Text="Nombre comercial *" Margin="0" />
+              <TextBox Classes="fluent-input"
+                       MaxLength="150"
+                       IsReadOnly="{Binding IsReadOnly}"
+                       Text="{Binding BusinessName}"
+                       PlaceholderText="Ej. Miscelánea La Esperanza" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Spacing="5">
+              <TextBlock Classes="field-label" Text="RFC (opcional)" Margin="0" />
+              <TextBox Classes="fluent-input"
+                       MaxLength="30"
+                       IsReadOnly="{Binding IsReadOnly}"
+                       Text="{Binding TaxId}"
+                       PlaceholderText="Ej. XAXX010101000" />
+            </StackPanel>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,14,*">
+            <StackPanel Grid.Column="0" Spacing="5">
+              <TextBlock Classes="field-label" Text="Dirección (opcional)" Margin="0" />
+              <TextBox Classes="fluent-input"
+                       MaxLength="300"
+                       IsReadOnly="{Binding IsReadOnly}"
+                       Text="{Binding Address}"
+                       PlaceholderText="Calle, número, colonia, ciudad" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Spacing="5">
+              <TextBlock Classes="field-label" Text="Teléfono (opcional)" Margin="0" />
+              <TextBox Classes="fluent-input"
+                       MaxLength="40"
+                       IsReadOnly="{Binding IsReadOnly}"
+                       Text="{Binding Phone}"
+                       PlaceholderText="Ej. 55 1234 5678" />
+            </StackPanel>
+          </Grid>
+
+          <StackPanel Spacing="5">
+            <TextBlock Classes="field-label" Text="Mensaje de encabezado (opcional)" Margin="0" />
+            <TextBox Classes="fluent-input"
+                     MaxLength="300"
+                     IsReadOnly="{Binding IsReadOnly}"
+                     Text="{Binding TicketHeader}"
+                     PlaceholderText="Ej. Sucursal Centro · Horario 8:00 a 21:00" />
+          </StackPanel>
+
+          <StackPanel Spacing="5">
+            <TextBlock Classes="field-label" Text="Pie de ticket (opcional)" Margin="0" />
+            <TextBox Classes="fluent-input"
+                     MaxLength="300"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     Height="72"
+                     VerticalContentAlignment="Top"
+                     Padding="10,8"
+                     IsReadOnly="{Binding IsReadOnly}"
+                     Text="{Binding TicketFooter}"
+                     PlaceholderText="Ej. ¡Gracias por su compra! No es comprobante fiscal." />
+          </StackPanel>
+
+          <Border IsVisible="{Binding HasError}"
+                  CornerRadius="6"
+                  Padding="10,8"
+                  Background="{DynamicResource DangerSoftBrush}">
+            <TextBlock Text="{Binding ErrorMessage}"
+                       FontSize="12.5"
+                       Foreground="{DynamicResource DangerTextBrush}"
+                       TextWrapping="Wrap" />
+          </Border>
+
+          <StackPanel Orientation="Horizontal"
+                      HorizontalAlignment="Right"
+                      Spacing="8"
+                      IsVisible="{Binding IsAdministrator}">
+            <Button Classes="primary"
+                    Height="38"
+                    Padding="20,0"
+                    IsEnabled="{Binding !IsSaving}"
+                    Command="{Binding SaveCommand}"
+                    Content="Guardar cambios" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
